@@ -90,7 +90,7 @@ const translations = {
     recentPurchases: 'Recent Purchases',
     colInvoiceNum: 'Invoice Number',
     noPurchasesYet: 'No purchases logged yet.',
-    mapBarcodeManually: 'Map Barcode manually',
+    mapBarcodeManually: 'Map Barcode',
     barcodeLabel: 'Barcode EAN-13',
     searchProductPlaceholder: 'Search Product for Association',
     typeBrandPlaceholder: 'Type commercial name...',
@@ -349,7 +349,7 @@ const translations = {
     recentPurchases: 'Acquisti Recenti',
     colInvoiceNum: 'Numero Fattura',
     noPurchasesYet: 'Nessun acquisto registrato.',
-    mapBarcodeManually: 'Associa Barcode manualmente',
+    mapBarcodeManually: 'Associa Barcode',
     barcodeLabel: 'Codice a Barre EAN-13',
     searchProductPlaceholder: 'Cerca Prodotto da Associare',
     typeBrandPlaceholder: 'Digita il nome commerciale...',
@@ -655,6 +655,7 @@ const showPlotModal = ref(false)
 const showPurchaseModal = ref(false)
 const showTreatmentModal = ref(false)
 const showBarcodeModal = ref(false)
+const barcodeScannerContext = ref('treatment') // 'treatment' or 'mapping'
 const showUserModal = ref(false)
 const editingTreatmentId = ref('')
 
@@ -687,6 +688,7 @@ const selectedEppoCropName = ref('')
 const barcodeMappingForm = ref({ barcode: '', registration_number: null })
 const scannedBarcode = ref('')
 const selectedPesticideForBarcode = ref(null)
+const barcodeMappings = ref([])
 
 // Error / Alert feedback state
 const apiError = ref('')
@@ -916,6 +918,7 @@ async function fetchData() {
 
     if (currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'owner')) {
       await fetchUsers()
+      await fetchBarcodeMappings()
     }
   } catch (err) {
     console.error('Fetch error:', err)
@@ -1622,7 +1625,8 @@ function toggleCatalogSort(field) {
 }
 
 // Barcode Scanning logic
-function startBarcodeScanner() {
+function startBarcodeScanner(context = 'treatment') {
+  barcodeScannerContext.value = context
   scannedBarcode.value = ''
   showBarcodeModal.value = true
   
@@ -1638,7 +1642,13 @@ function startBarcodeScanner() {
         // Barcode detected
         scannedBarcode.value = decodedText
         html5QrcodeScanner.clear()
-        handleBarcodeScannedResult(decodedText)
+        
+        if (barcodeScannerContext.value === 'mapping') {
+          barcodeMappingForm.value.barcode = decodedText
+          showBarcodeModal.value = false
+        } else {
+          handleBarcodeScannedResult(decodedText)
+        }
       }, (error) => {
         // console.warn(error);
       })
@@ -1653,19 +1663,69 @@ async function handleBarcodeScannedResult(barcode) {
       // Barcode not mapped
       barcodeMappingForm.value.barcode = barcode
       showBarcodeModal.value = false
-      // Show mapping popup
-      showTreatmentModal.value = true
-      // We will prompt mapping inside the treatment form
-      apiError.value = t('barcodeNotMapped', { barcode })
+      
+      if (barcodeScannerContext.value === 'mapping') {
+        apiError.value = currentLang.value === 'it' 
+          ? `Nessun prodotto associato al codice a barre ${barcode}. Compila il modulo qui sotto per associarlo.`
+          : `No product associated with barcode ${barcode}. Fill the form below to associate it.`
+      } else {
+        // Do not open treatment modal, show warning to map it manually
+        apiError.value = currentLang.value === 'it'
+          ? `Attenzione: il codice a barre ${barcode} non è associato a nessun fitofarmaco. Vai nella sezione 'Inventario e Scorte' per associarlo manualmente.`
+          : `Warning: the barcode ${barcode} is not associated with any product. Please go to the 'Inventory & Stock' section to associate it manually.`
+      }
     } else if (res.ok) {
       const pesticide = await res.json()
-      treatmentForm.value.registration_number = pesticide.registration_number
       showBarcodeModal.value = false
-      apiSuccess.value = `${t('detectedProduct')} ${pesticide.commercial_name}`
+      
+      if (barcodeScannerContext.value === 'mapping') {
+        apiSuccess.value = currentLang.value === 'it'
+          ? `Codice a barre già associato al prodotto: ${pesticide.commercial_name} (Reg. ${pesticide.registration_number})`
+          : `Barcode already associated with product: ${pesticide.commercial_name} (Reg. ${pesticide.registration_number})`
+      } else {
+        resetTreatmentForm()
+        treatmentForm.value.registration_number = pesticide.registration_number
+        pesticideSearch.value = pesticide.commercial_name
+        showTreatmentModal.value = true // Open treatment form
+        apiSuccess.value = `${t('detectedProduct')} ${pesticide.commercial_name}`
+      }
     }
   } catch (err) {
     console.error(err)
     showBarcodeModal.value = false
+  }
+}
+
+async function fetchBarcodeMappings() {
+  try {
+    const res = await fetch(`${API_URL}/barcode/mappings`)
+    if (res.ok) {
+      barcodeMappings.value = await res.json()
+    }
+  } catch (err) {
+    console.error("Failed to fetch barcode mappings:", err)
+  }
+}
+
+async function deleteBarcodeMapping(mapping) {
+  const confirmMsg = currentLang.value === 'it'
+    ? `Sei sicuro di voler eliminare l'associazione per il codice a barre ${mapping.barcode}?`
+    : `Are you sure you want to delete the mapping for barcode ${mapping.barcode}?`
+  if (!confirm(confirmMsg)) return
+
+  try {
+    const res = await fetch(`${API_URL}/barcode/mappings/${mapping.barcode}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      await fetchBarcodeMappings()
+      alert(currentLang.value === 'it' ? 'Associazione eliminata con successo!' : 'Mapping deleted successfully!')
+    } else {
+      const err = await res.json()
+      alert(err.error || 'Failed to delete mapping')
+    }
+  } catch (err) {
+    console.error(err)
   }
 }
 
@@ -1680,7 +1740,9 @@ async function submitBarcodeMapping() {
       treatmentForm.value.registration_number = barcodeMappingForm.value.registration_number
       apiSuccess.value = t('successMapping')
       barcodeMappingForm.value = { barcode: '', registration_number: null }
+      pesticideSearch.value = ''
       await fetchData()
+      await fetchBarcodeMappings()
     }
   } catch (e) {
     console.error(e)
@@ -2030,6 +2092,9 @@ function selectPesticideForMapping(p) {
             <button @click="exportRegister" class="btn-secondary">
               📥 {{ t('btnExport') }}
             </button>
+            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="startBarcodeScanner('treatment')" class="btn-accent">
+              📷 {{ t('btnScanBarcode') }}
+            </button>
             <button v-if="currentUser && currentUser.role !== 'read_only'" @click="showTreatmentModal = true" class="btn-primary">
               + {{ t('btnLogTreatment') }}
             </button>
@@ -2110,9 +2175,6 @@ function selectPesticideForMapping(p) {
             <p style="color: var(--text-light)">{{ t('inventorySubtitle') }}</p>
           </div>
           <div style="display: flex; gap: 12px;">
-            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="startBarcodeScanner" class="btn-accent">
-              📷 {{ t('btnScanBarcode') }}
-            </button>
             <button v-if="currentUser && currentUser.role !== 'read_only'" @click="showPurchaseModal = true" class="btn-primary">
               + {{ t('btnLogPurchase') }}
             </button>
@@ -2146,31 +2208,70 @@ function selectPesticideForMapping(p) {
             <p v-else style="text-align: center; padding: 20px; color: var(--text-light)">{{ t('noPurchasesYet') }}</p>
           </div>
 
-          <!-- Barcode Bind Box -->
-          <div v-if="currentUser && currentUser.role !== 'read_only'" class="glass-panel">
-            <h2 style="color: var(--primary-dark); margin-bottom: 16px;">{{ t('mapBarcodeManually') }}</h2>
-            <form @submit.prevent="submitBarcodeMapping">
-              <div style="margin-bottom: 16px;">
-                <label>{{ t('barcodeLabel') }}</label>
-                <input v-model="barcodeMappingForm.barcode" type="text" placeholder="e.g. 8001234567890" required />
-              </div>
-              <div style="margin-bottom: 16px;">
-                <label>{{ t('searchProductPlaceholder') }}</label>
-                <input v-model="pesticideSearch" @input="searchPesticides(pesticideSearch)" type="text" :placeholder="t('typeBrandPlaceholder')" />
-                
-                <div v-if="pesticideSearchResults.length > 0" class="glass-panel" style="position: absolute; width: 100%; z-index: 10; max-height: 200px; overflow-y: auto; padding: 8px; background: white; margin-top: 4px;">
-                  <div v-for="p in pesticideSearchResults" :key="p.registration_number" @click="selectPesticideForMapping(p)" style="padding: 8px; cursor: pointer; border-bottom: 1px solid var(--border);">
-                    <strong>{{ p.commercial_name }}</strong> (Reg: {{ p.registration_number }})
+          <!-- Barcode Bind Box & Mappings List -->
+          <div v-if="currentUser && currentUser.role !== 'read_only'" class="glass-panel" style="display: flex; flex-direction: column; gap: 24px;">
+            <div>
+              <h2 style="color: var(--primary-dark); margin-bottom: 16px;">{{ t('mapBarcodeManually') }}</h2>
+              <form @submit.prevent="submitBarcodeMapping">
+                <div style="margin-bottom: 16px;">
+                  <label>{{ t('barcodeLabel') }}</label>
+                  <div style="display: flex; gap: 8px; align-items: center;">
+                    <input v-model="barcodeMappingForm.barcode" type="text" placeholder="e.g. 8001234567890" style="margin: 0; flex: 1;" required />
+                    <button type="button" @click="startBarcodeScanner('mapping')" class="btn-secondary" style="padding: 10px 14px; margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;" title="Scan Barcode">
+                      📷 {{ currentLang === 'it' ? 'Scansiona' : 'Scan' }}
+                    </button>
                   </div>
                 </div>
+                <div style="margin-bottom: 16px; position: relative;">
+                  <label>{{ t('searchProductPlaceholder') }}</label>
+                  <input v-model="pesticideSearch" @input="searchPesticides(pesticideSearch)" type="text" :placeholder="t('typeBrandPlaceholder')" style="margin: 0;" />
+                  
+                  <div v-if="pesticideSearchResults.length > 0" class="glass-panel" style="position: absolute; width: 100%; z-index: 10; max-height: 180px; overflow-y: auto; padding: 8px; background: white; margin-top: 4px;">
+                    <div v-for="p in pesticideSearchResults" :key="p.registration_number" @click="selectPesticideForMapping(p)" style="padding: 8px; cursor: pointer; border-bottom: 1px solid var(--border); color: black;">
+                      <strong>{{ p.commercial_name }}</strong> (Reg: {{ p.registration_number }})
+                    </div>
+                  </div>
+                </div>
+                <p v-if="barcodeMappingForm.registration_number" style="font-size: 13px; color: var(--primary); margin-bottom: 16px; font-weight: 500;">
+                  {{ t('selectedLabel') }} Reg. {{ barcodeMappingForm.registration_number }}
+                </p>
+                <button type="submit" class="btn-primary" style="width: 100%;">
+                  {{ t('btnSaveAssociation') }}
+                </button>
+              </form>
+            </div>
+
+            <!-- List of existing barcode mappings -->
+            <div style="border-top: 1px solid var(--border); padding-top: 16px;">
+              <h3 style="color: var(--primary-dark); margin-bottom: 12px; font-size: 16px;">{{ currentLang === 'it' ? 'Associazioni Codici a Barre esistenti' : 'Existing Barcode Associations' }}</h3>
+              <div style="max-height: 250px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin: 0;">
+                  <thead>
+                    <tr style="background: var(--light); text-align: left;">
+                      <th style="padding: 8px; border-bottom: 1px solid var(--border);">EAN-13</th>
+                      <th style="padding: 8px; border-bottom: 1px solid var(--border);">{{ t('colProduct') }}</th>
+                      <th v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="padding: 8px; border-bottom: 1px solid var(--border); text-align: center; width: 60px;">{{ t('colActions') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="m in barcodeMappings" :key="m.barcode" style="border-bottom: 1px solid var(--border);">
+                      <td style="padding: 8px; font-family: monospace; font-weight: 600;">{{ m.barcode }}</td>
+                      <td style="padding: 8px;"><strong>{{ m.commercial_name }}</strong> <span style="color: var(--text-light); font-size: 11px;">(Reg. {{ m.registration_number }})</span></td>
+                      <td v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="padding: 8px; text-align: center;">
+                        <button type="button" @click="deleteBarcodeMapping(m)" style="background: none; border: none; color: var(--danger); cursor: pointer; font-size: 14px; padding: 2px 6px;" title="Elimina associazione">
+                          🗑️
+                        </button>
+                      </td>
+                    </tr>
+                    <tr v-if="barcodeMappings.length === 0">
+                      <td colspan="3" style="padding: 16px; text-align: center; color: var(--text-light); font-style: italic;">
+                        {{ currentLang === 'it' ? 'Nessun codice a barre associato' : 'No barcodes mapped yet' }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
-              <p v-if="barcodeMappingForm.registration_number" style="font-size: 13px; color: var(--primary); margin-bottom: 16px;">
-                {{ t('selectedLabel') }} Reg. {{ barcodeMappingForm.registration_number }}
-              </p>
-              <button type="submit" class="btn-primary" style="width: 100%;">
-                {{ t('btnSaveAssociation') }}
-              </button>
-            </form>
+            </div>
           </div>
         </div>
       </div>
@@ -2803,7 +2904,7 @@ function selectPesticideForMapping(p) {
           <label style="text-align: left;">{{ t('barcodeScannerFallback') }}</label>
           <input v-model="scannedBarcode" type="text" :placeholder="t('barcodeFallbackPlaceholder')" style="margin-bottom: 12px;" />
           <button @click="handleBarcodeScannedResult(scannedBarcode)" class="btn-primary" style="width: 100%;">
-            {{ t('btnCheckBarcode') }}
+            {{ barcodeScannerContext === 'mapping' ? t('btnCheckBarcode') : (currentLang === 'it' ? 'Registra Trattamento' : 'Log Treatment') }}
           </button>
         </div>
 

@@ -57,6 +57,8 @@ func main() {
 	mux.HandleFunc("GET /api/v1/barcode/scan", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleBarcodeScan)))
 	mux.HandleFunc("POST /api/v1/barcode/map", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleBarcodeMap)))
 	mux.HandleFunc("POST /api/v1/barcode/import", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleBarcodeImport)))
+	mux.HandleFunc("GET /api/v1/barcode/mappings", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleBarcodeList)))
+	mux.HandleFunc("DELETE /api/v1/barcode/mappings/{barcode}", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleBarcodeDelete)))
 
 	// Purchase Invoices (Protected)
 	mux.HandleFunc("GET /api/v1/purchases", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandlePurchases)))

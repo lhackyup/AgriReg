@@ -295,11 +295,17 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		var taxCode *string
+		trimmedTaxCode := strings.TrimSpace(f.TaxCode)
+		if trimmedTaxCode != "" {
+			taxCode = &trimmedTaxCode
+		}
+
 		err := db.QueryRow(`
 			INSERT INTO farms (company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 			RETURNING id, created_at
-		`, f.CompanyName, f.VatNumber, f.TaxCode, f.OwnerName, f.Address, f.Municipality, f.PostalCode, f.Province).Scan(&f.ID, &f.CreatedAt)
+		`, f.CompanyName, f.VatNumber, taxCode, f.OwnerName, f.Address, f.Municipality, f.PostalCode, f.Province).Scan(&f.ID, &f.CreatedAt)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -925,6 +931,97 @@ func HandleBarcodeImport(w http.ResponseWriter, r *http.Request) {
 		"message": fmt.Sprintf("Imported %d barcode mappings successfully", importedCount),
 	})
 }
+
+// HandleBarcodeList handles GET /api/v1/barcode/mappings
+func HandleBarcodeList(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	_, ok := GetUserFromContext(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	db := database.DB
+	rows, err := db.Query(`
+		SELECT m.barcode, m.registration_number, p.commercial_name
+		FROM barcode_mappings m
+		LEFT JOIN pesticides p ON m.registration_number = p.registration_number
+		ORDER BY m.created_at DESC
+	`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer rows.Close()
+
+	type Mapping struct {
+		Barcode            string `json:"barcode"`
+		RegistrationNumber int    `json:"registration_number"`
+		CommercialName     string `json:"commercial_name"`
+	}
+
+	mappings := []Mapping{}
+	for rows.Next() {
+		var m Mapping
+		var commName sql.NullString
+		err := rows.Scan(&m.Barcode, &m.RegistrationNumber, &commName)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if commName.Valid {
+			m.CommercialName = commName.String
+		} else {
+			m.CommercialName = fmt.Sprintf("Reg. %d", m.RegistrationNumber)
+		}
+		mappings = append(mappings, m)
+	}
+
+	writeJSON(w, http.StatusOK, mappings)
+}
+
+// HandleBarcodeDelete handles DELETE /api/v1/barcode/mappings/{barcode}
+func HandleBarcodeDelete(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodDelete {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	authUser, ok := GetUserFromContext(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	if authUser.Role != "admin" && authUser.Role != "owner" {
+		writeError(w, http.StatusForbidden, "Forbidden: Only admins and owners can delete barcode mappings")
+		return
+	}
+
+	// Extract barcode from path
+	path := r.URL.Path
+	parts := strings.Split(path, "/")
+	if len(parts) < 6 || parts[3] != "barcode" || parts[4] != "mappings" {
+		writeError(w, http.StatusBadRequest, "Invalid URI format")
+		return
+	}
+	barcode := parts[5]
+
+	db := database.DB
+	_, err := db.Exec("DELETE FROM barcode_mappings WHERE barcode = $1", barcode)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(`{"status":"success"}`))
+}
+
 
 
 // Purchases Handler (GET & POST) - RBAC Protected
