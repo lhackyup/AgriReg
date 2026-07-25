@@ -27,3 +27,4 @@ docker compose up -d
 ```
 
 The database will be accessible locally on port `5432` with the credentials configured in `docker-compose.yml`.
+
