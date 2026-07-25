@@ -257,7 +257,11 @@ const translations = {
     btnGoToRegister: 'Register here',
     btnGoToLogin: 'Login here',
     btnLogout: 'Logout',
-    userRoleLabel: 'Role:'
+    userRoleLabel: 'Role:',
+    setupFirstFarmTitle: 'Setup Your First Farm',
+    setupFirstFarmDesc: 'Welcome to AgriReg! As an administrator, you must register the first agricultural farm before you can start using the application.',
+    noFarmsUserTitle: 'No Farm Associated',
+    noFarmsUserDesc: 'There are no farms associated with this account. An administrator must first create a farm and link your account to it before you can access the application.'
   },
   it: {
     appName: 'AgriReg',
@@ -507,7 +511,11 @@ const translations = {
     btnGoToRegister: 'Registrati qui',
     btnGoToLogin: 'Accedi qui',
     btnLogout: 'Esci / Logout',
-    userRoleLabel: 'Ruolo:'
+    userRoleLabel: 'Ruolo:',
+    setupFirstFarmTitle: 'Configura la prima azienda',
+    setupFirstFarmDesc: 'Benvenuto in AgriReg! Come amministratore, devi registrare la prima azienda agricola per poter iniziare ad utilizzare l\'applicazione.',
+    noFarmsUserTitle: 'Nessuna azienda associata',
+    noFarmsUserDesc: 'Non risultano aziende agricole associate a questo account. Prima di poter accedere all\'applicazione, un amministratore deve creare un\'azienda e associare il tuo utente ad essa.'
   }
 }
 
@@ -1690,9 +1698,82 @@ function selectPesticideForMapping(p) {
   </div>
 
   <!-- Authenticated Application UI -->
-  <div v-else class="app-container">
-    <!-- Mobile overlay for sidebar -->
-    <div v-if="isSidebarOpen" class="sidebar-overlay" @click="isSidebarOpen = false"></div>
+  <div v-else class="app-container" style="width: 100%;">
+    <!-- CASE A: Admin must create the first farm -->
+    <div v-if="currentUser && currentUser.role === 'admin' && farms.length === 0" class="setup-farm-container" style="display: flex; align-items: center; justify-content: center; min-height: 100vh; width: 100%; background: radial-gradient(circle at center, #1b4324, #0a1c10); padding: 20px; box-sizing: border-box;">
+      <div class="glass-panel animated-fade-in" style="width: 100%; max-width: 500px; padding: 32px; color: white;">
+        <h2 style="color: var(--secondary); margin-bottom: 12px; text-align: center;">{{ t('setupFirstFarmTitle') }}</h2>
+        <p style="font-size: 14px; color: rgba(255,255,255,0.8); margin-bottom: 24px; text-align: center; line-height: 1.5;">
+          {{ t('setupFirstFarmDesc') }}
+        </p>
+        
+        <form @submit.prevent="submitFarm">
+          <div style="margin-bottom: 12px;">
+            <label style="color: white; display: block; margin-bottom: 6px;">{{ t('fieldCompName') }} *</label>
+            <input v-model="farmForm.company_name" type="text" required style="background: rgba(0,0,0,0.2); color: white; border-color: rgba(255,255,255,0.2);" />
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label style="color: white; display: block; margin-bottom: 6px;">{{ t('fieldVat') }} *</label>
+              <input v-model="farmForm.vat_number" type="text" required style="background: rgba(0,0,0,0.2); color: white; border-color: rgba(255,255,255,0.2);" />
+            </div>
+            <div>
+              <label style="color: white; display: block; margin-bottom: 6px;">{{ t('fieldTaxCode') }}</label>
+              <input v-model="farmForm.tax_code" type="text" style="background: rgba(0,0,0,0.2); color: white; border-color: rgba(255,255,255,0.2);" />
+            </div>
+          </div>
+          <div style="margin-bottom: 12px;">
+            <label style="color: white; display: block; margin-bottom: 6px;">{{ t('fieldOwner') }} *</label>
+            <input v-model="farmForm.owner_name" type="text" required style="background: rgba(0,0,0,0.2); color: white; border-color: rgba(255,255,255,0.2);" />
+          </div>
+          <div style="margin-bottom: 12px;">
+            <label style="color: white; display: block; margin-bottom: 6px;">{{ t('fieldAddress') }}</label>
+            <input v-model="farmForm.address" type="text" style="background: rgba(0,0,0,0.2); color: white; border-color: rgba(255,255,255,0.2);" />
+          </div>
+          <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin-bottom: 24px;">
+            <div>
+              <label style="color: white; display: block; margin-bottom: 6px;">{{ t('fieldMunicipality') }} *</label>
+              <input v-model="farmForm.municipality" type="text" required style="background: rgba(0,0,0,0.2); color: white; border-color: rgba(255,255,255,0.2);" />
+            </div>
+            <div>
+              <label style="color: white; display: block; margin-bottom: 6px;">{{ t('fieldPostalCode') }} *</label>
+              <input v-model="farmForm.postal_code" type="text" required style="background: rgba(0,0,0,0.2); color: white; border-color: rgba(255,255,255,0.2);" />
+            </div>
+            <div>
+              <label style="color: white; display: block; margin-bottom: 6px;">{{ t('fieldProvince') }} *</label>
+              <input v-model="farmForm.province" type="text" maxlength="2" required style="background: rgba(0,0,0,0.2); color: white; border-color: rgba(255,255,255,0.2);" />
+            </div>
+          </div>
+          <div style="display: flex; gap: 12px;">
+            <button type="button" @click="logout" class="btn-secondary" style="flex: 1; border: 1px solid rgba(255,255,255,0.2); color: white; background: rgba(255,255,255,0.1)">↩️ {{ t('btnLogout') }}</button>
+            <button type="submit" class="btn-primary" style="flex: 2;">💾 {{ t('btnSave') }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- CASE B: Non-admin user with no farms associated -->
+    <div v-else-if="currentUser && farms.length === 0" class="no-farms-container" style="display: flex; align-items: center; justify-content: center; min-height: 100vh; width: 100%; background: radial-gradient(circle at center, #5c2a2a, #230b0b); padding: 20px; box-sizing: border-box;">
+      <div class="glass-panel animated-fade-in" style="width: 100%; max-width: 450px; padding: 32px; color: white; text-align: center; border-color: rgba(239, 83, 80, 0.4);">
+        <svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="#ff8a80" stroke-width="2" style="margin-bottom: 20px; display: inline-block;">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <h2 style="color: #ff8a80; margin-bottom: 12px;">{{ t('noFarmsUserTitle') }}</h2>
+        <p style="font-size: 14px; color: rgba(255,255,255,0.8); margin-bottom: 28px; line-height: 1.6;">
+          {{ t('noFarmsUserDesc') }}
+        </p>
+        <button @click="logout" class="btn-primary" style="background: linear-gradient(135deg, #d84315 0%, #ab2200 100%); box-shadow: 0 4px 12px rgba(216,67,21,0.3); width: 100%;">
+          ↩️ {{ t('btnLogout') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- CASE C: Normal application layout -->
+    <template v-else>
+      <!-- Mobile overlay for sidebar -->
+      <div v-if="isSidebarOpen" class="sidebar-overlay" @click="isSidebarOpen = false"></div>
 
     <!-- Sidebar Navigation -->
     <div class="sidebar" :class="{ 'sidebar-open': isSidebarOpen }">
@@ -2658,8 +2739,8 @@ function selectPesticideForMapping(p) {
         </form>
       </div>
     </div>
-
-  </div>
+  </template>
+</div>
 </template>
 
 <style scoped>

@@ -129,27 +129,11 @@ func applyMigrations(db *sql.DB) error {
 }
 
 func seedInitialData(db *sql.DB) error {
-	var farmID string
-	// 1. Inserisci azienda AgriSample se non esiste
-	err := db.QueryRow(`
-		INSERT INTO farms (company_name, vat_number, owner_name, municipality, postal_code, province)
-		VALUES ('AgriSample', 'IT00000000000', 'Amministratore', 'Roma', '00100', 'RM')
-		ON CONFLICT (vat_number) DO UPDATE SET company_name = EXCLUDED.company_name
-		RETURNING id
-	`).Scan(&farmID)
-	if err != nil {
-		// Se non restituisce id perché c'era già un record e non è cambiato nulla, recuperiamolo
-		err = db.QueryRow("SELECT id FROM farms WHERE vat_number = 'IT00000000000'").Scan(&farmID)
-		if err != nil {
-			return fmt.Errorf("failed to ensure sample farm: %w", err)
-		}
-	}
-
 	var userID string
-	// 2. Inserisci utente admin se non esiste
+	// Inserisci utente admin se non esiste
 	// La password inserita corrisponde all'hash bcrypt di "AdminPassword123!"
 	passwordHash := "$2a$10$Jib3BfzrQ4mXe6GpzELNg.EZSfdMgCew1V46XJfYeSu6wPmvkzG8i"
-	err = db.QueryRow(`
+	err := db.QueryRow(`
 		INSERT INTO users (email, phone_number, password_hash, role)
 		VALUES ('admin@agrireg.it', '+393331234567', $1, 'admin')
 		ON CONFLICT (email) DO UPDATE SET phone_number = EXCLUDED.phone_number
@@ -162,16 +146,6 @@ func seedInitialData(db *sql.DB) error {
 		}
 	}
 
-	// 3. Associa l'utente all'azienda di esempio
-	_, err = db.Exec(`
-		INSERT INTO user_farms (user_id, farm_id)
-		VALUES ($1, $2)
-		ON CONFLICT DO NOTHING
-	`, userID, farmID)
-	if err != nil {
-		return fmt.Errorf("failed to associate admin to sample farm: %w", err)
-	}
-
-	log.Println("Database seeded with admin user and sample farm successfully")
+	log.Println("Database seeded with admin user successfully")
 	return nil
 }
