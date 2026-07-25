@@ -357,3 +357,55 @@ func HandleDissociateUser(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(`{"status":"success"}`))
 }
+
+// HandleDeleteUser handles DELETE /api/v1/users/{id}.
+func HandleDeleteUser(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	if r.Method != http.MethodDelete {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	authUser, ok := GetUserFromContext(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	// Only admin can delete users
+	if authUser.Role != "admin" {
+		writeError(w, http.StatusForbidden, "Forbidden: Only admins can delete users")
+		return
+	}
+
+	// Parse URL path to extract userID
+	path := r.URL.Path
+	parts := strings.Split(path, "/")
+	if len(parts) < 5 || parts[3] != "users" {
+		writeError(w, http.StatusBadRequest, "Invalid URI format")
+		return
+	}
+
+	userID := parts[4]
+
+	// Admin cannot delete themselves
+	if userID == authUser.UserID {
+		writeError(w, http.StatusBadRequest, "Forbidden: Administrators cannot delete their own account")
+		return
+	}
+
+	db := database.DB
+
+	_, err := db.Exec("DELETE FROM users WHERE id = $1", userID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(`{"status":"success"}`))
+}

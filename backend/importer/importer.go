@@ -1,13 +1,12 @@
 package importer
 
 import (
-	"crypto/tls"
 	"encoding/csv"
 	"fmt"
 	"io"
 	"log"
-	"net/http"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -17,35 +16,13 @@ import (
 
 // FetchLatestPesticidesURL scrapes the dataset landing page to find the latest CSV download URL
 func FetchLatestPesticidesURL() (string, error) {
-	log.Println("Fetching latest pesticides dataset URL from dati.salute.gov.it...")
-	
-	tr := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-	}
-	client := &http.Client{
-		Transport: tr,
-		Timeout:   20 * time.Second,
-	}
-	
-	req, err := http.NewRequest("GET", "https://www.dati.salute.gov.it/dataset/fitosanitari.jsp", nil)
-	if err != nil {
-		return "", fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+	log.Println("Fetching latest pesticides dataset URL from dati.salute.gov.it via curl...")
 
-	resp, err := client.Do(req)
+	// Eseguiamo curl per scaricare il contenuto della pagina in memoria bypassando i controlli TLS/JA3
+	cmd := exec.Command("curl", "-sSL", "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "https://www.dati.salute.gov.it/dataset/fitosanitari.jsp")
+	bodyBytes, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("failed to fetch dataset page: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("bad status code from landing page: %d", resp.StatusCode)
-	}
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read landing page body: %w", err)
+		return "", fmt.Errorf("failed to fetch dataset page via curl: %w", err)
 	}
 
 	bodyStr := string(bodyBytes)
@@ -298,31 +275,7 @@ func ImportPesticidesFromCSV(filePath string) (int, error) {
 
 // DownloadAndImportPesticides downloads the CSV from the specified URL and imports it
 func DownloadAndImportPesticides(url string) (int, error) {
-	log.Printf("Downloading pesticide dataset from: %s", url)
-
-	tr := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-	}
-	client := &http.Client{
-		Transport: tr,
-		Timeout:   90 * time.Second, // Allow more time for large file download
-	}
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return 0, fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return 0, fmt.Errorf("failed to fetch URL: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return 0, fmt.Errorf("bad status code: %d", resp.StatusCode)
-	}
+	log.Printf("Downloading pesticide dataset via curl from: %s", url)
 
 	// Create a temp file to store the downloaded content
 	tempFile, err := os.CreateTemp("", "pesticides-*.csv")
@@ -330,15 +283,14 @@ func DownloadAndImportPesticides(url string) (int, error) {
 		return 0, fmt.Errorf("failed to create temp file: %w", err)
 	}
 	defer os.Remove(tempFile.Name())
-	defer tempFile.Close()
+	tempFile.Close() // Close it so curl can write directly to the path
 
-	_, err = io.Copy(tempFile, resp.Body)
+	// Eseguiamo curl per scaricare il file CSV bypassando i controlli TLS/JA3
+	cmd := exec.Command("curl", "-sSL", "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "-o", tempFile.Name(), url)
+	err = cmd.Run()
 	if err != nil {
-		return 0, fmt.Errorf("failed to save response to temp file: %w", err)
+		return 0, fmt.Errorf("failed to download CSV via curl: %w", err)
 	}
-
-	// Reset read pointer
-	_, _ = tempFile.Seek(0, 0)
 
 	return ImportPesticidesFromCSV(tempFile.Name())
 }

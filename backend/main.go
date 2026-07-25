@@ -31,6 +31,7 @@ func main() {
 	mux.HandleFunc("GET /api/v1/users", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleUsers)))
 	mux.HandleFunc("POST /api/v1/users", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleUsers)))
 	mux.HandleFunc("DELETE /api/v1/users/{id}/farms/{farm_id}", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleDissociateUser)))
+	mux.HandleFunc("DELETE /api/v1/users/{id}", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleDeleteUser)))
 
 	// Pesticides Dataset Importer (Admin Only)
 	mux.HandleFunc("POST /api/v1/pesticides/import", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandlePesticidesImport)))
@@ -55,6 +56,7 @@ func main() {
 	mux.HandleFunc("GET /api/v1/pesticides/metadata", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandlePesticidesMetadata)))
 	mux.HandleFunc("GET /api/v1/barcode/scan", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleBarcodeScan)))
 	mux.HandleFunc("POST /api/v1/barcode/map", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleBarcodeMap)))
+	mux.HandleFunc("POST /api/v1/barcode/import", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleBarcodeImport)))
 
 	// Purchase Invoices (Protected)
 	mux.HandleFunc("GET /api/v1/purchases", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandlePurchases)))

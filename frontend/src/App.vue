@@ -32,6 +32,7 @@ const translations = {
     colFarms: 'Associated Farms',
     colActions: 'Actions',
     btnEdit: 'Edit',
+    btnDelete: 'Delete',
     btnRemove: 'Remove',
     btnRemoveFromFarm: 'Remove from this Farm',
     modalUserTitle: 'User Profile & Associations',
@@ -261,7 +262,11 @@ const translations = {
     setupFirstFarmTitle: 'Setup Your First Farm',
     setupFirstFarmDesc: 'Welcome to AgriReg! As an administrator, you must register the first agricultural farm before you can start using the application.',
     noFarmsUserTitle: 'No Farm Associated',
-    noFarmsUserDesc: 'There are no farms associated with this account. An administrator must first create a farm and link your account to it before you can access the application.'
+    noFarmsUserDesc: 'There are no farms associated with this account. An administrator must first create a farm and link your account to it before you can access the application.',
+    barcodeImporterTitle: 'Barcode Mappings Importer (CSV)',
+    barcodeImporterDesc: 'Upload a CSV file containing barcode (EAN-13) mappings to official registration numbers. The CSV file must contain at least "barcode" and "registration_number" headers.',
+    btnUploadBarcodeCSV: 'Select Barcode CSV File',
+    btnDownloadExample: 'Download Example Template (CSV)'
   },
   it: {
     appName: 'AgriReg',
@@ -286,6 +291,7 @@ const translations = {
     colFarms: 'Aziende Associate',
     colActions: 'Azioni',
     btnEdit: 'Modifica',
+    btnDelete: 'Elimina',
     btnRemove: 'Rimuovi',
     btnRemoveFromFarm: 'Rimuovi da questa azienda',
     modalUserTitle: 'Profilo Utente e Associazioni',
@@ -515,7 +521,11 @@ const translations = {
     setupFirstFarmTitle: 'Configura la prima azienda',
     setupFirstFarmDesc: 'Benvenuto in AgriReg! Come amministratore, devi registrare la prima azienda agricola per poter iniziare ad utilizzare l\'applicazione.',
     noFarmsUserTitle: 'Nessuna azienda associata',
-    noFarmsUserDesc: 'Non risultano aziende agricole associate a questo account. Prima di poter accedere all\'applicazione, un amministratore deve creare un\'azienda e associare il tuo utente ad essa.'
+    noFarmsUserDesc: 'Non risultano aziende agricole associate a questo account. Prima di poter accedere all\'applicazione, un amministratore deve creare un\'azienda e associare il tuo utente ad essa.',
+    barcodeImporterTitle: 'Importatore Codici a Barre (CSV)',
+    barcodeImporterDesc: 'Carica un file CSV contenente l\'associazione dei codici a barre (EAN-13) ai numeri di registrazione ministeriali. Il file deve contenere almeno le intestazioni "barcode" e "registration_number".',
+    btnUploadBarcodeCSV: 'Seleziona CSV Codici a Barre',
+    btnDownloadExample: 'Scarica Modello di Esempio (CSV)'
   }
 }
 
@@ -951,6 +961,36 @@ async function fetchUsers() {
     }
   } catch (err) {
     console.error('Failed to fetch users:', err)
+  }
+}
+
+async function deleteUser(user) {
+  if (currentUser.value && user.id === currentUser.value.id) {
+    alert(currentLang.value === 'it' ? 'Non puoi cancellare il tuo stesso account!' : 'You cannot delete your own account!')
+    return
+  }
+
+  const confirmMsg = currentLang.value === 'it' 
+    ? `Sei sicuro di voler eliminare definitivamente l'utente ${user.email}?` 
+    : `Are you sure you want to permanently delete user ${user.email}?`
+    
+  if (!confirm(confirmMsg)) {
+    return
+  }
+
+  try {
+    const res = await fetch(`${API_URL}/users/${user.id}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      await fetchUsers()
+      alert(currentLang.value === 'it' ? 'Utente eliminato con successo!' : 'User deleted successfully!')
+    } else {
+      const errData = await res.json()
+      apiError.value = errData.error || 'Failed to delete user'
+    }
+  } catch (err) {
+    apiError.value = err.message
   }
 }
 
@@ -1522,6 +1562,53 @@ async function handleCSVUpload(event) {
     // Clear input
     event.target.value = ''
   }
+}
+
+async function handleBarcodeCSVUpload(event) {
+  const file = event.target.files[0]
+  if (!file) return
+
+  apiError.value = ''
+  apiSuccess.value = ''
+
+  const formData = new FormData()
+  formData.append('file', file)
+
+  try {
+    const res = await fetch(`${API_URL}/barcode/import`, {
+      method: 'POST',
+      body: formData
+    })
+    if (res.ok) {
+      const data = await res.json()
+      apiSuccess.value = currentLang.value === 'it' 
+        ? `Mappature codici a barre importate con successo: ${data.count}` 
+        : `Barcode mappings imported successfully: ${data.count}`
+      alert(apiSuccess.value)
+    } else {
+      const err = await res.json()
+      apiError.value = err.error || t('errGenericApi')
+      alert(apiError.value)
+    }
+  } catch (err) {
+    apiError.value = 'Network error during file upload.'
+    alert(apiError.value)
+  } finally {
+    event.target.value = ''
+  }
+}
+
+function downloadBarcodeExample() {
+  const csvContent = "barcode,registration_number,product_name\n8012345678901,15420,TractorShield Pro\n8012345678918,12431,BioGlif Green\n8012345678925,16012,FungoStop Plus\n8012345678932,14321,RameActive 50\n8012345678949,15110,InsectOut 240\n8012345678956,12431,BioGlif Green (Formato Tanica 5L)\n";
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  link.setAttribute("href", url);
+  link.setAttribute("download", "barcodes_example.csv");
+  link.style.visibility = 'hidden';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }
 
 // Toggle sort order for pesticides catalog
@@ -2152,18 +2239,39 @@ function selectPesticideForMapping(p) {
         <h1 style="color: var(--primary-dark); margin-bottom: 30px;">{{ t('settingsTitle') }}</h1>
         
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
-          <!-- Farm details -->
-          <div class="glass-panel">
-            <h2 style="color: var(--primary-dark); margin-bottom: 16px;">{{ t('farmProfileLabel') }}</h2>
-            <div v-if="activeFarm" style="display: grid; grid-template-columns: 130px 1fr; gap: 12px; font-size: 15px;">
-              <div style="font-weight: 600; color: var(--primary-dark)">{{ t('compNameLabel') }}</div><div>{{ activeFarm.company_name }}</div>
-              <div style="font-weight: 600; color: var(--primary-dark)">{{ t('vatLabel') }}</div><div>{{ activeFarm.vat_number }}</div>
-              <div style="font-weight: 600; color: var(--primary-dark)">{{ t('taxCodeLabel') }}</div><div>{{ activeFarm.tax_code || '-' }}</div>
-              <div style="font-weight: 600; color: var(--primary-dark)">{{ t('ownerLabel') }}</div><div>{{ activeFarm.owner_name }}</div>
-              <div style="font-weight: 600; color: var(--primary-dark)">{{ t('addressLabel') }}</div><div>{{ activeFarm.address }}</div>
-              <div style="font-weight: 600; color: var(--primary-dark)">{{ t('cityLabel') }}</div><div>{{ activeFarm.municipality }} ({{ activeFarm.province }}), {{ activeFarm.postal_code }}</div>
+          <!-- Farm details & Barcode Importer -->
+          <div style="display: flex; flex-direction: column; gap: 30px;">
+            <div class="glass-panel">
+              <h2 style="color: var(--primary-dark); margin-bottom: 16px;">{{ t('farmProfileLabel') }}</h2>
+              <div v-if="activeFarm" style="display: grid; grid-template-columns: 130px 1fr; gap: 12px; font-size: 15px;">
+                <div style="font-weight: 600; color: var(--primary-dark)">{{ t('compNameLabel') }}</div><div>{{ activeFarm.company_name }}</div>
+                <div style="font-weight: 600; color: var(--primary-dark)">{{ t('vatLabel') }}</div><div>{{ activeFarm.vat_number }}</div>
+                <div style="font-weight: 600; color: var(--primary-dark)">{{ t('taxCodeLabel') }}</div><div>{{ activeFarm.tax_code || '-' }}</div>
+                <div style="font-weight: 600; color: var(--primary-dark)">{{ t('ownerLabel') }}</div><div>{{ activeFarm.owner_name }}</div>
+                <div style="font-weight: 600; color: var(--primary-dark)">{{ t('addressLabel') }}</div><div>{{ activeFarm.address }}</div>
+                <div style="font-weight: 600; color: var(--primary-dark)">{{ t('cityLabel') }}</div><div>{{ activeFarm.municipality }} ({{ activeFarm.province }}), {{ activeFarm.postal_code }}</div>
+              </div>
+              <p v-else style="color: var(--text-light)">{{ t('noActiveFarm') }}</p>
             </div>
-            <p v-else style="color: var(--text-light)">{{ t('noActiveFarm') }}</p>
+
+            <!-- Barcode CSV Importer -->
+            <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="glass-panel">
+              <h2 style="color: var(--primary-dark); margin-bottom: 8px;">{{ t('barcodeImporterTitle') }}</h2>
+              <p style="color: var(--text-light); font-size: 14px; margin-bottom: 16px; line-height: 1.4;">
+                {{ t('barcodeImporterDesc') }}
+              </p>
+              
+              <div style="display: flex; flex-direction: column; gap: 12px;">
+                <label class="btn-secondary" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; padding: 10px; text-align: center; margin: 0; background: rgba(46, 125, 50, 0.1); color: var(--primary-dark); border-color: rgba(46, 125, 50, 0.2);">
+                  📁 {{ t('btnUploadBarcodeCSV') }}
+                  <input type="file" accept=".csv" @change="handleBarcodeCSVUpload" style="display: none;" />
+                </label>
+                
+                <a href="#" style="font-size: 13px; color: var(--primary); text-align: center; text-decoration: underline; cursor: pointer; font-weight: 500;" @click.prevent="downloadBarcodeExample">
+                  📥 {{ t('btnDownloadExample') }}
+                </a>
+              </div>
+            </div>
           </div>
 
           <!-- Dataset loader -->
@@ -2317,6 +2425,16 @@ function selectPesticideForMapping(p) {
                     <div style="display: flex; gap: 8px;">
                       <button @click="editUser(u)" class="btn-secondary" style="padding: 6px 12px; font-size: 13px; cursor: pointer;">
                         ✏️ {{ t('btnEdit') }}
+                      </button>
+                      <button 
+                        v-if="currentUser && currentUser.role === 'admin'"
+                        @click="deleteUser(u)" 
+                        class="btn-secondary" 
+                        style="padding: 6px 12px; font-size: 13px; cursor: pointer; color: var(--danger); border-color: rgba(239, 83, 80, 0.3);"
+                        :disabled="u.id === currentUser.id"
+                        :title="u.id === currentUser.id ? (currentLang === 'it' ? 'Non puoi cancellare te stesso' : 'You cannot delete yourself') : ''"
+                      >
+                        🗑️ {{ t('btnDelete') }}
                       </button>
                     </div>
                   </td>

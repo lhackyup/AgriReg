@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"database/sql"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -799,6 +800,132 @@ func HandleBarcodeMap(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]string{"message": "Barcode mapped successfully"})
 }
+
+// HandleBarcodeImport handles POST /api/v1/barcode/import
+func HandleBarcodeImport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	authUser, ok := GetUserFromContext(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	if authUser.Role != "admin" && authUser.Role != "owner" {
+		writeError(w, http.StatusForbidden, "Forbidden: Only admins and owners can import barcodes")
+		return
+	}
+
+	// Parse multipart form (up to 5MB files)
+	err := r.ParseMultipartForm(5 << 20)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Failed to parse multipart form")
+		return
+	}
+
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Missing 'file' field in multipart form")
+		return
+	}
+	defer file.Close()
+
+	reader := csv.NewReader(file)
+	records, err := reader.ReadAll()
+	if err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("Failed to read CSV file: %v", err))
+		return
+	}
+
+	if len(records) < 2 {
+		writeError(w, http.StatusBadRequest, "CSV file is empty or missing headers")
+		return
+	}
+
+	headers := records[0]
+	barcodeIdx := -1
+	regNumIdx := -1
+
+	for i, h := range headers {
+		hClean := strings.TrimSpace(strings.ToLower(h))
+		if hClean == "barcode" || hClean == "codice_a_barre" || hClean == "ean" || hClean == "ean13" {
+			barcodeIdx = i
+		} else if hClean == "registration_number" || hClean == "numero_registrazione" || hClean == "codice_ministeriale" {
+			regNumIdx = i
+		}
+	}
+
+	if barcodeIdx == -1 || regNumIdx == -1 {
+		writeError(w, http.StatusBadRequest, "CSV must contain at least 'barcode' and 'registration_number' columns")
+		return
+	}
+
+	db := database.DB
+	tx, err := db.Begin()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.Prepare(`
+		INSERT INTO barcode_mappings (barcode, registration_number)
+		VALUES ($1, $2)
+		ON CONFLICT (barcode) DO UPDATE SET registration_number = EXCLUDED.registration_number
+	`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer stmt.Close()
+
+	importedCount := 0
+	for _, row := range records[1:] {
+		if len(row) <= barcodeIdx || len(row) <= regNumIdx {
+			continue
+		}
+		barcode := strings.TrimSpace(row[barcodeIdx])
+		regNumStr := strings.TrimSpace(row[regNumIdx])
+
+		if barcode == "" || regNumStr == "" {
+			continue
+		}
+
+		regNumInt, err := strconv.Atoi(regNumStr)
+		if err != nil {
+			continue // skip row if registration number is not a valid integer
+		}
+
+		// Verify if the pesticide exists in the database
+		var exists bool
+		err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM pesticides WHERE registration_number = $1)", regNumInt).Scan(&exists)
+		if err != nil || !exists {
+			continue // skip mapping if the pesticide does not exist
+		}
+
+		_, err = stmt.Exec(barcode, regNumInt)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, fmt.Sprintf("Failed to insert barcode %s: %v", barcode, err))
+			return
+		}
+		importedCount++
+	}
+
+	err = tx.Commit()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to commit database transaction")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"count":   importedCount,
+		"message": fmt.Sprintf("Imported %d barcode mappings successfully", importedCount),
+	})
+}
+
 
 // Purchases Handler (GET & POST) - RBAC Protected
 func HandlePurchases(w http.ResponseWriter, r *http.Request) {

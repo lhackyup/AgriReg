@@ -16,7 +16,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -o server main.go
 
 # STAGE 3: Final Production Image
 FROM alpine:latest
-RUN apk --no-cache add ca-certificates tzdata
+RUN apk --no-cache add ca-certificates tzdata curl
 WORKDIR /app
 
 # Copy binary from backend builder
