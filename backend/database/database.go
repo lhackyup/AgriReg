@@ -90,6 +90,11 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to create user_farms table: %w", err)
 	}
 
+	// Seed initial admin and sample farm data
+	if err := seedInitialData(db); err != nil {
+		log.Printf("Warning: failed to seed initial data: %v", err)
+	}
+
 	if err := SeedEPPOCodes(db); err != nil {
 		log.Printf("Warning: failed to seed EPPO codes: %v", err)
 	}
@@ -120,5 +125,53 @@ func applyMigrations(db *sql.DB) error {
 	}
 
 	log.Println("Database migrations applied successfully")
+	return nil
+}
+
+func seedInitialData(db *sql.DB) error {
+	var farmID string
+	// 1. Inserisci azienda AgriSample se non esiste
+	err := db.QueryRow(`
+		INSERT INTO farms (company_name, vat_number, owner_name, municipality, postal_code, province)
+		VALUES ('AgriSample', 'IT00000000000', 'Amministratore', 'Roma', '00100', 'RM')
+		ON CONFLICT (vat_number) DO UPDATE SET company_name = EXCLUDED.company_name
+		RETURNING id
+	`).Scan(&farmID)
+	if err != nil {
+		// Se non restituisce id perché c'era già un record e non è cambiato nulla, recuperiamolo
+		err = db.QueryRow("SELECT id FROM farms WHERE vat_number = 'IT00000000000'").Scan(&farmID)
+		if err != nil {
+			return fmt.Errorf("failed to ensure sample farm: %w", err)
+		}
+	}
+
+	var userID string
+	// 2. Inserisci utente admin se non esiste
+	// La password inserita corrisponde all'hash bcrypt di "AdminPassword123!"
+	passwordHash := "$2a$10$Jib3BfzrQ4mXe6GpzELNg.EZSfdMgCew1V46XJfYeSu6wPmvkzG8i"
+	err = db.QueryRow(`
+		INSERT INTO users (email, phone_number, password_hash, role)
+		VALUES ('admin@agrireg.it', '+393331234567', $1, 'admin')
+		ON CONFLICT (email) DO UPDATE SET phone_number = EXCLUDED.phone_number
+		RETURNING id
+	`, passwordHash).Scan(&userID)
+	if err != nil {
+		err = db.QueryRow("SELECT id FROM users WHERE email = 'admin@agrireg.it'").Scan(&userID)
+		if err != nil {
+			return fmt.Errorf("failed to ensure admin user: %w", err)
+		}
+	}
+
+	// 3. Associa l'utente all'azienda di esempio
+	_, err = db.Exec(`
+		INSERT INTO user_farms (user_id, farm_id)
+		VALUES ($1, $2)
+		ON CONFLICT DO NOTHING
+	`, userID, farmID)
+	if err != nil {
+		return fmt.Errorf("failed to associate admin to sample farm: %w", err)
+	}
+
+	log.Println("Database seeded with admin user and sample farm successfully")
 	return nil
 }

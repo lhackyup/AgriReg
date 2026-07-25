@@ -6,6 +6,7 @@ let Html5QrcodeScanner = null
 
 // i18n - Internationalization Dictionary
 const currentLang = ref('it')
+const isSidebarOpen = ref(false)
 
 const translations = {
   en: {
@@ -1690,8 +1691,11 @@ function selectPesticideForMapping(p) {
 
   <!-- Authenticated Application UI -->
   <div v-else class="app-container">
+    <!-- Mobile overlay for sidebar -->
+    <div v-if="isSidebarOpen" class="sidebar-overlay" @click="isSidebarOpen = false"></div>
+
     <!-- Sidebar Navigation -->
-    <div class="sidebar">
+    <div class="sidebar" :class="{ 'sidebar-open': isSidebarOpen }">
       <div class="logo-container">
         <!-- Styled Tractor Logo Vector SVG -->
         <svg viewBox="0 0 40 40" width="40" height="40" style="color: var(--secondary); fill: none;">
@@ -1722,33 +1726,33 @@ function selectPesticideForMapping(p) {
       <!-- Farm Selector -->
       <div style="margin-bottom: 24px;">
         <label style="color: white; opacity: 0.8;">{{ t('selectFarm') }}</label>
-        <select v-model="selectedFarmId" @change="fetchData" style="background: rgba(255,255,255,0.1); color: white; border-color: rgba(255,255,255,0.2);">
+        <select v-model="selectedFarmId" @change="fetchData(); isSidebarOpen = false" style="background: rgba(255,255,255,0.1); color: white; border-color: rgba(255,255,255,0.2);">
           <option v-for="f in farms" :key="f.id" :value="f.id" style="color: black;">
             {{ f.company_name }}
           </option>
         </select>
-        <button v-if="currentUser && currentUser.role === 'admin'" @click="showFarmModal = true" style="margin-top: 8px; font-size: 13px; color: var(--secondary); background: none; text-align: left; border: none; cursor: pointer;">
+        <button v-if="currentUser && currentUser.role === 'admin'" @click="showFarmModal = true; isSidebarOpen = false" style="margin-top: 8px; font-size: 13px; color: var(--secondary); background: none; text-align: left; border: none; cursor: pointer;">
           + {{ t('addNewFarm') }}
         </button>
       </div>
 
       <nav>
-        <div class="nav-item" :class="{ active: activeTab === 'dashboard' }" @click="activeTab = 'dashboard'">
+        <div class="nav-item" :class="{ active: activeTab === 'dashboard' }" @click="activeTab = 'dashboard'; isSidebarOpen = false">
           <span>📊 {{ t('tabDashboard') }}</span>
         </div>
-        <div class="nav-item" :class="{ active: activeTab === 'treatments' }" @click="activeTab = 'treatments'">
+        <div class="nav-item" :class="{ active: activeTab === 'treatments' }" @click="activeTab = 'treatments'; isSidebarOpen = false">
           <span>🚜 {{ t('tabTreatments') }}</span>
         </div>
-        <div class="nav-item" :class="{ active: activeTab === 'pesticides' }" @click="activeTab = 'pesticides'">
+        <div class="nav-item" :class="{ active: activeTab === 'pesticides' }" @click="activeTab = 'pesticides'; isSidebarOpen = false">
           <span>🧪 {{ t('tabInventory') }}</span>
         </div>
-        <div class="nav-item" :class="{ active: activeTab === 'masterdata' }" @click="activeTab = 'masterdata'">
+        <div class="nav-item" :class="{ active: activeTab === 'masterdata' }" @click="activeTab = 'masterdata'; isSidebarOpen = false">
           <span>📁 {{ t('tabMasterData') }}</span>
         </div>
-        <div class="nav-item" :class="{ active: activeTab === 'settings' }" @click="activeTab = 'settings'">
+        <div class="nav-item" :class="{ active: activeTab === 'settings' }" @click="activeTab = 'settings'; isSidebarOpen = false">
           <span>⚙️ {{ t('tabSettings') }}</span>
         </div>
-        <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="nav-item" :class="{ active: activeTab === 'users' }" @click="activeTab = 'users'">
+        <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="nav-item" :class="{ active: activeTab === 'users' }" @click="activeTab = 'users'; isSidebarOpen = false">
           <span>👤 {{ t('tabUsers') }}</span>
         </div>
       </nav>
@@ -1762,7 +1766,7 @@ function selectPesticideForMapping(p) {
       <div v-if="currentUser" style="margin-top: 16px; padding: 12px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 13px; color: white;">
         <div style="font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">👤 {{ currentUser.email }}</div>
         <div style="font-size: 11px; opacity: 0.7; margin-top: 2px;">{{ t('userRoleLabel') }} {{ currentUser.role }}</div>
-        <button @click="logout" style="margin-top: 12px; width: 100%; padding: 8px; font-size: 12px; font-weight: 600; border-radius: 4px; background: rgba(239, 83, 80, 0.2); color: #ff8a80; border: 1px solid rgba(239, 83, 80, 0.4); cursor: pointer;">
+        <button @click="logout(); isSidebarOpen = false" style="margin-top: 12px; width: 100%; padding: 8px; font-size: 12px; font-weight: 600; border-radius: 4px; background: rgba(239, 83, 80, 0.2); color: #ff8a80; border: 1px solid rgba(239, 83, 80, 0.4); cursor: pointer;">
           ↩️ {{ t('btnLogout') }}
         </button>
       </div>
@@ -1770,6 +1774,17 @@ function selectPesticideForMapping(p) {
 
     <!-- Main Content Area -->
     <div class="main-content">
+      <!-- Mobile Top Bar -->
+      <div class="mobile-header">
+        <button class="hamburger-btn" @click="isSidebarOpen = true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+        <span class="mobile-logo-text">{{ t('appName') }}</span>
+      </div>
       <!-- Error/Success Feedbacks -->
       <div v-if="apiError" class="alert alert-danger animated-fade-in" @click="apiError = ''">
         <span>⚠️ {{ apiError }}</span>
