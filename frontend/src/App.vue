@@ -1731,7 +1731,7 @@ function selectPesticideForMapping(p) {
             {{ f.company_name }}
           </option>
         </select>
-        <button v-if="currentUser && currentUser.role === 'admin'" @click="showFarmModal = true; isSidebarOpen = false" style="margin-top: 8px; font-size: 13px; color: var(--secondary); background: none; text-align: left; border: none; cursor: pointer;">
+        <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="showFarmModal = true; isSidebarOpen = false" style="margin-top: 8px; font-size: 13px; color: var(--secondary); background: none; text-align: left; border: none; cursor: pointer;">
           + {{ t('addNewFarm') }}
         </button>
       </div>

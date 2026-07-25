@@ -277,9 +277,9 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, farms)
 
 	case http.MethodPost:
-		// Only admin can globally register/create new farms
-		if authUser.Role != "admin" {
-			writeError(w, http.StatusForbidden, "Forbidden: Only admin users can create farms")
+		// Only admin and owner can register/create new farms
+		if authUser.Role != "admin" && authUser.Role != "owner" {
+			writeError(w, http.StatusForbidden, "Forbidden: Only admins and owners can create farms")
 			return
 		}
 
@@ -304,6 +304,17 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+
+		// Auto-associate the creator to the newly created farm
+		_, err = db.Exec(`
+			INSERT INTO user_farms (user_id, farm_id)
+			VALUES ($1, $2)
+			ON CONFLICT DO NOTHING
+		`, authUser.UserID, f.ID)
+		if err != nil {
+			log.Printf("Warning: failed to associate creator to new farm: %v", err)
+		}
+
 		writeJSON(w, http.StatusCreated, f)
 
 	default:

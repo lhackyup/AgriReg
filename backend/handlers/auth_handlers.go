@@ -161,6 +161,16 @@ func HandleRegister(w http.ResponseWriter, r *http.Request) {
 			}
 			farmIDs = append(farmIDs, fID)
 		}
+	} else {
+		// If no farm is specified, try to associate the user to the sample farm AgriSample (VAT: IT00000000000)
+		var sampleFarmID string
+		err = tx.QueryRow("SELECT id FROM farms WHERE vat_number = 'IT00000000000'").Scan(&sampleFarmID)
+		if err == nil {
+			_, err = tx.Exec("INSERT INTO user_farms (user_id, farm_id) VALUES ($1, $2)", userID, sampleFarmID)
+			if err == nil {
+				farmIDs = append(farmIDs, sampleFarmID)
+			}
+		}
 	}
 
 	err = tx.Commit()
