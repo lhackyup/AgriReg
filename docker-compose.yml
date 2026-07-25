@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgis/postgis:15-3.3
+    container_name: agrireg_db
+    restart: always
+    environment:
+      POSTGRES_USER: agrireg
+      POSTGRES_PASSWORD: agrireg_pass
+      POSTGRES_DB: agrireg
+    ports:
+      - "5435:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agrireg_app
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=agrireg
+      - DB_PASSWORD=agrireg_pass
+      - DB_NAME=agrireg
+      - PORT=8080
+    depends_on:
+      - db
+
+volumes:
+  pgdata:

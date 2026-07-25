@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: agrireg-app
+    env: docker
+    dockerfilePath: Dockerfile
+    plan: free
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: DB_HOST
+        fromDatabase:
+          name: agrireg-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: agrireg-db
+          property: port
+      - key: DB_USER
+        fromDatabase:
+          name: agrireg-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: agrireg-db
+          property: password
+      - key: DB_NAME
+        fromDatabase:
+          name: agrireg-db
+          property: database
+
+databases:
+  - name: agrireg-db
+    plan: free
+    databaseName: agrireg
+    user: agrireg

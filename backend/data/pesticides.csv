@@ -1,0 +1,6 @@
+registration_number,commercial_name,active_substances,registration_date,revocation_date,safety_interval_days,hazard_classification,safety_instructions
+10001,Copper Blue WG,Copper Metal,2015-06-01,,20,Warning,Wear protective gloves and eye protection
+10002,Sulfur Gold 80,Sulfur,2016-04-12,,5,Attention,Do not inhale dust
+10003,Glyphos Clean,Glyphosate,2012-09-20,,7,Danger,Toxic to aquatic life with long lasting effects
+10004,Tebu Shield 250,Tebuconazole,2018-02-15,,14,Warning,May damage fertility or the unborn child
+10005,Insectic Out (Revoked),Imidacloprid,2010-01-10,2020-12-31,14,Danger,Banned in EU. Severe hazard to bee populations
