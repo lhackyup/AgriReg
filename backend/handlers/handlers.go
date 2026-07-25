@@ -268,10 +268,18 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 		farms := []models.Farm{}
 		for rows.Next() {
 			var f models.Farm
-			err := rows.Scan(&f.ID, &f.CompanyName, &f.VatNumber, &f.TaxCode, &f.OwnerName, &f.Address, &f.Municipality, &f.PostalCode, &f.Province, &f.CreatedAt)
+			var taxCodeNull sql.NullString
+			var addressNull sql.NullString
+			err := rows.Scan(&f.ID, &f.CompanyName, &f.VatNumber, &taxCodeNull, &f.OwnerName, &addressNull, &f.Municipality, &f.PostalCode, &f.Province, &f.CreatedAt)
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
+			}
+			if taxCodeNull.Valid {
+				f.TaxCode = taxCodeNull.String
+			}
+			if addressNull.Valid {
+				f.Address = addressNull.String
 			}
 			farms = append(farms, f)
 		}
