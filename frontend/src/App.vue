@@ -1,5 +1,7 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
+import { jsPDF } from 'jspdf'
+import autoTable from 'jspdf-autotable'
 
 // Import html5-qrcode scanner (safely imported on mount for PWA compatibility)
 let Html5QrcodeScanner = null
@@ -21,10 +23,14 @@ const translations = {
     tabTreatments: 'Treatment Log',
     tabInventory: 'Inventory & Stock',
     tabMasterData: 'Master Data',
-    tabSettings: 'Settings & Import',
-    tabUsers: 'Users',
+    tabSettings: 'Data Import',
+    tabAdmin: 'Settings',
+    adminTitle: 'Settings',
+    adminSubtitle: 'Manage active farm profile and user permissions',
     usersTitle: 'User & Permissions Management',
-    usersSubtitle: 'Assign roles and farm associations',
+    btnEditFarm: 'Edit Profile',
+    modalEditFarmTitle: 'Edit Farm Profile',
+    successFarmUpdated: 'Farm profile updated successfully!',
     btnAddUser: 'Add User / Invite',
     colEmail: 'Email',
     colPhone: 'Phone Number',
@@ -113,7 +119,7 @@ const translations = {
     avgVolumeLabel: 'Avg Volume:',
 
     // Settings
-    settingsTitle: 'Settings & Open Data Imports',
+    settingsTitle: 'Data Imports',
     farmProfileLabel: 'Active Farm Profile',
     compNameLabel: 'Company Name:',
     vatLabel: 'VAT Number:',
@@ -133,7 +139,14 @@ const translations = {
     btnUploadCSV: 'Upload Pesticides CSV File',
     successUpload: 'Successfully imported {count} pesticides from uploaded CSV!',
     registeredProductsCount: '{count} registered products',
+    btnDownloadPDF: 'Download PDF Register',
     lastImportDateLabel: 'Last Update:',
+    exportSectionTitle: 'Export Treatment Register',
+    exportSectionDesc: 'Export the treatment log for the selected farm. You can optionally filter by a date range.',
+    labelStartDate: 'Start Date',
+    labelEndDate: 'End Date',
+    btnExportJson: 'Export JSON',
+    btnExportPdf: 'Download PDF',
     lastImportFileLabel: 'Source File:',
     catalogTitle: 'Reference Pesticides Catalog',
     catalogSearchPlaceholder: 'Search by name, reg. number, active substance...',
@@ -143,6 +156,31 @@ const translations = {
     colActiveSubstances: 'Active Substances',
     colSafetyInterval: 'Safety Interval (Days)',
     colHazard: 'Hazard Class',
+    eppoCatalogTitle: 'Reference EPPO Codes (Crops)',
+    colEppoCode: 'EPPO Code',
+    colScientificName: 'Scientific Name',
+    colItalianName: 'Italian Name',
+    colEnglishName: 'English Name',
+    colEppoType: 'Type',
+    eppoSearchPlaceholder: 'Search crop by name or EPPO code...',
+    pestSearchPlaceholder: 'Search target pest by name or EPPO code...',
+    eppoImporterTitle: 'Reference EPPO Codes Importer (XML)',
+    eppoImporterDesc: 'Import and update crop EPPO codes from the official XML file.',
+    btnUploadXmlEppo: 'Upload EPPO XML File',
+    eppoCountLabel: 'EPPO codes registered:',
+    successEppoImport: 'Successfully imported {count} active EPPO codes!',
+    importingEppo: 'Importing EPPO codes, please wait... (this may take a few seconds)',
+    eppoImporterInstructionsTitle: 'EPPO Portal Download Instructions',
+    eppoImporterInstructionsDesc: 'To obtain the official EPPO codes file, follow these steps:',
+    eppoStep1: '1. Go to the EPPO Data Services site: {link}.',
+    eppoStep2: '2. Register for a free account and login.',
+    eppoStep3: '3. Navigate to the "Downloads" section in the menu.',
+    eppoStep4: '4. Locate "EPPO Codes in XML format" (full export) and download the ZIP file.',
+    eppoStep5: '5. Extract the ZIP archive to obtain the "fullcodes.xml" file.',
+    eppoStep6: '6. Upload "fullcodes.xml" using the upload form below.',
+
+
+
 
     // Modals
     modalFarmTitle: 'Create Farm Profile',
@@ -280,10 +318,14 @@ const translations = {
     tabTreatments: 'Registro Trattamenti',
     tabInventory: 'Inventario e Scorte',
     tabMasterData: 'Anagrafiche',
-    tabSettings: 'Impostazioni e Import',
-    tabUsers: 'Utenti',
+    tabSettings: 'Importazione Dati',
+    tabAdmin: 'Impostazioni',
+    adminTitle: 'Impostazioni',
+    adminSubtitle: 'Gestisci il profilo dell\'azienda attiva e i permessi degli utenti',
     usersTitle: 'Gestione Utenti e Permessi',
-    usersSubtitle: 'Assegna ruoli e associazioni alle aziende agricole',
+    btnEditFarm: 'Modifica Profilo',
+    modalEditFarmTitle: 'Modifica Profilo Azienda',
+    successFarmUpdated: 'Profilo azienda aggiornato con successo!',
     btnAddUser: 'Aggiungi / Invita Utente',
     colEmail: 'Email',
     colPhone: 'Telefono',
@@ -372,7 +414,7 @@ const translations = {
     avgVolumeLabel: 'Volume Medio:',
 
     // Settings
-    settingsTitle: 'Impostazioni e Importazione Dati',
+    settingsTitle: 'Importazione Dati',
     farmProfileLabel: 'Profilo Azienda Attiva',
     compNameLabel: 'Ragione Sociale:',
     vatLabel: 'Partita IVA:',
@@ -392,7 +434,14 @@ const translations = {
     btnUploadCSV: 'Carica File CSV Fitofarmaci',
     successUpload: 'Importazione completata con successo! Inseriti {count} fitofarmaci dal file CSV caricato!',
     registeredProductsCount: '{count} prodotti registrati',
+    btnDownloadPDF: 'Scarica Registro PDF',
     lastImportDateLabel: 'Ultimo Aggiornamento:',
+    exportSectionTitle: 'Esportazione Registro Trattamenti',
+    exportSectionDesc: 'Esporta il registro dei trattamenti dell\'azienda attiva. È possibile facoltativamente filtrare per un intervallo di date.',
+    labelStartDate: 'Data Inizio',
+    labelEndDate: 'Data Fine',
+    btnExportJson: 'Esporta JSON',
+    btnExportPdf: 'Scarica PDF',
     lastImportFileLabel: 'File Sorgente:',
     catalogTitle: 'Catalogo Fitosanitari di Riferimento',
     catalogSearchPlaceholder: 'Cerca per nome, n. registrazione, sostanza attiva...',
@@ -402,6 +451,31 @@ const translations = {
     colActiveSubstances: 'Sostanze Attive',
     colSafetyInterval: 'Tempo di Carenza (Giorni)',
     colHazard: 'Classe di Pericolo',
+    eppoCatalogTitle: 'Codici EPPO di Riferimento (Colture)',
+    colEppoCode: 'Codice EPPO',
+    colScientificName: 'Nome Scientifico',
+    colItalianName: 'Nome Italiano',
+    colEnglishName: 'Nome Inglese',
+    colEppoType: 'Tipologia',
+    eppoSearchPlaceholder: 'Cerca coltura per nome o codice EPPO...',
+    pestSearchPlaceholder: 'Cerca avversità bersaglio per nome o codice EPPO...',
+    eppoImporterTitle: 'Importatore Codici EPPO (XML)',
+    eppoImporterDesc: 'Importa ed aggiorna i codici EPPO delle colture dal file XML ufficiale.',
+    btnUploadXmlEppo: 'Carica File XML EPPO',
+    eppoCountLabel: 'Codici EPPO registrati:',
+    successEppoImport: 'Importazione completata: {count} codici EPPO attivi caricati!',
+    importingEppo: 'Importazione dei codici EPPO in corso... (potrebbe richiedere alcuni secondi)',
+    eppoImporterInstructionsTitle: 'Istruzioni per il Download dal Portale EPPO',
+    eppoImporterInstructionsDesc: 'Per scaricare il file ufficiale dei codici EPPO, segui questi passaggi:',
+    eppoStep1: '1. Vai sul sito EPPO Data Services: {link}.',
+    eppoStep2: '2. Registrati per un account gratuito ed effettua il login.',
+    eppoStep3: '3. Naviga nella sezione "Downloads" dal menu.',
+    eppoStep4: '4. Trova la voce "EPPO Codes in XML format" (esportazione completa) e scarica il file ZIP.',
+    eppoStep5: '5. Estrai l\'archivio ZIP per ottenere il file "fullcodes.xml".',
+    eppoStep6: '6. Carica il file "fullcodes.xml" tramite il form sottostante.',
+
+
+
 
     // Modals
     modalFarmTitle: 'Crea Profilo Azienda Agricola',
@@ -627,6 +701,8 @@ const treatments = ref([])
 const totalPesticidesCount = ref(0)
 const lastImportFilename = ref('')
 const lastImportDate = ref('')
+const lastEppoImportFilename = ref('')
+const lastEppoImportDate = ref('')
 
 // Search & Catalog state
 const pesticideSearch = ref('')
@@ -649,6 +725,7 @@ const isOnline = ref(navigator.onLine)
 
 // Forms visibility
 const showFarmModal = ref(false)
+const showEditFarmModal = ref(false)
 const showOperatorModal = ref(false)
 const showSprayerModal = ref(false)
 const showPlotModal = ref(false)
@@ -672,6 +749,7 @@ const userForm = ref({
 
 // Forms data models
 const farmForm = ref({ company_name: '', vat_number: '', tax_code: '', owner_name: '', address: '', municipality: '', postal_code: '', province: '' })
+const editFarmForm = ref({ id: '', company_name: '', vat_number: '', tax_code: '', owner_name: '', address: '', municipality: '', postal_code: '', province: '' })
 const operatorForm = ref({ name: '', license_number: '', license_expiration_date: '' })
 const sprayerForm = ref({ brand: '', model: '', last_calibration_date: '', average_water_volume: 300 })
 const plotForm = ref({ name: '', gsaa_code: '', municipality: '', cadastral_sheet: '', cadastral_parcel: '', area_hectares: 0, wkt_geom: '' })
@@ -683,6 +761,19 @@ const eppoSearchQuery = ref('')
 const eppoSearchResults = ref([])
 const showEppoDropdown = ref(false)
 const selectedEppoCropName = ref('')
+const masterdataEppoSearch = ref('')
+const masterdataEppoResults = ref([])
+const totalEPPOCount = ref(0)
+const eppoImporting = ref(false)
+
+// EPPO Pest (target pest) search state
+const pestSearchQuery = ref('')
+const pestSearchResults = ref([])
+const showPestDropdown = ref(false)
+const selectedPestName = ref('')
+const exportStartDate = ref('')
+const exportEndDate = ref('')
+
 
 // Barcode mapping state
 const barcodeMappingForm = ref({ barcode: '', registration_number: null })
@@ -764,6 +855,12 @@ const treatmentValidationErrors = computed(() => {
 watch(() => treatmentForm.value.eppo_crop_code, (newVal) => {
   if (!newVal) {
     selectedEppoCropName.value = ''
+  }
+})
+
+watch(() => treatmentForm.value.target_pest, (newVal) => {
+  if (!newVal) {
+    selectedPestName.value = ''
   }
 })
 
@@ -895,6 +992,10 @@ async function fetchData() {
       console.warn('Failed to fetch total pesticides count:', countErr)
     }
 
+    // Always fetch total EPPO codes count
+    await fetchEPPOCount()
+    await fetchEPPOMetadata()
+
     // Fetch catalog list paginated & sorted
     await fetchCatalog()
     await fetchMetadata()
@@ -952,6 +1053,40 @@ async function fetchMetadata() {
     }
   } catch (err) {
     console.error('Failed to fetch import metadata:', err)
+  }
+}
+
+// Format raw time string to HH:MM format
+function formatTimeStr(timeStr) {
+  if (!timeStr) return '-'
+  if (timeStr.includes('T')) {
+    const parts = timeStr.split('T')
+    if (parts.length > 1) {
+      return parts[1].substring(0, 5)
+    }
+  }
+  if (timeStr.includes(':')) {
+    const parts = timeStr.split(':')
+    if (parts.length >= 2) {
+      return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}`
+    }
+  }
+  return timeStr
+}
+
+// Fetch EPPO XML import metadata
+async function fetchEPPOMetadata() {
+  try {
+    const res = await fetch(`${API_URL}/eppo/metadata`, {
+      headers: { 'Authorization': `Bearer ${token.value}` }
+    })
+    if (res.ok) {
+      const data = await res.json()
+      lastEppoImportFilename.value = data.filename
+      lastEppoImportDate.value = data.updated_at
+    }
+  } catch (err) {
+    console.error('Failed to fetch EPPO metadata:', err)
   }
 }
 
@@ -1105,10 +1240,81 @@ watch([catalogSearch, catalogSortField, catalogSortOrder], () => {
   }, 300)
 })
 
+async function fetchMasterdataEPPOCodes() {
+  try {
+    const q = masterdataEppoSearch.value.trim()
+    const res = await fetch(`${API_URL}/eppo?q=${encodeURIComponent(q)}`)
+    if (res.ok) {
+      masterdataEppoResults.value = await res.json()
+    }
+  } catch (err) {
+    console.error('Failed to fetch masterdata EPPO codes:', err)
+  }
+}
+
+let eppoTimeout = null
+watch(masterdataEppoSearch, () => {
+  if (eppoTimeout) clearTimeout(eppoTimeout)
+  eppoTimeout = setTimeout(() => {
+    fetchMasterdataEPPOCodes()
+  }, 300)
+})
+
+async function fetchEPPOCount() {
+  try {
+    const res = await fetch(`${API_URL}/eppo/count`, {
+      headers: { 'Authorization': `Bearer ${token.value}` }
+    })
+    if (res.ok) {
+      const data = await res.json()
+      totalEPPOCount.value = data.count
+    }
+  } catch (err) {
+    console.error('Failed to fetch EPPO count:', err)
+  }
+}
+
+
+async function handleEppoXmlUpload(event) {
+  const file = event.target.files[0]
+  if (!file) return
+
+  eppoImporting.value = true
+  apiError.value = ''
+  apiSuccess.value = ''
+
+  const formData = new FormData()
+  formData.append('file', file)
+
+  try {
+    const res = await fetch(`${API_URL}/eppo/import`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token.value}` },
+      body: formData
+    })
+    const data = await res.json()
+    if (res.ok && data.success) {
+      apiSuccess.value = t('successEppoImport', { count: data.count })
+      await fetchEPPOCount()
+      await fetchEPPOMetadata()
+      await fetchMasterdataEPPOCodes()
+    } else {
+      apiError.value = data.error || 'Failed to import uploaded EPPO XML'
+    }
+  } catch (err) {
+    apiError.value = 'Failed to upload and import EPPO XML: ' + err.message
+  } finally {
+    eppoImporting.value = false
+    event.target.value = ''
+  }
+}
+
 // On mount
+
 onMounted(async () => {
   if (token.value) {
     await fetchData()
+    await fetchMasterdataEPPOCodes()
   }
   
   // Try importing html5-qrcode dynamically
@@ -1136,7 +1342,7 @@ async function searchPesticides(query) {
   }
 }
 
-// Search EPPO Crop Codes
+// Search EPPO Crop Codes (Plants)
 async function searchEPPOCodes(query) {
   if (!query || query.trim().length < 2) {
     eppoSearchResults.value = []
@@ -1144,7 +1350,9 @@ async function searchEPPOCodes(query) {
     return
   }
   try {
-    const res = await fetch(`${API_URL}/eppo?q=${encodeURIComponent(query)}`)
+    const res = await fetch(`${API_URL}/eppo?q=${encodeURIComponent(query)}&type=crop`, {
+      headers: { 'Authorization': `Bearer ${token.value}` }
+    })
     if (res.ok) {
       eppoSearchResults.value = await res.json()
       showEppoDropdown.value = eppoSearchResults.value.length > 0
@@ -1156,9 +1364,70 @@ async function searchEPPOCodes(query) {
 
 function selectEPPOCode(item) {
   treatmentForm.value.eppo_crop_code = item.code
-  selectedEppoCropName.value = `${item.italian_name || item.english_name} (${item.scientific_name})`
+  selectedEppoCropName.value = `${item.italian_name || item.english_name || item.scientific_name} (${item.code})`
   showEppoDropdown.value = false
 }
+
+// Search EPPO Pest Codes (Diseases / Pathogens)
+async function searchPestEPPOCodes(query) {
+  if (!query || query.trim().length < 2) {
+    pestSearchResults.value = []
+    showPestDropdown.value = false
+    return
+  }
+  try {
+    const res = await fetch(`${API_URL}/eppo?q=${encodeURIComponent(query)}&type=pest`, {
+      headers: { 'Authorization': `Bearer ${token.value}` }
+    })
+    if (res.ok) {
+      pestSearchResults.value = await res.json()
+      showPestDropdown.value = pestSearchResults.value.length > 0
+    }
+  } catch (err) {
+    console.error(err)
+  }
+}
+
+function selectPestEPPOCode(item) {
+  const name = item.italian_name || item.english_name || item.scientific_name
+  treatmentForm.value.target_pest = name
+  selectedPestName.value = `${name} (${item.code})`
+  showPestDropdown.value = false
+}
+
+function formatEppoType(type) {
+  if (!type) return '-'
+  const t = type.toUpperCase()
+  
+  if (currentLang.value === 'it') {
+    switch (t) {
+      case 'PFL': return '🌱 Pianta / Coltura'
+      case 'GAF':
+      case 'FUN': return '🍄 Fungo'
+      case 'INS': return '🐛 Insetto'
+      case 'BAC': return '🧫 Batterio'
+      case 'VIR': return '🧬 Virus'
+      case 'NEM': return '🪱 Nematode'
+      case 'MOL': return '🐌 Mollusco'
+      case 'AMP': return '🐦 Animale nocivo'
+      default: return `🦠 Patogeno / Altro (${type})`
+    }
+  } else {
+    switch (t) {
+      case 'PFL': return '🌱 Plant / Crop'
+      case 'GAF':
+      case 'FUN': return '🍄 Fungus'
+      case 'INS': return '🐛 Insect'
+      case 'BAC': return '🧫 Bacterium'
+      case 'VIR': return '🧬 Virus'
+      case 'NEM': return '🪱 Nematode'
+      case 'MOL': return '🐌 Mollusc'
+      case 'AMP': return '🐦 Animal pest'
+      default: return `🦠 Pathogen / Other (${type})`
+    }
+  }
+}
+
 
 // Handle Form Submissions
 async function submitFarm() {
@@ -1174,6 +1443,47 @@ async function submitFarm() {
       selectedFarmId.value = newFarm.id
       showFarmModal.value = false
       farmForm.value = { company_name: '', vat_number: '', tax_code: '', owner_name: '', address: '', municipality: '', postal_code: '', province: '' }
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      apiError.value = errData.error || t('errGenericApi')
+    }
+  } catch (err) {
+    apiError.value = err.message
+  }
+}
+
+function openEditFarmModal() {
+  if (!activeFarm.value) return
+  editFarmForm.value = {
+    id: activeFarm.value.id,
+    company_name: activeFarm.value.company_name,
+    vat_number: activeFarm.value.vat_number,
+    tax_code: activeFarm.value.tax_code || '',
+    owner_name: activeFarm.value.owner_name,
+    address: activeFarm.value.address || '',
+    municipality: activeFarm.value.municipality,
+    postal_code: activeFarm.value.postal_code,
+    province: activeFarm.value.province
+  }
+  showEditFarmModal.value = true
+}
+
+async function submitEditFarm() {
+  try {
+    const res = await fetch(`${API_URL}/farms/${editFarmForm.value.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(editFarmForm.value)
+    })
+    if (res.ok) {
+      const updatedFarm = await res.json()
+      const index = farms.value.findIndex(f => f.id === updatedFarm.id)
+      if (index !== -1) {
+        farms.value[index] = updatedFarm
+      }
+      showEditFarmModal.value = false
+      alert(t('successFarmUpdated'))
       await fetchData()
     } else {
       const errData = await res.json()
@@ -1381,6 +1691,10 @@ function resetTreatmentForm() {
   eppoSearchResults.value = []
   showEppoDropdown.value = false
   selectedEppoCropName.value = ''
+  pestSearchQuery.value = ''
+  pestSearchResults.value = []
+  showPestDropdown.value = false
+  selectedPestName.value = ''
 }
 
 function editTreatment(t) {
@@ -1439,6 +1753,11 @@ function editTreatment(t) {
   eppoSearchQuery.value = t.eppo_crop_code || ''
   eppoSearchResults.value = []
   showEppoDropdown.value = false
+
+  selectedPestName.value = t.target_pest || ''
+  pestSearchQuery.value = t.target_pest || ''
+  pestSearchResults.value = []
+  showPestDropdown.value = false
   
   apiError.value = ''
   showTreatmentModal.value = true
@@ -1511,10 +1830,196 @@ async function syncOfflineTreatments() {
 }
 
 // Export Register to JSON
-function exportRegister() {
+async function exportRegister() {
   if (!selectedFarmId.value) return
-  window.open(`${API_URL}/treatments/export?farm_id=${selectedFarmId.value}`)
+  
+  apiError.value = ''
+  try {
+    let urlStr = `${API_URL}/treatments/export?farm_id=${selectedFarmId.value}`
+    if (exportStartDate.value) {
+      urlStr += `&start_date=${exportStartDate.value}`
+    }
+    if (exportEndDate.value) {
+      urlStr += `&end_date=${exportEndDate.value}`
+    }
+    const res = await fetch(urlStr, {
+      headers: { 'Authorization': `Bearer ${token.value}` }
+    })
+    if (!res.ok) {
+      throw new Error('Failed to fetch export data')
+    }
+    
+    const data = await res.json()
+    const jsonStr = JSON.stringify(data, null, 2)
+    const blob = new Blob([jsonStr], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    
+    const a = document.createElement('a')
+    a.href = url
+    const vat = activeFarm.value ? activeFarm.value.vat_number : 'farm'
+    a.download = `AgriReg_RegisterExport_${vat}_${new Date().toISOString().split('T')[0].replace(/-/g, '')}.json`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  } catch (err) {
+    console.error('Failed to export JSON:', err)
+    apiError.value = 'Failed to export JSON: ' + err.message
+  }
 }
+
+// Download Register as PDF
+async function downloadTreatmentsPDF() {
+  if (!selectedFarmId.value) return
+  
+  apiError.value = ''
+  try {
+    let urlStr = `${API_URL}/treatments/export?farm_id=${selectedFarmId.value}`
+    if (exportStartDate.value) {
+      urlStr += `&start_date=${exportStartDate.value}`
+    }
+    if (exportEndDate.value) {
+      urlStr += `&end_date=${exportEndDate.value}`
+    }
+    const res = await fetch(urlStr, {
+      headers: { 'Authorization': `Bearer ${token.value}` }
+    })
+    if (!res.ok) {
+      throw new Error('Failed to fetch export data')
+    }
+    
+    const payload = await res.json()
+    const farm = payload.farm_details
+    const treatmentsLog = payload.treatments_log || []
+    
+    // Inizializza jsPDF in orientamento orizzontale (A4 Landscape)
+    const doc = new jsPDF({
+      orientation: 'landscape',
+      unit: 'mm',
+      format: 'a4'
+    })
+    
+    // Palette Colori
+    const primaryColor = [46, 125, 50] // #2E7D32
+    const textColor = [51, 51, 51]
+    const lightTextColor = [102, 102, 102]
+    
+    // Titolo Principale
+    doc.setFillColor(...primaryColor)
+    doc.rect(15, 12, 267, 10, 'F')
+    
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(14)
+    doc.setTextColor(255, 255, 255)
+    doc.text(currentLang.value === 'it' ? 'REGISTRO DEI TRATTAMENTI (CAMPANIA JOURNAL)' : 'TREATMENT REGISTER (CAMPANIA JOURNAL)', 20, 19)
+    
+    // Sezione 1: Dettagli Azienda
+    doc.setFontSize(10)
+    doc.setTextColor(...textColor)
+    
+    // Colonna Sinistra Azienda
+    doc.setFont('helvetica', 'bold')
+    doc.text(currentLang.value === 'it' ? 'AZIENDA AGRICOLA:' : 'FARM DETAILS:', 15, 30)
+    doc.setFont('helvetica', 'normal')
+    doc.text(`${farm.company_name}`, 15, 35)
+    doc.text(`${currentLang.value === 'it' ? 'Titolare' : 'Owner'}: ${farm.owner_name}`, 15, 40)
+    doc.text(`${farm.address || ''}`, 15, 45)
+    doc.text(`${farm.postal_code} - ${farm.municipality} (${farm.province})`, 15, 50)
+    
+    // Colonna Destra Azienda
+    doc.setFont('helvetica', 'bold')
+    doc.text(currentLang.value === 'it' ? 'IDENTIFICATIVI:' : 'IDENTIFIERS:', 160, 30)
+    doc.setFont('helvetica', 'normal')
+    doc.text(`P.IVA: ${farm.vat_number}`, 160, 35)
+    doc.text(`C.F.: ${farm.tax_code || '-'}`, 160, 40)
+    doc.text(`${currentLang.value === 'it' ? 'Regolamento' : 'Regulation'}: EU 2023/564 & D.Lgs. 150/2012`, 160, 45)
+    doc.text(`${currentLang.value === 'it' ? 'Data Esportazione' : 'Export Date'}: ${new Date(payload.export_date).toLocaleString()}`, 160, 50)
+    
+    // Linea divisoria
+    doc.setDrawColor(200, 200, 200)
+    doc.line(15, 55, 282, 55)
+    
+    // Preparazione Dati Tabella
+    const columns = currentLang.value === 'it' ? [
+      { header: 'Data', dataKey: 'date' },
+      { header: 'Appezzamento', dataKey: 'plot' },
+      { header: 'Operatore', dataKey: 'operator' },
+      { header: 'Prodotto Fitosanitario', dataKey: 'pesticide' },
+      { header: 'Reg. N.', dataKey: 'regNum' },
+      { header: 'Q.tà Usata', dataKey: 'qty' },
+      { header: 'Dose/ha', dataKey: 'dosage' },
+      { header: 'Avversità Bersaglio', dataKey: 'pest' },
+      { header: 'Carenza Sicura', dataKey: 'safeHarvest' }
+    ] : [
+      { header: 'Date', dataKey: 'date' },
+      { header: 'Plot', dataKey: 'plot' },
+      { header: 'Operator', dataKey: 'operator' },
+      { header: 'Pesticide Product', dataKey: 'pesticide' },
+      { header: 'Reg. No.', dataKey: 'regNum' },
+      { header: 'Qty Used', dataKey: 'qty' },
+      { header: 'Dosage/ha', dataKey: 'dosage' },
+      { header: 'Target Pest', dataKey: 'pest' },
+      { header: 'Safe Harvest', dataKey: 'safeHarvest' }
+    ]
+    
+    const rows = treatmentsLog.map(t => ({
+      date: t.treatment_date,
+      plot: `${t.plot_name} (${t.plot_area_hectares} ha)`,
+      operator: t.operator_name,
+      pesticide: `${t.pesticide_name}\n(${t.active_substances})`,
+      regNum: t.pesticide_registration_number,
+      qty: `${t.total_quantity_used}`,
+      dosage: `${t.dosage_per_hectare}`,
+      pest: t.target_pest,
+      safeHarvest: t.safe_harvest_date
+    }))
+    
+    // Disegna la tabella
+    autoTable(doc, {
+      startY: 58,
+      columns: columns,
+      body: rows,
+      theme: 'striped',
+      headStyles: {
+        fillColor: primaryColor,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 9
+      },
+      bodyStyles: {
+        fontSize: 8,
+        textColor: textColor
+      },
+      columnStyles: {
+        pesticide: { cellWidth: 50 },
+        plot: { cellWidth: 32 },
+        operator: { cellWidth: 28 }
+      },
+      margin: { left: 15, right: 15 },
+      didDrawPage: function(data) {
+        // Piè di pagina
+        const pageCount = doc.internal.getNumberOfPages()
+        doc.setFont('helvetica', 'italic')
+        doc.setFontSize(8)
+        doc.setTextColor(...lightTextColor)
+        
+        // Pagina corrente
+        const str = (currentLang.value === 'it' ? 'Pagina ' : 'Page ') + doc.internal.getCurrentPageInfo().pageNumber + ' / ' + pageCount
+        doc.text(str, doc.internal.pageSize.width - 30, doc.internal.pageSize.height - 10)
+        doc.text('AgriReg (Advanced Farm Compliance Platform)', 15, doc.internal.pageSize.height - 10)
+      }
+    })
+    
+    // Salva il PDF
+    const filename = `AgriReg_RegistroTrattamenti_${farm.vat_number}_${new Date().toISOString().split('T')[0]}.pdf`
+    doc.save(filename)
+    
+  } catch (err) {
+    console.error('Failed to export PDF:', err)
+    apiError.value = 'Failed to generate PDF: ' + err.message
+  }
+}
+
 
 // Run Ministry Open Data Import
 async function triggerPesticidesImport() {
@@ -1980,10 +2485,10 @@ function selectPesticideForMapping(p) {
           <span>📁 {{ t('tabMasterData') }}</span>
         </div>
         <div class="nav-item" :class="{ active: activeTab === 'settings' }" @click="activeTab = 'settings'; isSidebarOpen = false">
-          <span>⚙️ {{ t('tabSettings') }}</span>
+          <span>📥 {{ t('tabSettings') }}</span>
         </div>
-        <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="nav-item" :class="{ active: activeTab === 'users' }" @click="activeTab = 'users'; isSidebarOpen = false">
-          <span>👤 {{ t('tabUsers') }}</span>
+        <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="nav-item" :class="{ active: activeTab === 'admin' }" @click="activeTab = 'admin'; isSidebarOpen = false">
+          <span>⚙️ {{ t('tabAdmin') }}</span>
         </div>
       </nav>
 
@@ -2089,9 +2594,6 @@ function selectPesticideForMapping(p) {
             <p style="color: var(--text-light)">{{ t('treatmentLogSubtitle') }}</p>
           </div>
           <div style="display: flex; gap: 12px;">
-            <button @click="exportRegister" class="btn-secondary">
-              📥 {{ t('btnExport') }}
-            </button>
             <button v-if="currentUser && currentUser.role !== 'read_only'" @click="startBarcodeScanner('treatment')" class="btn-accent">
               📷 {{ t('btnScanBarcode') }}
             </button>
@@ -2134,7 +2636,7 @@ function selectPesticideForMapping(p) {
             <tbody>
               <tr v-for="t_item in treatments" :key="t_item.id">
                 <td><strong>{{ t_item.treatment_date }}</strong></td>
-                <td>{{ t_item.start_time || '-' }}</td>
+                <td>{{ formatTimeStr(t_item.start_time) }}</td>
                 <td>{{ plots.find(p => p.id === t_item.plot_id)?.name }}</td>
                 <td>{{ plots.find(p => p.id === t_item.plot_id)?.area_hectares }} ha</td>
                 <td>
@@ -2165,6 +2667,39 @@ function selectPesticideForMapping(p) {
           </table>
           <p v-else style="text-align: center; padding: 40px; color: var(--text-light)">{{ t('noTreatmentsInDb') }}</p>
         </div>
+
+        <!-- Sezione Esportazione Registro con Filtro Temporale -->
+        <div class="glass-panel" style="margin-top: 30px;">
+          <h2 style="color: var(--primary-dark); margin-bottom: 8px;">📊 {{ t('exportSectionTitle') }}</h2>
+          <p style="color: var(--text-light); font-size: 14px; margin-bottom: 20px; line-height: 1.5;">
+            {{ t('exportSectionDesc') }}
+          </p>
+          
+          <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px; background: rgba(46, 125, 50, 0.03); padding: 15px; border-radius: 6px; border: 1px solid rgba(46, 125, 50, 0.1);">
+            <div style="flex: 1; min-width: 200px;">
+              <label style="display: block; font-weight: 600; font-size: 13px; color: var(--primary-dark); margin-bottom: 6px;">
+                📅 {{ t('labelStartDate') }}
+              </label>
+              <input type="date" v-model="exportStartDate" style="width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 4px; outline: none; background: white;" />
+            </div>
+            
+            <div style="flex: 1; min-width: 200px;">
+              <label style="display: block; font-weight: 600; font-size: 13px; color: var(--primary-dark); margin-bottom: 6px;">
+                📅 {{ t('labelEndDate') }}
+              </label>
+              <input type="date" v-model="exportEndDate" style="width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 4px; outline: none; background: white;" />
+            </div>
+            
+            <div style="display: flex; gap: 12px; margin-left: auto;">
+              <button @click="exportRegister" class="btn-secondary" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; font-weight: 600; background: white;" title="Export filtered register as JSON">
+                📥 {{ t('btnExportJson') }}
+              </button>
+              <button @click="downloadTreatmentsPDF" class="btn-secondary" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; font-weight: 600; border-color: rgba(46, 125, 50, 0.4); color: var(--primary-dark); background: white;" title="Download filtered register as PDF">
+                📄 {{ t('btnExportPdf') }}
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- TAB 3: PESTICIDES STOCK & PURCHASES -->
@@ -2181,105 +2716,104 @@ function selectPesticideForMapping(p) {
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 30px;">
-          <!-- Purchases Log -->
+        <!-- Sezione Superiore: Gestione Associazioni Barcode (Nascosta per operatori in sola lettura) -->
+        <div v-if="currentUser && currentUser.role !== 'read_only'" style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px;">
+          <!-- Box Sinistra: Associa Barcode -->
           <div class="glass-panel">
-            <h2 style="color: var(--primary-dark); margin-bottom: 16px;">{{ t('recentPurchases') }}</h2>
-            <table v-if="purchases.length > 0">
-              <thead>
-                <tr>
-                  <th>{{ t('colDate') }}</th>
-                  <th>{{ t('colProduct') }}</th>
-                  <th>{{ t('colTotalQty') }}</th>
-                  <th>{{ t('colInvoiceNum') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="p in purchases" :key="p.id">
-                  <td>{{ p.purchase_date }}</td>
-                  <td>
-                    {{ pesticides.find(pest => pest.registration_number === p.registration_number)?.commercial_name || 'Pesticide ' + p.registration_number }}
-                  </td>
-                  <td>{{ p.purchased_quantity }} kg-l</td>
-                  <td>{{ p.invoice_number }}</td>
-                </tr>
-              </tbody>
-            </table>
-            <p v-else style="text-align: center; padding: 20px; color: var(--text-light)">{{ t('noPurchasesYet') }}</p>
-          </div>
-
-          <!-- Barcode Bind Box & Mappings List -->
-          <div v-if="currentUser && currentUser.role !== 'read_only'" class="glass-panel" style="display: flex; flex-direction: column; gap: 24px;">
-            <div>
-              <h2 style="color: var(--primary-dark); margin-bottom: 16px;">{{ t('mapBarcodeManually') }}</h2>
-              <form @submit.prevent="submitBarcodeMapping">
-                <div style="margin-bottom: 16px;">
-                  <label>{{ t('barcodeLabel') }}</label>
-                  <div style="display: flex; gap: 8px; align-items: center;">
-                    <input v-model="barcodeMappingForm.barcode" type="text" placeholder="e.g. 8001234567890" style="margin: 0; flex: 1;" required />
-                    <button type="button" @click="startBarcodeScanner('mapping')" class="btn-secondary" style="padding: 10px 14px; margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;" title="Scan Barcode">
-                      📷 {{ currentLang === 'it' ? 'Scansiona' : 'Scan' }}
-                    </button>
-                  </div>
+            <h2 style="color: var(--primary-dark); margin-bottom: 16px;">{{ t('mapBarcodeManually') }}</h2>
+            <form @submit.prevent="submitBarcodeMapping">
+              <div style="margin-bottom: 16px;">
+                <label>{{ t('barcodeLabel') }}</label>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                  <input v-model="barcodeMappingForm.barcode" type="text" placeholder="e.g. 8001234567890" style="margin: 0; flex: 1;" required />
+                  <button type="button" @click="startBarcodeScanner('mapping')" class="btn-secondary" style="padding: 10px 14px; margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;" title="Scan Barcode">
+                    📷 {{ currentLang === 'it' ? 'Scansiona' : 'Scan' }}
+                  </button>
                 </div>
-                <div style="margin-bottom: 16px; position: relative;">
-                  <label>{{ t('searchProductPlaceholder') }}</label>
-                  <input v-model="pesticideSearch" @input="searchPesticides(pesticideSearch)" type="text" :placeholder="t('typeBrandPlaceholder')" style="margin: 0;" />
-                  
-                  <div v-if="pesticideSearchResults.length > 0" class="glass-panel" style="position: absolute; width: 100%; z-index: 10; max-height: 180px; overflow-y: auto; padding: 8px; background: white; margin-top: 4px;">
-                    <div v-for="p in pesticideSearchResults" :key="p.registration_number" @click="selectPesticideForMapping(p)" style="padding: 8px; cursor: pointer; border-bottom: 1px solid var(--border); color: black;">
-                      <strong>{{ p.commercial_name }}</strong> (Reg: {{ p.registration_number }})
-                    </div>
-                  </div>
-                </div>
-                <p v-if="barcodeMappingForm.registration_number" style="font-size: 13px; color: var(--primary); margin-bottom: 16px; font-weight: 500;">
-                  {{ t('selectedLabel') }} Reg. {{ barcodeMappingForm.registration_number }}
-                </p>
-                <button type="submit" class="btn-primary" style="width: 100%;">
-                  {{ t('btnSaveAssociation') }}
-                </button>
-              </form>
-            </div>
-
-            <!-- List of existing barcode mappings -->
-            <div style="border-top: 1px solid var(--border); padding-top: 16px;">
-              <h3 style="color: var(--primary-dark); margin-bottom: 12px; font-size: 16px;">{{ currentLang === 'it' ? 'Associazioni Codici a Barre esistenti' : 'Existing Barcode Associations' }}</h3>
-              <div style="max-height: 250px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white;">
-                <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin: 0;">
-                  <thead>
-                    <tr style="background: var(--light); text-align: left;">
-                      <th style="padding: 8px; border-bottom: 1px solid var(--border);">EAN-13</th>
-                      <th style="padding: 8px; border-bottom: 1px solid var(--border);">{{ t('colProduct') }}</th>
-                      <th v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="padding: 8px; border-bottom: 1px solid var(--border); text-align: center; width: 60px;">{{ t('colActions') }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="m in barcodeMappings" :key="m.barcode" style="border-bottom: 1px solid var(--border);">
-                      <td style="padding: 8px; font-family: monospace; font-weight: 600;">{{ m.barcode }}</td>
-                      <td style="padding: 8px;"><strong>{{ m.commercial_name }}</strong> <span style="color: var(--text-light); font-size: 11px;">(Reg. {{ m.registration_number }})</span></td>
-                      <td v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="padding: 8px; text-align: center;">
-                        <button type="button" @click="deleteBarcodeMapping(m)" style="background: none; border: none; color: var(--danger); cursor: pointer; font-size: 14px; padding: 2px 6px;" title="Elimina associazione">
-                          🗑️
-                        </button>
-                      </td>
-                    </tr>
-                    <tr v-if="barcodeMappings.length === 0">
-                      <td colspan="3" style="padding: 16px; text-align: center; color: var(--text-light); font-style: italic;">
-                        {{ currentLang === 'it' ? 'Nessun codice a barre associato' : 'No barcodes mapped yet' }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
               </div>
+              <div style="margin-bottom: 16px; position: relative;">
+                <label>{{ t('searchProductPlaceholder') }}</label>
+                <input v-model="pesticideSearch" @input="searchPesticides(pesticideSearch)" type="text" :placeholder="t('typeBrandPlaceholder')" style="margin: 0;" />
+                
+                <div v-if="pesticideSearchResults.length > 0" class="glass-panel" style="position: absolute; width: 100%; z-index: 10; max-height: 180px; overflow-y: auto; padding: 8px; background: white; margin-top: 4px;">
+                  <div v-for="p in pesticideSearchResults" :key="p.registration_number" @click="selectPesticideForMapping(p)" style="padding: 8px; cursor: pointer; border-bottom: 1px solid var(--border); color: black;">
+                    <strong>{{ p.commercial_name }}</strong> (Reg: {{ p.registration_number }})
+                  </div>
+                </div>
+              </div>
+              <p v-if="barcodeMappingForm.registration_number" style="font-size: 13px; color: var(--primary); margin-bottom: 16px; font-weight: 500;">
+                {{ t('selectedLabel') }} Reg. {{ barcodeMappingForm.registration_number }}
+              </p>
+              <button type="submit" class="btn-primary" style="width: 100%;">
+                {{ t('btnSaveAssociation') }}
+              </button>
+            </form>
+          </div>
+
+          <!-- Box Destra: Elenco Associazioni Esistenti -->
+          <div class="glass-panel">
+            <h2 style="color: var(--primary-dark); margin-bottom: 16px;">{{ currentLang === 'it' ? 'Associazioni Codici a Barre esistenti' : 'Existing Barcode Associations' }}</h2>
+            <div style="max-height: 250px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin: 0;">
+                <thead>
+                  <tr style="background: var(--light); text-align: left;">
+                    <th style="padding: 8px; border-bottom: 1px solid var(--border);">EAN-13</th>
+                    <th style="padding: 8px; border-bottom: 1px solid var(--border);">{{ t('colProduct') }}</th>
+                    <th v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="padding: 8px; border-bottom: 1px solid var(--border); text-align: center; width: 60px;">{{ t('colActions') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="m in barcodeMappings" :key="m.barcode" style="border-bottom: 1px solid var(--border);">
+                    <td style="padding: 8px; font-family: monospace; font-weight: 600;">{{ m.barcode }}</td>
+                    <td style="padding: 8px;"><strong>{{ m.commercial_name }}</strong> <span style="color: var(--text-light); font-size: 11px;">(Reg. {{ m.registration_number }})</span></td>
+                    <td v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="padding: 8px; text-align: center;">
+                      <button type="button" @click="deleteBarcodeMapping(m)" style="background: none; border: none; color: var(--danger); cursor: pointer; font-size: 14px; padding: 2px 6px;" title="Elimina associazione">
+                        🗑️
+                      </button>
+                    </td>
+                  </tr>
+                  <tr v-if="barcodeMappings.length === 0">
+                    <td colspan="3" style="padding: 16px; text-align: center; color: var(--text-light); font-style: italic;">
+                      {{ currentLang === 'it' ? 'Nessun codice a barre associato' : 'No barcodes mapped yet' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
+        </div>
+
+        <!-- Sezione Inferiore: Registro Acquisti Recenti (Visibile a tutti) -->
+        <div class="glass-panel">
+          <h2 style="color: var(--primary-dark); margin-bottom: 16px;">{{ t('recentPurchases') }}</h2>
+          <table v-if="purchases.length > 0">
+            <thead>
+              <tr>
+                <th>{{ t('colDate') }}</th>
+                <th>{{ t('colProduct') }}</th>
+                <th>{{ t('colTotalQty') }}</th>
+                <th>{{ t('colInvoiceNum') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="p in purchases" :key="p.id">
+                <td>{{ p.purchase_date }}</td>
+                <td>
+                  {{ pesticides.find(pest => pest.registration_number === p.registration_number)?.commercial_name || 'Pesticide ' + p.registration_number }}
+                </td>
+                <td>{{ p.purchased_quantity }} kg-l</td>
+                <td>{{ p.invoice_number }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else style="text-align: center; padding: 20px; color: var(--text-light)">{{ t('noPurchasesYet') }}</p>
         </div>
       </div>
 
       <!-- TAB 4: MASTER DATA -->
       <div v-if="activeTab === 'masterdata'" class="animated-fade-in">
         <h1 style="color: var(--primary-dark); margin-bottom: 30px;">{{ t('masterDataTitle') }}</h1>
-
+ 
         <!-- Sub Tabs inside Master Data -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 30px;">
           <!-- 1. Plots -->
@@ -2298,7 +2832,7 @@ function selectPesticideForMapping(p) {
               </div>
             </div>
           </div>
-
+ 
           <!-- 2. Operators -->
           <div class="glass-panel">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
@@ -2315,7 +2849,7 @@ function selectPesticideForMapping(p) {
               </div>
             </div>
           </div>
-
+ 
           <!-- 3. Sprayers -->
           <div class="glass-panel">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
@@ -2333,49 +2867,108 @@ function selectPesticideForMapping(p) {
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- TAB 5: SETTINGS & IMPORT -->
-      <div v-if="activeTab === 'settings'" class="animated-fade-in">
-        <h1 style="color: var(--primary-dark); margin-bottom: 30px;">{{ t('settingsTitle') }}</h1>
-        
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
-          <!-- Farm details & Barcode Importer -->
-          <div style="display: flex; flex-direction: column; gap: 30px;">
-            <div class="glass-panel">
-              <h2 style="color: var(--primary-dark); margin-bottom: 16px;">{{ t('farmProfileLabel') }}</h2>
-              <div v-if="activeFarm" style="display: grid; grid-template-columns: 130px 1fr; gap: 12px; font-size: 15px;">
-                <div style="font-weight: 600; color: var(--primary-dark)">{{ t('compNameLabel') }}</div><div>{{ activeFarm.company_name }}</div>
-                <div style="font-weight: 600; color: var(--primary-dark)">{{ t('vatLabel') }}</div><div>{{ activeFarm.vat_number }}</div>
-                <div style="font-weight: 600; color: var(--primary-dark)">{{ t('taxCodeLabel') }}</div><div>{{ activeFarm.tax_code || '-' }}</div>
-                <div style="font-weight: 600; color: var(--primary-dark)">{{ t('ownerLabel') }}</div><div>{{ activeFarm.owner_name }}</div>
-                <div style="font-weight: 600; color: var(--primary-dark)">{{ t('addressLabel') }}</div><div>{{ activeFarm.address }}</div>
-                <div style="font-weight: 600; color: var(--primary-dark)">{{ t('cityLabel') }}</div><div>{{ activeFarm.municipality }} ({{ activeFarm.province }}), {{ activeFarm.postal_code }}</div>
-              </div>
-              <p v-else style="color: var(--text-light)">{{ t('noActiveFarm') }}</p>
-            </div>
-
-            <!-- Barcode CSV Importer -->
-            <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="glass-panel">
-              <h2 style="color: var(--primary-dark); margin-bottom: 8px;">{{ t('barcodeImporterTitle') }}</h2>
-              <p style="color: var(--text-light); font-size: 14px; margin-bottom: 16px; line-height: 1.4;">
-                {{ t('barcodeImporterDesc') }}
+ 
+        <!-- Catalog panel (full width) in basso -->
+        <div class="glass-panel" style="margin-top: 30px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+            <div>
+              <h2 style="color: var(--primary-dark)">{{ t('catalogTitle') }}</h2>
+              <p style="color: var(--text-light); font-size: 13px; margin-top: 4px;">
+                {{ t('catalogTotal', { total: totalPesticidesCount }) }} - {{ t('catalogShowing', { count: limitedCatalog.length }) }}
               </p>
-              
-              <div style="display: flex; flex-direction: column; gap: 12px;">
-                <label class="btn-secondary" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; padding: 10px; text-align: center; margin: 0; background: rgba(46, 125, 50, 0.1); color: var(--primary-dark); border-color: rgba(46, 125, 50, 0.2);">
-                  📁 {{ t('btnUploadBarcodeCSV') }}
-                  <input type="file" accept=".csv" @change="handleBarcodeCSVUpload" style="display: none;" />
-                </label>
-                
-                <a href="#" style="font-size: 13px; color: var(--primary); text-align: center; text-decoration: underline; cursor: pointer; font-weight: 500;" @click.prevent="downloadBarcodeExample">
-                  📥 {{ t('btnDownloadExample') }}
-                </a>
-              </div>
+            </div>
+            <div style="width: 350px; max-width: 100%;">
+              <input v-model="catalogSearch" type="text" :placeholder="t('catalogSearchPlaceholder')" style="margin: 0; padding: 10px 14px;" />
+            </div>
+          </div>
+ 
+          <div style="overflow-x: auto; max-height: 450px;">
+            <table v-if="limitedCatalog.length > 0" style="font-size: 14px;">
+              <thead>
+                <tr>
+                  <th @click="toggleCatalogSort('reg_num')" style="cursor: pointer; user-select: none; transition: background 0.2s;">
+                    {{ t('colRegNum') }}
+                    <span v-if="catalogSortField === 'reg_num'" style="margin-left: 4px;">{{ catalogSortOrder === 'asc' ? '▲' : '▼' }}</span>
+                  </th>
+                  <th @click="toggleCatalogSort('name')" style="cursor: pointer; user-select: none; transition: background 0.2s;">
+                    {{ t('colProduct') }}
+                    <span v-if="catalogSortField === 'name'" style="margin-left: 4px;">{{ catalogSortOrder === 'asc' ? '▲' : '▼' }}</span>
+                  </th>
+                  <th>{{ t('colActiveSubstances') }}</th>
+                  <th>{{ t('colSafetyInterval') }}</th>
+                  <th>{{ t('colHazard') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="p in limitedCatalog" :key="p.registration_number" :style="{ opacity: p.revocation_date ? 0.65 : 1 }">
+                  <td><strong>{{ p.registration_number }}</strong></td>
+                  <td>
+                    <strong>{{ p.commercial_name }}</strong>
+                    <span v-if="p.revocation_date" class="badge badge-danger" style="margin-left: 8px; font-size: 11px;">
+                      REVOKED ({{ p.revocation_date }})
+                    </span>
+                  </td>
+                  <td>{{ p.active_substances }}</td>
+                  <td>{{ p.safety_interval_days }} {{ currentLang === 'it' ? 'giorni' : 'days' }}</td>
+                  <td>
+                    <span v-if="p.hazard_classification" class="badge" :class="p.hazard_classification.toLowerCase().includes('danger') ? 'badge-danger' : 'badge-warning'">
+                      {{ p.hazard_classification }}
+                    </span>
+                    <span v-else>-</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- EPPO Catalog panel (full width) in basso -->
+        <div class="glass-panel" style="margin-top: 30px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+            <div>
+              <h2 style="color: var(--primary-dark)">🌱 {{ t('eppoCatalogTitle') }}</h2>
+              <p style="color: var(--text-light); font-size: 13px; margin-top: 4px;">
+                {{ t('catalogTotal', { total: masterdataEppoResults.length }) }} {{ currentLang === 'it' ? 'codici EPPO trovati' : 'EPPO codes found' }}
+              </p>
+            </div>
+            <div style="width: 350px; max-width: 100%;">
+              <input v-model="masterdataEppoSearch" type="text" :placeholder="t('eppoSearchPlaceholder')" style="margin: 0; padding: 10px 14px;" />
             </div>
           </div>
 
-          <!-- Dataset loader -->
+          <div style="overflow-x: auto; max-height: 400px;">
+            <table v-if="masterdataEppoResults.length > 0" style="font-size: 14px;">
+              <thead>
+                <tr>
+                  <th>{{ t('colEppoCode') }}</th>
+                  <th>{{ t('colScientificName') }}</th>
+                  <th>{{ t('colItalianName') }}</th>
+                  <th>{{ t('colEnglishName') }}</th>
+                  <th>{{ t('colEppoType') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="ec in masterdataEppoResults" :key="ec.code">
+                  <td><strong style="font-family: monospace;">{{ ec.code }}</strong></td>
+                  <td><em>{{ ec.scientific_name }}</em></td>
+                  <td>{{ ec.italian_name || '-' }}</td>
+                  <td>{{ ec.english_name || '-' }}</td>
+                  <td>{{ formatEppoType(ec.eppo_type) }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else style="text-align: center; padding: 20px; color: var(--text-light)">{{ currentLang === 'it' ? 'Nessun codice EPPO corrispondente' : 'No matching EPPO codes found' }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: DATA IMPORT -->
+      <div v-if="activeTab === 'settings'" class="animated-fade-in">
+        <h1 style="color: var(--primary-dark); margin-bottom: 30px;">{{ t('settingsTitle') }}</h1>
+        
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 30px;">
+          <!-- Dataset loader (Sinistra) -->
           <div class="glass-panel" style="display: flex; flex-direction: column; gap: 20px;">
             <div v-if="currentUser && currentUser.role === 'admin'">
               <h2 style="color: var(--primary-dark); margin-bottom: 8px;">{{ t('openDataImporterLabel') }}</h2>
@@ -2417,131 +3010,197 @@ function selectPesticideForMapping(p) {
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Catalog panel (full width) -->
-        <div class="glass-panel" style="margin-top: 30px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
-            <div>
-              <h2 style="color: var(--primary-dark)">{{ t('catalogTitle') }}</h2>
-              <p style="color: var(--text-light); font-size: 13px; margin-top: 4px;">
-                {{ t('catalogTotal', { total: totalPesticidesCount }) }} - {{ t('catalogShowing', { count: limitedCatalog.length }) }}
+          <!-- EPPO XML Importer (Centro) -->
+          <div class="glass-panel" style="display: flex; flex-direction: column; gap: 20px;">
+            <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')">
+              <h2 style="color: var(--primary-dark); margin-bottom: 8px;">{{ t('eppoImporterTitle') }}</h2>
+              <p style="color: var(--text-light); font-size: 14px; margin-bottom: 12px; line-height: 1.4;">
+                {{ t('eppoImporterDesc') }}
               </p>
+              
+              
+              <div style="border-top: 1px solid var(--border); padding-top: 16px; margin-bottom: 16px;">
+                <h3 style="color: var(--primary-dark); margin-bottom: 8px; font-size: 15px;">{{ t('eppoImporterInstructionsTitle') }}</h3>
+                <p style="color: var(--text-light); font-size: 13px; margin-bottom: 12px; line-height: 1.4;">
+                  {{ t('eppoImporterInstructionsDesc') }}
+                </p>
+                <ul style="font-size: 13px; color: var(--text-light); padding-left: 20px; margin-bottom: 16px; line-height: 1.5;">
+                  <li style="margin-bottom: 6px;">
+                    <span v-html="t('eppoStep1', { link: '<a href=\'https://data.eppo.int/\' target=\'_blank\' style=\'color: var(--primary); text-decoration: underline;\'>data.eppo.int</a>' })"></span>
+                  </li>
+                  <li style="margin-bottom: 6px;">{{ t('eppoStep2') }}</li>
+                  <li style="margin-bottom: 6px;">{{ t('eppoStep3') }}</li>
+                  <li style="margin-bottom: 6px;">{{ t('eppoStep4') }}</li>
+                  <li style="margin-bottom: 6px;">{{ t('eppoStep5') }}</li>
+                  <li style="margin-bottom: 6px;">{{ t('eppoStep6') }}</li>
+                </ul>
+              </div>
+
+              <div>
+                <!-- Pulsante per caricare file XML -->
+                <label class="btn-secondary" :class="{ disabled: eppoImporting }" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; padding: 10px; text-align: center; margin: 0; width: 100%;">
+                  📤 {{ t('btnUploadXmlEppo') }}
+                  <input type="file" accept=".xml" :disabled="eppoImporting" @change="handleEppoXmlUpload" style="display: none;" />
+                </label>
+              </div>
+
+              <!-- Loading / Feedback di avanzamento -->
+              <div v-if="eppoImporting" style="margin-top: 15px; padding: 12px; background: rgba(46, 125, 50, 0.05); border: 1px solid rgba(46, 125, 50, 0.1); border-radius: 6px; font-size: 13px; color: var(--primary-dark); text-align: center;">
+                <div class="spinner" style="margin-bottom: 6px;">⏳</div>
+                {{ t('importingEppo') }}
+              </div>
             </div>
-            <div style="width: 350px; max-width: 100%;">
-              <input v-model="catalogSearch" type="text" :placeholder="t('catalogSearchPlaceholder')" style="margin: 0; padding: 10px 14px;" />
+
+            <div style="margin-top: auto; border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 8px;">
+              <p style="font-size: 20px; font-weight: 700; color: var(--primary); margin: 0;">
+                {{ t('eppoCountLabel') }} {{ totalEPPOCount }}
+              </p>
+              <div v-if="lastEppoImportDate" style="font-size: 12px; color: var(--text-light); line-height: 1.4; border-top: 1px dashed var(--border); padding-top: 8px; margin-top: 4px;">
+                <div><strong>{{ t('lastImportDateLabel') }}</strong> {{ lastEppoImportDate }}</div>
+                <div style="word-break: break-all; margin-top: 2px;"><strong>{{ t('lastImportFileLabel') }}</strong> {{ lastEppoImportFilename }}</div>
+              </div>
             </div>
           </div>
 
-          <div style="overflow-x: auto; max-height: 450px;">
-            <table v-if="limitedCatalog.length > 0" style="font-size: 14px;">
-              <thead>
-                <tr>
-                  <th @click="toggleCatalogSort('reg_num')" style="cursor: pointer; user-select: none; transition: background 0.2s;">
-                    {{ t('colRegNum') }}
-                    <span v-if="catalogSortField === 'reg_num'" style="margin-left: 4px;">{{ catalogSortOrder === 'asc' ? '▲' : '▼' }}</span>
-                  </th>
-                  <th @click="toggleCatalogSort('name')" style="cursor: pointer; user-select: none; transition: background 0.2s;">
-                    {{ t('colProduct') }}
-                    <span v-if="catalogSortField === 'name'" style="margin-left: 4px;">{{ catalogSortOrder === 'asc' ? '▲' : '▼' }}</span>
-                  </th>
-                  <th>{{ t('colActiveSubstances') }}</th>
-                  <th>{{ t('colSafetyInterval') }}</th>
-                  <th>{{ t('colHazard') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="p in limitedCatalog" :key="p.registration_number" :style="{ opacity: p.revocation_date ? 0.65 : 1 }">
-                  <td><strong>{{ p.registration_number }}</strong></td>
-                  <td>
-                    <strong>{{ p.commercial_name }}</strong>
-                    <span v-if="p.revocation_date" class="badge badge-danger" style="margin-left: 8px; font-size: 11px;">
-                      REVOKED ({{ p.revocation_date }})
-                    </span>
-                  </td>
-                  <td>{{ p.active_substances }}</td>
-                  <td>{{ p.safety_interval_days }} {{ currentLang === 'it' ? 'giorni' : 'days' }}</td>
-                  <td>
-                    <span v-if="p.hazard_classification" class="badge" :class="p.hazard_classification.toLowerCase().includes('danger') ? 'badge-danger' : 'badge-warning'">
-                      {{ p.hazard_classification }}
-                    </span>
-                    <span v-else>-</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-            <p v-else style="text-align: center; padding: 20px; color: var(--text-light)">{{ t('noTreatmentsYet') }}</p>
+          <!-- Barcode CSV Importer (Destra) -->
+          <div style="display: flex; flex-direction: column; gap: 30px;">
+            <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="glass-panel" style="height: 100%; display: flex; flex-direction: column;">
+              <h2 style="color: var(--primary-dark); margin-bottom: 8px;">{{ t('barcodeImporterTitle') }}</h2>
+              <p style="color: var(--text-light); font-size: 14px; margin-bottom: 16px; line-height: 1.4;">
+                {{ t('barcodeImporterDesc') }}
+              </p>
+              
+              <div style="display: flex; flex-direction: column; gap: 12px; margin-top: auto;">
+                <label class="btn-secondary" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; padding: 10px; text-align: center; margin: 0; background: rgba(46, 125, 50, 0.1); color: var(--primary-dark); border-color: rgba(46, 125, 50, 0.2);">
+                  📁 {{ t('btnUploadBarcodeCSV') }}
+                  <input type="file" accept=".csv" @change="handleBarcodeCSVUpload" style="display: none;" />
+                </label>
+                
+                <a href="#" style="font-size: 13px; color: var(--primary); text-align: center; text-decoration: underline; cursor: pointer; font-weight: 500;" @click.prevent="downloadBarcodeExample">
+                  📥 {{ t('btnDownloadExample') }}
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- TAB 6: USER MANAGEMENT -->
-      <div v-if="activeTab === 'users' && currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="animated-fade-in">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
-          <div>
-            <h1 style="color: var(--primary-dark)">{{ t('usersTitle') }}</h1>
-            <p style="color: var(--text-light)">{{ t('usersSubtitle') }}</p>
+      <!-- TAB 6: ADMINISTRATION -->
+      <div v-if="activeTab === 'admin' && currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="animated-fade-in">
+        <h1 style="color: var(--primary-dark); margin-bottom: 30px;">{{ t('adminTitle') }}</h1>
+        
+        <div style="display: flex; flex-direction: column; gap: 30px;">
+          <!-- Sezione 1: Profilo Azienda Attiva -->
+          <div class="glass-panel">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 15px;">
+              <div>
+                <h2 style="color: var(--primary-dark); margin: 0;">🏢 {{ t('farmProfileLabel') }}</h2>
+                <p style="color: var(--text-light); font-size: 14px; margin: 4px 0 0 0;">{{ t('adminSubtitle') }}</p>
+              </div>
+              <button v-if="activeFarm" @click="openEditFarmModal" class="btn-secondary" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-color: rgba(46, 125, 50, 0.3); color: var(--primary-dark);">
+                ✏️ {{ t('btnEditFarm') }}
+              </button>
+            </div>
+            
+            <div v-if="activeFarm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; font-size: 15px;">
+              <div style="background: rgba(46, 125, 50, 0.05); padding: 12px; border-radius: 6px; border-left: 3px solid var(--primary);">
+                <div style="font-weight: 600; color: var(--primary-dark); font-size: 13px; text-transform: uppercase; margin-bottom: 4px;">{{ t('compNameLabel') }}</div>
+                <div style="font-weight: 500; color: var(--text);">{{ activeFarm.company_name }}</div>
+              </div>
+              <div style="background: rgba(0, 0, 0, 0.02); padding: 12px; border-radius: 6px;">
+                <div style="font-weight: 600; color: var(--text-light); font-size: 13px; text-transform: uppercase; margin-bottom: 4px;">{{ t('vatLabel') }}</div>
+                <div style="font-weight: 500; color: var(--text);">{{ activeFarm.vat_number }}</div>
+              </div>
+              <div style="background: rgba(0, 0, 0, 0.02); padding: 12px; border-radius: 6px;">
+                <div style="font-weight: 600; color: var(--text-light); font-size: 13px; text-transform: uppercase; margin-bottom: 4px;">{{ t('taxCodeLabel') }}</div>
+                <div style="font-weight: 500; color: var(--text);">{{ activeFarm.tax_code || '-' }}</div>
+              </div>
+              <div style="background: rgba(0, 0, 0, 0.02); padding: 12px; border-radius: 6px;">
+                <div style="font-weight: 600; color: var(--text-light); font-size: 13px; text-transform: uppercase; margin-bottom: 4px;">{{ t('ownerLabel') }}</div>
+                <div style="font-weight: 500; color: var(--text);">{{ activeFarm.owner_name }}</div>
+              </div>
+              <div style="background: rgba(0, 0, 0, 0.02); padding: 12px; border-radius: 6px;">
+                <div style="font-weight: 600; color: var(--text-light); font-size: 13px; text-transform: uppercase; margin-bottom: 4px;">{{ t('addressLabel') }}</div>
+                <div style="font-weight: 500; color: var(--text);">{{ activeFarm.address || '-' }}</div>
+              </div>
+              <div style="background: rgba(0, 0, 0, 0.02); padding: 12px; border-radius: 6px;">
+                <div style="font-weight: 600; color: var(--text-light); font-size: 13px; text-transform: uppercase; margin-bottom: 4px;">{{ t('cityLabel') }}</div>
+                <div style="font-weight: 500; color: var(--text);">{{ activeFarm.municipality }} ({{ activeFarm.province }}), {{ activeFarm.postal_code }}</div>
+              </div>
+            </div>
+            <div v-else style="padding: 20px 0; text-align: center;">
+              <p style="color: var(--text-light); margin-bottom: 15px;">{{ t('noActiveFarm') }}</p>
+              <button @click="showFarmModal = true" class="btn-primary">+ {{ t('addNewFarm') }}</button>
+            </div>
           </div>
-          <button @click="openAddUserModal" class="btn-primary">
-            + {{ t('btnAddUser') }}
-          </button>
-        </div>
 
-        <div class="glass-panel">
-          <div style="overflow-x: auto;">
-            <table>
-              <thead>
-                <tr>
-                  <th>{{ t('colEmail') }}</th>
-                  <th>{{ t('colPhone') }}</th>
-                  <th>{{ t('colRole') }}</th>
-                  <th>{{ t('colFarms') }}</th>
-                  <th>{{ t('colActions') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="u in users" :key="u.id">
-                  <td><strong>{{ u.email }}</strong></td>
-                  <td>{{ u.phone_number }}</td>
-                  <td>
-                    <span class="badge" :class="{
-                      'badge-success': u.role === 'admin',
-                      'badge-warning': u.role === 'owner',
-                      'badge-info': u.role === 'operator',
-                      'badge-secondary': u.role === 'read_only'
-                    }">
-                      {{ u.role }}
-                    </span>
-                  </td>
-                  <td>
-                    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                      <span v-for="fId in u.farm_ids" :key="fId" class="badge" style="background: rgba(46, 125, 50, 0.1); color: var(--primary-dark); display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 4px;">
-                        {{ farms.find(farm => farm.id === fId)?.company_name || fId }}
-                        <span @click.stop="removeUserFromFarm(u, fId)" style="cursor: pointer; font-weight: bold; color: var(--danger); font-size: 14px; margin-left: 4px;" title="t('btnRemove')">×</span>
-                      </span>
-                      <span v-if="!u.farm_ids || u.farm_ids.length === 0" style="color: var(--text-light); font-size: 13px; font-style: italic;">-</span>
-                    </div>
-                  </td>
-                  <td>
-                    <div style="display: flex; gap: 8px;">
-                      <button @click="editUser(u)" class="btn-secondary" style="padding: 6px 12px; font-size: 13px; cursor: pointer;">
-                        ✏️ {{ t('btnEdit') }}
-                      </button>
-                      <button 
-                        v-if="currentUser && currentUser.role === 'admin'"
-                        @click="deleteUser(u)" 
-                        class="btn-secondary" 
-                        style="padding: 6px 12px; font-size: 13px; cursor: pointer; color: var(--danger); border-color: rgba(239, 83, 80, 0.3);"
-                        :disabled="u.id === currentUser.id"
-                        :title="u.id === currentUser.id ? (currentLang === 'it' ? 'Non puoi cancellare te stesso' : 'You cannot delete yourself') : ''"
-                      >
-                        🗑️ {{ t('btnDelete') }}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <!-- Sezione 2: Gestione Utenti e Permessi -->
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+              <h2 style="color: var(--primary-dark); margin: 0;">👤 {{ t('usersTitle') }}</h2>
+              <button @click="openAddUserModal" class="btn-primary">
+                + {{ t('btnAddUser') }}
+              </button>
+            </div>
+
+            <div class="glass-panel">
+              <div style="overflow-x: auto;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{{ t('colEmail') }}</th>
+                      <th>{{ t('colPhone') }}</th>
+                      <th>{{ t('colRole') }}</th>
+                      <th>{{ t('colFarms') }}</th>
+                      <th>{{ t('colActions') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="u in users" :key="u.id">
+                      <td><strong>{{ u.email }}</strong></td>
+                      <td>{{ u.phone_number }}</td>
+                      <td>
+                        <span class="badge" :class="{
+                          'badge-success': u.role === 'admin',
+                          'badge-warning': u.role === 'owner',
+                          'badge-info': u.role === 'operator',
+                          'badge-secondary': u.role === 'read_only'
+                        }">
+                          {{ u.role }}
+                        </span>
+                      </td>
+                      <td>
+                        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                          <span v-for="fId in u.farm_ids" :key="fId" class="badge" style="background: rgba(46, 125, 50, 0.1); color: var(--primary-dark); display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 4px;">
+                            {{ farms.find(farm => farm.id === fId)?.company_name || fId }}
+                            <span @click.stop="removeUserFromFarm(u, fId)" style="cursor: pointer; font-weight: bold; color: var(--danger); font-size: 14px; margin-left: 4px;" :title="t('btnRemove')">×</span>
+                          </span>
+                          <span v-if="!u.farm_ids || u.farm_ids.length === 0" style="color: var(--text-light); font-size: 13px; font-style: italic;">-</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div style="display: flex; gap: 8px;">
+                          <button @click="editUser(u)" class="btn-secondary" style="padding: 6px 12px; font-size: 13px; cursor: pointer;">
+                            ✏️ {{ t('btnEdit') }}
+                          </button>
+                          <button 
+                            v-if="currentUser && currentUser.role === 'admin'"
+                            @click="deleteUser(u)" 
+                            class="btn-secondary" 
+                            style="padding: 6px 12px; font-size: 13px; cursor: pointer; color: var(--danger); border-color: rgba(239, 83, 80, 0.3);"
+                            :disabled="u.id === currentUser.id"
+                            :title="u.id === currentUser.id ? (currentLang === 'it' ? 'Non puoi cancellare te stesso' : 'You cannot delete yourself') : ''"
+                          >
+                            🗑️ {{ t('btnDelete') }}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -2590,6 +3249,55 @@ function selectPesticideForMapping(p) {
           </div>
           <div style="display: flex; justify-content: flex-end; gap: 12px;">
             <button type="button" @click="showFarmModal = false" class="btn-secondary">{{ t('btnCancel') }}</button>
+            <button type="submit" class="btn-primary">{{ t('btnSaveProfile') }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: EDIT FARM -->
+    <div v-if="showEditFarmModal" class="modal-overlay">
+      <div class="modal-content glass-panel" style="width: 500px; padding: 30px;">
+        <h2 style="color: var(--primary-dark); margin-bottom: 20px;">{{ t('modalEditFarmTitle') }}</h2>
+        <form @submit.prevent="submitEditFarm">
+          <div style="margin-bottom: 12px;">
+            <label>{{ t('fieldCompName') }}</label>
+            <input v-model="editFarmForm.company_name" type="text" required />
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldVat') }}</label>
+              <input v-model="editFarmForm.vat_number" type="text" required />
+            </div>
+            <div>
+              <label>{{ t('fieldTaxCode') }}</label>
+              <input v-model="editFarmForm.tax_code" type="text" />
+            </div>
+          </div>
+          <div style="margin-bottom: 12px;">
+            <label>{{ t('fieldOwner') }}</label>
+            <input v-model="editFarmForm.owner_name" type="text" required />
+          </div>
+          <div style="margin-bottom: 12px;">
+            <label>{{ t('fieldAddress') }}</label>
+            <input v-model="editFarmForm.address" type="text" />
+          </div>
+          <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin-bottom: 24px;">
+            <div>
+              <label>{{ t('fieldMunicipality') }}</label>
+              <input v-model="editFarmForm.municipality" type="text" required />
+            </div>
+            <div>
+              <label>{{ t('fieldPostalCode') }}</label>
+              <input v-model="editFarmForm.postal_code" type="text" required />
+            </div>
+            <div>
+              <label>{{ t('fieldProvince') }}</label>
+              <input v-model="editFarmForm.province" type="text" maxlength="2" required />
+            </div>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 12px;">
+            <button type="button" @click="showEditFarmModal = false" class="btn-secondary">{{ t('btnCancel') }}</button>
             <button type="submit" class="btn-primary">{{ t('btnSaveProfile') }}</button>
           </div>
         </form>
@@ -2824,9 +3532,26 @@ function selectPesticideForMapping(p) {
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
-            <div>
+            <div style="position: relative;">
               <label>{{ t('fieldTargetPest') }}</label>
-              <input v-model="treatmentForm.target_pest" type="text" required />
+              <input 
+                v-model="treatmentForm.target_pest" 
+                @input="searchPestEPPOCodes(treatmentForm.target_pest)"
+                @focus="showPestDropdown = true"
+                @blur="setTimeout(() => showPestDropdown = false, 250)"
+                type="text" 
+                :placeholder="t('pestSearchPlaceholder')" 
+                required 
+              />
+              <div v-if="selectedPestName" style="font-size: 11px; color: var(--primary-dark); margin-top: 4px; font-weight: 500;">
+                🐛 {{ selectedPestName }}
+              </div>
+              
+              <div v-if="showPestDropdown && pestSearchResults.length > 0" class="glass-panel" style="position: absolute; width: 100%; z-index: 30; max-height: 140px; overflow-y: auto; padding: 4px; background: white; border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">
+                <div v-for="item in pestSearchResults" :key="item.code" @mousedown="selectPestEPPOCode(item)" style="padding: 6px 8px; cursor: pointer; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--text);">
+                  <strong>{{ item.code }}</strong> - {{ item.italian_name || item.english_name }} <span style="font-style: italic; color: var(--text-light);">({{ item.scientific_name }})</span>
+                </div>
+              </div>
             </div>
             <div style="position: relative;">
               <label>{{ t('fieldEppoCode') }}</label>

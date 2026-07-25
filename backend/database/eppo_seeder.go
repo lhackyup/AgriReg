@@ -14,12 +14,17 @@ func SeedEPPOCodes(db *sql.DB) error {
 			code VARCHAR(15) PRIMARY KEY,
 			scientific_name VARCHAR(255) NOT NULL,
 			english_name VARCHAR(255),
-			italian_name VARCHAR(255)
+			italian_name VARCHAR(255),
+			eppo_type VARCHAR(10) DEFAULT 'PFL' NOT NULL
 		)
 	`)
 	if err != nil {
 		return fmt.Errorf("failed to create eppo_codes table: %w", err)
 	}
+
+	// Migrazione al volo per database esistenti
+	_, _ = db.Exec("ALTER TABLE eppo_codes ADD COLUMN IF NOT EXISTS eppo_type VARCHAR(10) DEFAULT 'PFL' NOT NULL")
+
 
 	// 2. Check if already seeded
 	var count int
@@ -132,8 +137,8 @@ func SeedEPPOCodes(db *sql.DB) error {
 	defer tx.Rollback()
 
 	stmt, err := tx.Prepare(`
-		INSERT INTO eppo_codes (code, scientific_name, english_name, italian_name)
-		VALUES ($1, $2, $3, $4)
+		INSERT INTO eppo_codes (code, scientific_name, english_name, italian_name, eppo_type)
+		VALUES ($1, $2, $3, $4, 'PFL')
 		ON CONFLICT (code) DO NOTHING
 	`)
 	if err != nil {

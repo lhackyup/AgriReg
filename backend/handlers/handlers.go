@@ -1123,6 +1123,40 @@ func HandlePurchases(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func formatStartTime(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	// Se contiene 'T', es. "0000-01-01T11:11:00Z"
+	if strings.Contains(raw, "T") {
+		parts := strings.Split(raw, "T")
+		if len(parts) > 1 {
+			timePart := parts[1]
+			if len(timePart) >= 5 {
+				return timePart[:5] // estrae "11:11"
+			}
+			return timePart
+		}
+	}
+	// Se contiene ':', es. "11:11:00"
+	if strings.Contains(raw, ":") {
+		parts := strings.Split(raw, ":")
+		if len(parts) >= 2 {
+			// Puliamo spazi e formattiamo a 2 cifre
+			h := strings.TrimSpace(parts[0])
+			m := strings.TrimSpace(parts[1])
+			if len(h) == 1 {
+				h = "0" + h
+			}
+			if len(m) == 1 {
+				m = "0" + m
+			}
+			return h + ":" + m
+		}
+	}
+	return raw
+}
+
 // Treatments Handler (GET & POST) with business/legal compliance validations
 func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 	db := database.DB
@@ -1187,7 +1221,7 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 
 			t.TreatmentDate = treatDate.Format("2006-01-02")
 			t.SprayerID = sprayerID.String
-			t.StartTime = startTime.String
+			t.StartTime = formatStartTime(startTime.String)
 			t.BbchStage = bbch.String
 			t.ContractorName = contrName.String
 			t.ContractorAttachmentPath = contrPath.String
@@ -1389,7 +1423,7 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 		LoggedAt           time.Time `json:"logged_at"`
 	}
 
-	rows, err := db.Query(`
+	query := `
 		SELECT 
 			t.id, t.treatment_date, t.start_time, 
 			p_lot.name, p_lot.cadastral_sheet, p_lot.cadastral_parcel, p_lot.gsaa_code, p_lot.area_hectares,
@@ -1404,8 +1438,35 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 		LEFT JOIN sprayers s ON t.sprayer_id = s.id
 		JOIN pesticides pest ON t.registration_number = pest.registration_number
 		WHERE t.farm_id = $1
-		ORDER BY t.treatment_date ASC
-	`, farmID)
+	`
+	args := []interface{}{farmID}
+	placeholderIdx := 2
+
+	startDate := r.URL.Query().Get("start_date")
+	if startDate != "" {
+		if _, err := time.Parse("2006-01-02", startDate); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid start_date format, must be YYYY-MM-DD")
+			return
+		}
+		query += fmt.Sprintf(" AND t.treatment_date >= $%d", placeholderIdx)
+		args = append(args, startDate)
+		placeholderIdx++
+	}
+
+	endDate := r.URL.Query().Get("end_date")
+	if endDate != "" {
+		if _, err := time.Parse("2006-01-02", endDate); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid end_date format, must be YYYY-MM-DD")
+			return
+		}
+		query += fmt.Sprintf(" AND t.treatment_date <= $%d", placeholderIdx)
+		args = append(args, endDate)
+		placeholderIdx++
+	}
+
+	query += " ORDER BY t.treatment_date ASC"
+
+	rows, err := db.Query(query, args...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -1439,7 +1500,7 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 		}
 
 		et.TreatmentDate = treatDate.Format("2006-01-02")
-		et.StartTime = sTime.String
+		et.StartTime = formatStartTime(sTime.String)
 		et.PlotGsaaCode = gsaa.String
 		et.BbchStage = bbch.String
 		et.ContractorName = contrName.String
@@ -1630,3 +1691,96 @@ func HandleTreatmentByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 	}
 }
+
+// HandleFarmByID handles PUT /api/v1/farms/{id}
+func HandleFarmByID(w http.ResponseWriter, r *http.Request) {
+	db := database.DB
+
+	farmID := r.PathValue("id")
+	if farmID == "" {
+		parts := strings.Split(r.URL.Path, "/")
+		if len(parts) >= 5 {
+			farmID = parts[4]
+		}
+	}
+	if farmID == "" {
+		writeError(w, http.StatusBadRequest, "Missing farm ID")
+		return
+	}
+
+	// Perform RBAC validation: Requester must be admin or owner mapped to this farm
+	_, err := checkFarmAccess(r, farmID, []string{"admin", "owner"})
+	if err != nil {
+		if strings.Contains(err.Error(), "unauthorized") {
+			writeError(w, http.StatusUnauthorized, err.Error())
+		} else {
+			writeError(w, http.StatusForbidden, err.Error())
+		}
+		return
+	}
+
+	switch r.Method {
+	case http.MethodPut:
+		var f models.Farm
+		if err := json.NewDecoder(r.Body).Decode(&f); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+
+		if f.CompanyName == "" || f.VatNumber == "" || f.OwnerName == "" || f.Municipality == "" || f.PostalCode == "" || f.Province == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory farm fields")
+			return
+		}
+
+		var taxCode *string
+		trimmedTaxCode := strings.TrimSpace(f.TaxCode)
+		if trimmedTaxCode != "" {
+			taxCode = &trimmedTaxCode
+		}
+
+		var address *string
+		trimmedAddress := strings.TrimSpace(f.Address)
+		if trimmedAddress != "" {
+			address = &trimmedAddress
+		}
+
+		_, err = db.Exec(`
+			UPDATE farms 
+			SET company_name = $1, vat_number = $2, tax_code = $3, owner_name = $4, address = $5, municipality = $6, postal_code = $7, province = $8
+			WHERE id = $9
+		`, f.CompanyName, f.VatNumber, taxCode, f.OwnerName, address, f.Municipality, f.PostalCode, f.Province, farmID)
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+
+		// Retrieve updated farm to return
+		var updatedFarm models.Farm
+		var taxCodeNull sql.NullString
+		var addressNull sql.NullString
+		err = db.QueryRow(`
+			SELECT id, company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, created_at 
+			FROM farms 
+			WHERE id = $1
+		`, farmID).Scan(&updatedFarm.ID, &updatedFarm.CompanyName, &updatedFarm.VatNumber, &taxCodeNull, &updatedFarm.OwnerName, &addressNull, &updatedFarm.Municipality, &updatedFarm.PostalCode, &updatedFarm.Province, &updatedFarm.CreatedAt)
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+
+		if taxCodeNull.Valid {
+			updatedFarm.TaxCode = taxCodeNull.String
+		}
+		if addressNull.Valid {
+			updatedFarm.Address = addressNull.String
+		}
+
+		writeJSON(w, http.StatusOK, updatedFarm)
+
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+

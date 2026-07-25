@@ -135,4 +135,5 @@ type EPPOCode struct {
 	ScientificName string `json:"scientific_name"`
 	EnglishName    string `json:"english_name"`
 	ItalianName    string `json:"italian_name"`
+	EppoType       string `json:"eppo_type"`
 }

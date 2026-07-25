@@ -40,6 +40,7 @@ func main() {
 	// Master Data Endpoints (Protected)
 	mux.HandleFunc("GET /api/v1/farms", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleFarms)))
 	mux.HandleFunc("POST /api/v1/farms", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleFarms)))
+	mux.HandleFunc("PUT /api/v1/farms/{id}", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleFarmByID)))
 	
 	mux.HandleFunc("GET /api/v1/operators", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleOperators)))
 	mux.HandleFunc("POST /api/v1/operators", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleOperators)))
@@ -71,6 +72,11 @@ func main() {
 	mux.HandleFunc("DELETE /api/v1/treatments/{id}", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleTreatmentByID)))
 	mux.HandleFunc("GET /api/v1/treatments/export", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleRegisterExport)))
 	mux.HandleFunc("GET /api/v1/eppo", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleEPPOCodes)))
+	mux.HandleFunc("GET /api/v1/eppo/count", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleEPPOCount)))
+	mux.HandleFunc("POST /api/v1/eppo/import", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleEPPOImport)))
+	mux.HandleFunc("GET /api/v1/eppo/metadata", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleEPPOMetadata)))
+
+
 
 	// Healthcheck (Public)
 	mux.HandleFunc("GET /health", handlers.EnableCORS(func(w http.ResponseWriter, r *http.Request) {
