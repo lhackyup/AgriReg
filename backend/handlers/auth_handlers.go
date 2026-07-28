@@ -1,11 +1,14 @@
 package handlers
 
 import (
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"agrireg/backend/database"
 	"agrireg/backend/models"
@@ -104,6 +107,15 @@ func HandleRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// If it's the very first user, they must be verified automatically to allow bootstrap
+	var emailEnabled bool
+	if userCount > 0 {
+		settings, err := GetSMTPSettings(db)
+		if err == nil {
+			emailEnabled = settings.Enabled
+		}
+	}
+
 	tx, err := db.Begin()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to start database transaction")
@@ -125,11 +137,27 @@ func HandleRegister(w http.ResponseWriter, r *http.Request) {
 
 	// Create User
 	var userID string
-	err = tx.QueryRow(`
-		INSERT INTO users (email, phone_number, password_hash, role) 
-		VALUES ($1, $2, $3, $4) 
-		RETURNING id
-	`, req.Email, req.PhoneNumber, pwdHash, req.Role).Scan(&userID)
+	var tokenStr string
+	if emailEnabled {
+		tokenStr, err = generateRandomToken()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to generate token")
+			return
+		}
+		expiresAt := time.Now().Add(24 * time.Hour)
+
+		err = tx.QueryRow(`
+			INSERT INTO users (email, phone_number, password_hash, role, is_verified, verification_token, verification_token_expires_at) 
+			VALUES ($1, $2, $3, $4, FALSE, $5, $6) 
+			RETURNING id
+		`, req.Email, req.PhoneNumber, pwdHash, req.Role, tokenStr, expiresAt).Scan(&userID)
+	} else {
+		err = tx.QueryRow(`
+			INSERT INTO users (email, phone_number, password_hash, role, is_verified) 
+			VALUES ($1, $2, $3, $4, TRUE) 
+			RETURNING id
+		`, req.Email, req.PhoneNumber, pwdHash, req.Role).Scan(&userID)
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, fmt.Sprintf("Failed to create user: %v", err))
 		return
@@ -163,31 +191,46 @@ func HandleRegister(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if emailEnabled {
+		err = SendVerificationEmail(db, req.Email, tokenStr)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to send verification email: "+err.Error())
+			return
+		}
+	}
+
 	err = tx.Commit()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to commit database transaction")
 		return
 	}
 
-	// Generate JWT
-	token, err := GenerateJWT(userID, req.Role, farmIDs)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "Failed to generate JWT")
-		return
-	}
-
-	// Return response
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(models.UserAuthResponse{
-		Token: token,
-		User: models.User{
-			ID:          userID,
-			Email:       req.Email,
-			PhoneNumber: req.PhoneNumber,
-			Role:        req.Role,
-		},
-	})
+
+	if emailEnabled {
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"verification_required": true,
+			"email":                 req.Email,
+		})
+	} else {
+		// Generate JWT
+		token, err := GenerateJWT(userID, req.Role, farmIDs)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to generate JWT")
+			return
+		}
+
+		_ = json.NewEncoder(w).Encode(models.UserAuthResponse{
+			Token: token,
+			User: models.User{
+				ID:          userID,
+				Email:       req.Email,
+				PhoneNumber: req.PhoneNumber,
+				Role:        req.Role,
+			},
+		})
+	}
 }
 
 // User Login Handler
@@ -211,11 +254,12 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 	// Lookup User
 	var u models.User
 	var passwordHash string
+	var isVerified bool
 	err = db.QueryRow(`
-		SELECT id, email, phone_number, password_hash, role 
+		SELECT id, email, phone_number, password_hash, role, is_verified 
 		FROM users 
 		WHERE email = $1
-	`, req.Email).Scan(&u.ID, &u.Email, &u.PhoneNumber, &passwordHash, &u.Role)
+	`, req.Email).Scan(&u.ID, &u.Email, &u.PhoneNumber, &passwordHash, &u.Role, &isVerified)
 	
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -229,6 +273,11 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 	// Verify Password
 	if !CheckPasswordHash(req.Password, passwordHash) {
 		writeError(w, http.StatusUnauthorized, "Invalid email or password")
+		return
+	}
+
+	if !isVerified {
+		writeError(w, http.StatusForbidden, "Please verify your email address before logging in")
 		return
 	}
 
@@ -286,4 +335,73 @@ func HandleMe(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(u)
+}
+
+// HandleVerifyEmail handles GET /api/v1/auth/verify?token=...
+func HandleVerifyEmail(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	token := r.URL.Query().Get("token")
+	if token == "" {
+		writeError(w, http.StatusBadRequest, "Token is required")
+		return
+	}
+
+	db := database.DB
+
+	// Retrieve app base URL to redirect back to frontend
+	settings, err := GetSMTPSettings(db)
+	appURL := "http://localhost:8080"
+	if err == nil && settings.AppURL != "" {
+		appURL = settings.AppURL
+	}
+
+	var userID string
+	var expiresAt time.Time
+	err = db.QueryRow(`
+		SELECT id, verification_token_expires_at 
+		FROM users 
+		WHERE verification_token = $1
+	`, token).Scan(&userID, &expiresAt)
+
+	if err != nil {
+		if err == sql.ErrNoRows {
+			// Token invalid, redirect with error
+			http.Redirect(w, r, appURL+"/?email_verified=false", http.StatusFound)
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	if time.Now().After(expiresAt) {
+		// Token expired, redirect with error
+		http.Redirect(w, r, appURL+"/?email_verified=false", http.StatusFound)
+		return
+	}
+
+	// Token is valid, update user status
+	_, err = db.Exec(`
+		UPDATE users 
+		SET is_verified = TRUE, verification_token = NULL, verification_token_expires_at = NULL 
+		WHERE id = $1
+	`, userID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	// Success, redirect to frontend with success param
+	http.Redirect(w, r, appURL+"/?email_verified=true", http.StatusFound)
+}
+
+func generateRandomToken() (string, error) {
+	bytes := make([]byte, 16)
+	if _, err := rand.Read(bytes); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(bytes), nil
 }

@@ -27,6 +27,8 @@ services:
       - DB_PASSWORD=agrireg_pass
       - DB_NAME=agrireg
       - PORT=8080
+      - APP_ENV=development
+      - DEV_LICENSE_KEY=DEV-DEBUG-LICENSE-KEY
     depends_on:
       - db
 

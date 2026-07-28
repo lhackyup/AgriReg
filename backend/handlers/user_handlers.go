@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,6 +26,7 @@ type UserResponse struct {
 	PhoneNumber string   `json:"phone_number"`
 	Role        string   `json:"role"`
 	CreatedAt   time.Time `json:"created_at"`
+	IsVerified  bool     `json:"is_verified"`
 	FarmIDs     []string `json:"farm_ids"`
 }
 
@@ -86,10 +88,10 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 
 		if authUser.Role == "admin" {
 			// Admin gets all users
-			rows, err = db.Query("SELECT id, email, phone_number, role, created_at FROM users ORDER BY email ASC")
+			rows, err = db.Query("SELECT id, email, phone_number, role, created_at, is_verified FROM users ORDER BY email ASC")
 		} else {
 			// Owner gets only operator and read_only users
-			rows, err = db.Query("SELECT id, email, phone_number, role, created_at FROM users WHERE role IN ('operator', 'read_only') ORDER BY email ASC")
+			rows, err = db.Query("SELECT id, email, phone_number, role, created_at, is_verified FROM users WHERE role IN ('operator', 'read_only') ORDER BY email ASC")
 		}
 
 		if err != nil {
@@ -100,7 +102,7 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 
 		for rows.Next() {
 			var u UserResponse
-			if err := rows.Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt); err != nil {
+			if err := rows.Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt, &u.IsVerified); err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
@@ -199,14 +201,43 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			// Insert new user
-			err = tx.QueryRow(`
-				INSERT INTO users (email, phone_number, password_hash, role) 
-				VALUES ($1, $2, $3, $4) RETURNING id
-			`, req.Email, req.PhoneNumber, pwdHash, req.Role).Scan(&targetUserID)
+			// Check SMTP settings to see if email verification is enabled
+			settings, err := GetSMTPSettings(db)
+			var emailEnabled bool
+			if err == nil {
+				emailEnabled = settings.Enabled
+			}
+
+			var tokenStr string
+			if emailEnabled {
+				tokenStr, err = generateRandomToken()
+				if err != nil {
+					writeError(w, http.StatusInternalServerError, "Failed to generate token: "+err.Error())
+					return
+				}
+				expiresAt := time.Now().Add(24 * time.Hour)
+
+				err = tx.QueryRow(`
+					INSERT INTO users (email, phone_number, password_hash, role, is_verified, verification_token, verification_token_expires_at) 
+					VALUES ($1, $2, $3, $4, FALSE, $5, $6) RETURNING id
+				`, req.Email, req.PhoneNumber, pwdHash, req.Role, tokenStr, expiresAt).Scan(&targetUserID)
+			} else {
+				err = tx.QueryRow(`
+					INSERT INTO users (email, phone_number, password_hash, role, is_verified) 
+					VALUES ($1, $2, $3, $4, TRUE) RETURNING id
+				`, req.Email, req.PhoneNumber, pwdHash, req.Role).Scan(&targetUserID)
+			}
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
+			}
+
+			if emailEnabled {
+				err = SendVerificationEmail(db, req.Email, tokenStr)
+				if err != nil {
+					writeError(w, http.StatusInternalServerError, "Failed to send verification email: "+err.Error())
+					return
+				}
 			}
 		} else {
 			// Check if owner is trying to manage an admin/owner
@@ -406,6 +437,188 @@ func HandleDeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(`{"status":"success"}`))
+}
+
+// HandleGetEmailSettings returns SMTP configurations (except for the password which is masked)
+func HandleGetEmailSettings(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	// Validate requester is an admin
+	authUser, ok := GetUserFromContext(r)
+	if !ok || authUser.Role != "admin" {
+		writeError(w, http.StatusForbidden, "Forbidden: Only admins can read email settings")
+		return
+	}
+
+	db := database.DB
+	settings, err := GetSMTPSettings(db)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	// Mask password
+	passwordPlaceholder := ""
+	if settings.Password != "" {
+		passwordPlaceholder = "********"
+	}
+
+	response := map[string]interface{}{
+		"enabled":       settings.Enabled,
+		"smtp_host":     settings.Host,
+		"smtp_port":     settings.Port,
+		"smtp_user":     settings.User,
+		"smtp_password": passwordPlaceholder,
+		"smtp_from":     settings.From,
+		"smtp_security": settings.Security,
+		"app_url_base":  settings.AppURL,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(response)
+}
+
+// HandleSaveEmailSettings saves the SMTP settings to import_metadata after testing SMTP connection
+func HandleSaveEmailSettings(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	// Validate requester is an admin
+	authUser, ok := GetUserFromContext(r)
+	if !ok || authUser.Role != "admin" {
+		writeError(w, http.StatusForbidden, "Forbidden: Only admins can write email settings")
+		return
+	}
+
+	type SaveEmailSettingsReq struct {
+		Enabled  bool   `json:"enabled"`
+		Host     string `json:"smtp_host"`
+		Port     int    `json:"smtp_port"`
+		User     string `json:"smtp_user"`
+		Password string `json:"smtp_password"`
+		From     string `json:"smtp_from"`
+		Security string `json:"smtp_security"` // ssl, tls, none
+		AppURL   string `json:"app_url_base"`
+	}
+
+	var req SaveEmailSettingsReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid request payload")
+		return
+	}
+
+	db := database.DB
+
+	// If enabled, we MUST test the connection
+	if req.Enabled {
+		if req.Host == "" || req.Port <= 0 || req.From == "" {
+			writeError(w, http.StatusBadRequest, "Host, port, and sender address are required when verification is enabled")
+			return
+		}
+
+		// Handle masked password placeholder
+		actualPassword := req.Password
+		if actualPassword == "********" {
+			// Read current password from db
+			currentSettings, err := GetSMTPSettings(db)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "Failed to load current SMTP settings: "+err.Error())
+				return
+			}
+			actualPassword = currentSettings.Password
+		}
+
+		testSettings := SMTPSettings{
+			Enabled:  true,
+			Host:     req.Host,
+			Port:     req.Port,
+			User:     req.User,
+			Password: actualPassword,
+			From:     req.From,
+			Security: req.Security,
+		}
+
+		// Send test email to sender to verify SMTP configuration
+		testSubject := "AgriReg SMTP Test Email"
+		testBody := "This is a test email to confirm your SMTP configuration on AgriReg is working successfully!"
+		err := DialAndSend(testSettings, req.From, testSubject, testBody)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "SMTP Test failed: "+err.Error())
+			return
+		}
+	}
+
+	// Begin Transaction to save settings
+	tx, err := db.Begin()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer tx.Rollback()
+
+	upsertSetting := func(key, val string) error {
+		_, err := tx.Exec(`
+			INSERT INTO import_metadata (key, value, updated_at)
+			VALUES ($1, $2, NOW())
+			ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+		`, key, val)
+		return err
+	}
+
+	enabledStr := "false"
+	if req.Enabled {
+		enabledStr = "true"
+	}
+
+	if err := upsertSetting("email_verification_enabled", enabledStr); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := upsertSetting("smtp_host", req.Host); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := upsertSetting("smtp_port", strconv.Itoa(req.Port)); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := upsertSetting("smtp_user", req.User); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if req.Password != "********" {
+		if err := upsertSetting("smtp_password", req.Password); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if err := upsertSetting("smtp_from", req.From); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := upsertSetting("smtp_security", req.Security); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := upsertSetting("app_url_base", req.AppURL); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(`{"status":"success"}`))
 }

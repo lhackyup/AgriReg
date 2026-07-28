@@ -160,3 +160,15 @@ func CheckRoleAndFarm(user AuthenticatedUser, allowedRoles []string, requestedFa
 
 	return true
 }
+
+// LicenseCheckMiddleware wraps HTTP handlers to require a valid Lemon Squeezy license
+func LicenseCheckMiddleware(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		valid, _, _, _ := IsLicenseValid()
+		if !valid {
+			writeError(w, http.StatusPaymentRequired, "subscription_required")
+			return
+		}
+		next.ServeHTTP(w, r)
+	}
+}

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 
@@ -556,7 +556,7 @@ const translations = {
     fieldPurchaseDate: 'Data Acquisto *',
     fieldPesticideSearch: 'Cerca e Seleziona Fitosanitario *',
     fieldBrandPlaceholder: 'Cerca per nome o n. registrazione...',
-    fieldQtyPurchased: 'Quantità acquistata (kg o litri) *',
+    fieldQtyPurchased: 'Quantità acquistata (kg/lt) *',
     fieldInvoiceNumber: 'Numero Fattura *',
     fieldLandPlot: 'Lotto di Terreno *',
     fieldOperator: 'Operatore Autorizzato *',
@@ -648,6 +648,15 @@ if (localStorage.getItem('user')) {
   }
 }
 
+// License & Landing Page State
+const showLandingPage = ref(true)
+const licenseValid = ref(true)
+const licenseKeyInput = ref('')
+const licenseStatus = ref('inactive')
+const licenseLastChecked = ref('')
+const licenseChecking = ref(false)
+const licenseError = ref('')
+
 const loginEmail = ref('')
 const loginPassword = ref('')
 const registerEmail = ref('')
@@ -684,6 +693,10 @@ window.fetch = async function (url, options = {}) {
     localStorage.removeItem('user')
     token.value = ''
     currentUser.value = null
+  }
+
+  if (response.status === 402 && urlStr.includes('/api/v1') && !urlStr.includes('/license/status') && !urlStr.includes('/license/activate')) {
+    licenseValid.value = false
   }
   
   return response
@@ -730,11 +743,32 @@ const showOperatorModal = ref(false)
 const showSprayerModal = ref(false)
 const showPlotModal = ref(false)
 const showPurchaseModal = ref(false)
+const purchaseModalError = ref('')
+const purchaseModalSuccess = ref('')
 const showTreatmentModal = ref(false)
 const showBarcodeModal = ref(false)
 const barcodeScannerContext = ref('treatment') // 'treatment' or 'mapping'
 const showUserModal = ref(false)
 const editingTreatmentId = ref('')
+const editingPlotId = ref('')
+const showMapModal = ref(false)
+const activeMapPlot = ref(null)
+
+// Email Verification Settings State
+const emailSettings = ref({
+  enabled: false,
+  smtp_host: '',
+  smtp_port: 587,
+  smtp_user: '',
+  smtp_password: '',
+  smtp_from: '',
+  smtp_security: 'tls',
+  app_url_base: window.location.origin
+})
+const emailSettingsSuccess = ref('')
+const emailSettingsError = ref('')
+const savingEmailSettings = ref(false)
+const authSuccess = ref('')
 
 // User Management State
 const users = ref([])
@@ -763,6 +797,7 @@ const showEppoDropdown = ref(false)
 const selectedEppoCropName = ref('')
 const masterdataEppoSearch = ref('')
 const masterdataEppoResults = ref([])
+const masterdataEppoType = ref('')
 const totalEPPOCount = ref(0)
 const eppoImporting = ref(false)
 
@@ -784,6 +819,115 @@ const barcodeMappings = ref([])
 // Error / Alert feedback state
 const apiError = ref('')
 const apiSuccess = ref('')
+
+// Chart computed properties (Last Year usage stats)
+const treatmentsLastYear = computed(() => {
+  const cutoff = new Date()
+  cutoff.setFullYear(cutoff.getFullYear() - 1)
+  const cutoffStr = cutoff.toISOString().split('T')[0]
+  return (treatments.value || []).filter(t => t.treatment_date >= cutoffStr)
+})
+
+const totalTreatmentsLastYear = computed(() => {
+  return treatmentsLastYear.value.length
+})
+
+const topProductsLastYear = computed(() => {
+  const list = treatmentsLastYear.value
+  const groups = {}
+  list.forEach(t => {
+    const regNum = t.registration_number
+    if (!groups[regNum]) {
+      const pest = pesticides.value.find(p => p.registration_number === regNum)
+      const name = pest ? pest.commercial_name : `Product ${regNum}`
+      groups[regNum] = { name, count: 0 }
+    }
+    groups[regNum].count++
+  })
+  
+  const sorted = Object.values(groups).sort((a, b) => b.count - a.count)
+  if (sorted.length <= 5) return sorted
+  
+  const top5 = sorted.slice(0, 5)
+  const otherCount = sorted.slice(5).reduce((sum, item) => sum + item.count, 0)
+  top5.push({
+    name: currentLang.value === 'it' ? 'Altro' : 'Other',
+    count: otherCount
+  })
+  return top5
+})
+
+const topPestsLastYear = computed(() => {
+  const list = treatmentsLastYear.value
+  const groups = {}
+  list.forEach(t => {
+    let pest = t.target_pest ? t.target_pest.trim() : ''
+    if (!pest) {
+      pest = currentLang.value === 'it' ? 'Non specificato' : 'Unspecified'
+    }
+    if (!groups[pest]) {
+      groups[pest] = { name: pest, count: 0 }
+    }
+    groups[pest].count++
+  })
+  
+  const sorted = Object.values(groups).sort((a, b) => b.count - a.count)
+  if (sorted.length <= 5) return sorted
+  
+  const top5 = sorted.slice(0, 5)
+  const otherCount = sorted.slice(5).reduce((sum, item) => sum + item.count, 0)
+  top5.push({
+    name: currentLang.value === 'it' ? 'Altro' : 'Other',
+    count: otherCount
+  })
+  return top5
+})
+
+const productDonutSlices = computed(() => {
+  const data = topProductsLastYear.value
+  const total = data.reduce((sum, item) => sum + item.count, 0)
+  if (total === 0) return []
+  
+  let cumulativePercent = 0
+  const colors = ['#2E7D32', '#FFB300', '#FF7043', '#26A69A', '#42A5F5', '#78909C']
+  return data.map((item, index) => {
+    const percent = item.count / total
+    const strokeDasharray = `${(percent * 188.5).toFixed(2)} 188.5`
+    const strokeDashoffset = (-cumulativePercent * 188.5).toFixed(2)
+    cumulativePercent += percent
+    return {
+      name: item.name,
+      count: item.count,
+      percent: (percent * 100).toFixed(1),
+      color: colors[index % colors.length],
+      strokeDasharray,
+      strokeDashoffset
+    }
+  })
+})
+
+const pestDonutSlices = computed(() => {
+  const data = topPestsLastYear.value
+  const total = data.reduce((sum, item) => sum + item.count, 0)
+  if (total === 0) return []
+  
+  let cumulativePercent = 0
+  const colors = ['#E53935', '#FFB300', '#8E24AA', '#3949AB', '#00ACC1', '#78909C']
+  return data.map((item, index) => {
+    const percent = item.count / total
+    const strokeDasharray = `${(percent * 188.5).toFixed(2)} 188.5`
+    const strokeDashoffset = (-cumulativePercent * 188.5).toFixed(2)
+    cumulativePercent += percent
+    return {
+      name: item.name,
+      count: item.count,
+      percent: (percent * 100).toFixed(1),
+      color: colors[index % colors.length],
+      strokeDasharray,
+      strokeDashoffset
+    }
+  })
+})
 
 // Compute selected farm details
 const activeFarm = computed(() => {
@@ -876,6 +1020,7 @@ window.addEventListener('offline', () => {
 // Auth Actions
 async function login() {
   authError.value = ''
+  authSuccess.value = ''
   if (!loginEmail.value || !loginPassword.value) {
     authError.value = 'Email and password are required'
     return
@@ -897,14 +1042,27 @@ async function login() {
       loginEmail.value = ''
       loginPassword.value = ''
       
-      // Load data
-      await fetchData()
+      // Check license status before loading data
+      await checkLicenseStatus()
+      if (licenseValid.value) {
+        await fetchData()
+      }
     } else {
       const err = await res.json()
-      authError.value = err.error || 'Login failed'
+      let msg = err.error || 'Login failed'
+      if (currentLang.value === 'it') {
+        if (msg.includes('verify your email') || msg.includes('verification required') || msg.includes('verification')) {
+          msg = 'Per favore, verifica il tuo indirizzo email prima di accedere.'
+        } else if (msg.includes('Invalid email or password')) {
+          msg = 'Email o password non valide.'
+        }
+      }
+      authError.value = msg
     }
   } catch (err) {
-    authError.value = 'Failed to connect to authentication server'
+    authError.value = currentLang.value === 'it' 
+      ? 'Connessione al server di autenticazione fallita.'
+      : 'Failed to connect to authentication server'
   }
 }
 
@@ -931,19 +1089,31 @@ async function register() {
     })
     if (res.ok) {
       const data = await res.json()
-      token.value = data.token
-      currentUser.value = data.user
-      localStorage.setItem('token', data.token)
-      localStorage.setItem('user', JSON.stringify(data.user))
       
       // Reset forms
       registerEmail.value = ''
       registerPhone.value = ''
       registerPassword.value = ''
       showRegisterForm.value = false
-      
-      // Load data
-      await fetchData()
+
+      if (data.verification_required) {
+        authSuccess.value = currentLang.value === 'it'
+          ? `Registrazione avvenuta con successo! Abbiamo inviato un'email a ${data.email} con un link per attivare il tuo account. Controlla la tua casella di posta prima di effettuare l'accesso.`
+          : `Registration successful! We sent an email to ${data.email} with a link to activate your account. Please check your inbox before logging in.`
+        authError.value = ''
+      } else {
+        token.value = data.token
+        currentUser.value = data.user
+        localStorage.setItem('token', data.token)
+        localStorage.setItem('user', JSON.stringify(data.user))
+        authSuccess.value = ''
+        
+        // Check license status before loading data
+        await checkLicenseStatus()
+        if (licenseValid.value) {
+          await fetchData()
+        }
+      }
     } else {
       const err = await res.json()
       authError.value = err.error || 'Registration failed'
@@ -967,6 +1137,58 @@ function logout() {
   plots.value = []
   purchases.value = []
   treatments.value = []
+}
+
+async function checkLicenseStatus() {
+  if (!token.value) return
+  licenseChecking.value = true
+  try {
+    const res = await fetch(`${API_URL}/license/status`)
+    if (res.ok) {
+      const data = await res.json()
+      licenseValid.value = data.valid
+      licenseKeyInput.value = data.license_key || ''
+      licenseStatus.value = data.status || 'inactive'
+      licenseLastChecked.value = data.last_checked || ''
+    } else if (res.status === 402) {
+      licenseValid.value = false
+    }
+  } catch (err) {
+    console.error('Failed to check license status:', err)
+  } finally {
+    licenseChecking.value = false
+  }
+}
+
+async function activateLicense() {
+  if (!token.value || !licenseKeyInput.value) return
+  licenseChecking.value = true
+  licenseError.value = ''
+  try {
+    const res = await fetch(`${API_URL}/license/activate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ license_key: licenseKeyInput.value })
+    })
+    const data = await res.json()
+    if (res.ok) {
+      licenseValid.value = data.valid
+      licenseStatus.value = data.status
+      licenseLastChecked.value = data.last_checked
+      // Trigger data fetch since now licensed!
+      await fetchData()
+      await fetchMasterdataEPPOCodes()
+    } else {
+      licenseError.value = data.error || 'Errore di validazione licenza'
+      licenseValid.value = false
+    }
+  } catch (err) {
+    licenseError.value = 'Impossibile connettersi al server per la convalida: ' + err.message
+  } finally {
+    licenseChecking.value = false
+  }
 }
 
 // Fetch all data helper
@@ -999,6 +1221,7 @@ async function fetchData() {
     // Fetch catalog list paginated & sorted
     await fetchCatalog()
     await fetchMetadata()
+    await fetchMasterdataEPPOCodes()
 
     if (selectedFarmId.value) {
       const farmParam = `?farm_id=${selectedFarmId.value}`
@@ -1020,6 +1243,9 @@ async function fetchData() {
     if (currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'owner')) {
       await fetchUsers()
       await fetchBarcodeMappings()
+      if (currentUser.value.role === 'admin') {
+        await fetchEmailSettings()
+      }
     }
   } catch (err) {
     console.error('Fetch error:', err)
@@ -1099,6 +1325,57 @@ async function fetchUsers() {
     }
   } catch (err) {
     console.error('Failed to fetch users:', err)
+  }
+}
+
+async function fetchEmailSettings() {
+  try {
+    const res = await fetch(`${API_URL}/admin/email-settings`)
+    if (res.ok) {
+      const data = await res.json()
+      emailSettings.value = {
+        enabled: data.enabled || false,
+        smtp_host: data.smtp_host || '',
+        smtp_port: data.smtp_port || 587,
+        smtp_user: data.smtp_user || '',
+        smtp_password: data.smtp_password || '',
+        smtp_from: data.smtp_from || '',
+        smtp_security: data.smtp_security || 'tls',
+        app_url_base: data.app_url_base || window.location.origin
+      }
+    }
+  } catch (err) {
+    console.error('Failed to fetch email settings:', err)
+  }
+}
+
+async function saveEmailSettings() {
+  savingEmailSettings.value = true
+  emailSettingsSuccess.value = ''
+  emailSettingsError.value = ''
+  try {
+    const res = await fetch(`${API_URL}/admin/email-settings`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token.value}`
+      },
+      body: JSON.stringify(emailSettings.value)
+    })
+    if (res.ok) {
+      emailSettingsSuccess.value = currentLang.value === 'it'
+        ? 'Configurazione salvata e test di connessione SMTP superato con successo!'
+        : 'Configuration saved and SMTP connection test passed successfully!'
+    } else {
+      const data = await res.json()
+      emailSettingsError.value = data.error || 'Failed to save settings'
+    }
+  } catch (err) {
+    emailSettingsError.value = currentLang.value === 'it'
+      ? 'Errore di connessione al server.'
+      : 'Connection error to the server.'
+  } finally {
+    savingEmailSettings.value = false
   }
 }
 
@@ -1243,7 +1520,8 @@ watch([catalogSearch, catalogSortField, catalogSortOrder], () => {
 async function fetchMasterdataEPPOCodes() {
   try {
     const q = masterdataEppoSearch.value.trim()
-    const res = await fetch(`${API_URL}/eppo?q=${encodeURIComponent(q)}`)
+    const type = masterdataEppoType.value
+    const res = await fetch(`${API_URL}/eppo?q=${encodeURIComponent(q)}&type=${type}`)
     if (res.ok) {
       masterdataEppoResults.value = await res.json()
     }
@@ -1258,6 +1536,16 @@ watch(masterdataEppoSearch, () => {
   eppoTimeout = setTimeout(() => {
     fetchMasterdataEPPOCodes()
   }, 300)
+})
+
+watch(masterdataEppoType, () => {
+  fetchMasterdataEPPOCodes()
+})
+
+watch(activeTab, (newTab) => {
+  if (newTab === 'masterdata' && masterdataEppoResults.value.length === 0) {
+    fetchMasterdataEPPOCodes()
+  }
 })
 
 async function fetchEPPOCount() {
@@ -1312,9 +1600,32 @@ async function handleEppoXmlUpload(event) {
 // On mount
 
 onMounted(async () => {
+  // Check URL params for email verification feedback
+  const urlParams = new URLSearchParams(window.location.search)
+  if (urlParams.has('email_verified')) {
+    const verified = urlParams.get('email_verified')
+    if (verified === 'true') {
+      authSuccess.value = currentLang.value === 'it'
+        ? 'Email verificata con successo! Ora puoi accedere.'
+        : 'Email verified successfully! You can now log in.'
+      authError.value = ''
+    } else {
+      authError.value = currentLang.value === 'it'
+        ? 'Link di attivazione non valido o scaduto.'
+        : 'Activation link is invalid or expired.'
+      authSuccess.value = ''
+    }
+    // Clean URL parameters
+    const cleanUrl = window.location.protocol + "//" + window.location.host + window.location.pathname
+    window.history.replaceState({ path: cleanUrl }, '', cleanUrl)
+  }
+
   if (token.value) {
-    await fetchData()
-    await fetchMasterdataEPPOCodes()
+    await checkLicenseStatus()
+    if (licenseValid.value) {
+      await fetchData()
+      await fetchMasterdataEPPOCodes()
+    }
   }
   
   // Try importing html5-qrcode dynamically
@@ -1536,17 +1847,176 @@ async function submitSprayer() {
   }
 }
 
+function getGoogleMapsLinkForWKT(wkt) {
+  if (!wkt) return null
+  const match = wkt.match(/POLYGON\s*\(\(([^)]+)\)\)/i)
+  if (!match) return null
+  const coordsStr = match[1]
+  const pairs = coordsStr.split(',').map(pair => pair.trim().split(/\s+/))
+  if (pairs.length === 0) return null
+  
+  let totalLat = 0
+  let totalLon = 0
+  let count = 0
+  pairs.forEach(pair => {
+    if (pair.length >= 2) {
+      const lon = parseFloat(pair[0])
+      const lat = parseFloat(pair[1])
+      if (!isNaN(lon) && !isNaN(lat)) {
+        totalLon += lon
+        totalLat += lat
+        count++
+      }
+    }
+  })
+  
+  if (count === 0) return null
+  const centerLat = totalLat / count
+  const centerLon = totalLon / count
+  
+  return `https://www.google.com/maps/search/?api=1&query=${centerLat},${centerLon}`
+}
+
+let leafletMap = null
+let leafletPolygon = null
+
+function viewPlotMap(p) {
+  activeMapPlot.value = p
+  showMapModal.value = true
+  nextTick(() => {
+    initLeafletMap(p)
+  })
+}
+
+function initLeafletMap(p) {
+  if (leafletMap) {
+    leafletMap.remove()
+    leafletMap = null
+  }
+  
+  const wkt = p.wkt_geom
+  if (!wkt) return
+  
+  const match = wkt.match(/POLYGON\s*\(\(([^)]+)\)\)/i)
+  if (!match) return
+  
+  const coordsStr = match[1]
+  const pairs = coordsStr.split(',').map(pair => pair.trim().split(/\s+/))
+  
+  const latLngs = []
+  let totalLat = 0
+  let totalLon = 0
+  let count = 0
+  
+  pairs.forEach(pair => {
+    if (pair.length >= 2) {
+      const lon = parseFloat(pair[0])
+      const lat = parseFloat(pair[1])
+      if (!isNaN(lon) && !isNaN(lat)) {
+        latLngs.push([lat, lon])
+        totalLon += lon
+        totalLat += lat
+        count++
+      }
+    }
+  })
+  
+  if (latLngs.length === 0) return
+  
+  const centerLat = totalLat / count
+  const centerLon = totalLon / count
+  
+  // Initialize Leaflet Map
+  leafletMap = L.map('leaflet-map-container').setView([centerLat, centerLon], 16)
+  
+  // Use Google Hybrid/Satellite View for premium map presentation
+  L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+    maxZoom: 20,
+    attribution: '© Google Maps Satellite'
+  }).addTo(leafletMap)
+  
+  // Draw the land plot polygon
+  leafletPolygon = L.polygon(latLngs, {
+    color: '#2e7d32',
+    fillColor: '#81c784',
+    fillOpacity: 0.4,
+    weight: 3
+  }).addTo(leafletMap)
+  
+  leafletPolygon.bindPopup(`<strong>${p.name}</strong><br>${p.area_hectares} ha`).openPopup()
+  
+  leafletMap.fitBounds(leafletPolygon.getBounds())
+}
+
+function closeMapModal() {
+  showMapModal.value = false
+  if (leafletMap) {
+    leafletMap.remove()
+    leafletMap = null
+  }
+}
+
+function openAddPlotModal() {
+  editingPlotId.value = ''
+  plotForm.value = { name: '', gsaa_code: '', municipality: '', cadastral_sheet: '', cadastral_parcel: '', area_hectares: 0, wkt_geom: '' }
+  showPlotModal.value = true
+}
+
+function editPlot(p) {
+  editingPlotId.value = p.id
+  plotForm.value = {
+    name: p.name,
+    gsaa_code: p.gsaa_code || '',
+    municipality: p.municipality,
+    cadastral_sheet: p.cadastral_sheet,
+    cadastral_parcel: p.cadastral_parcel,
+    area_hectares: p.area_hectares,
+    wkt_geom: p.wkt_geom || ''
+  }
+  showPlotModal.value = true
+}
+
+async function deletePlot(id) {
+  if (!confirm(currentLang.value === 'it' ? 'Sei sicuro di voler eliminare questo lotto di terreno?' : 'Are you sure you want to delete this land plot?')) return
+  try {
+    const res = await fetch(`${API_URL}/plots?id=${id}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
 async function submitPlot() {
   try {
     const data = { ...plotForm.value, farm_id: selectedFarmId.value }
     if (data.wkt_geom === '') delete data.wkt_geom
-    const res = await fetch(`${API_URL}/plots`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    })
+    
+    let res
+    if (editingPlotId.value) {
+      data.id = editingPlotId.value
+      res = await fetch(`${API_URL}/plots`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    } else {
+      res = await fetch(`${API_URL}/plots`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    }
+    
     if (res.ok) {
       showPlotModal.value = false
+      editingPlotId.value = ''
       plotForm.value = { name: '', gsaa_code: '', municipality: '', cadastral_sheet: '', cadastral_parcel: '', area_hectares: 0, wkt_geom: '' }
       await fetchData()
     } else {
@@ -2173,6 +2643,21 @@ async function handleBarcodeScannedResult(barcode) {
         apiError.value = currentLang.value === 'it' 
           ? `Nessun prodotto associato al codice a barre ${barcode}. Compila il modulo qui sotto per associarlo.`
           : `No product associated with barcode ${barcode}. Fill the form below to associate it.`
+      } else if (barcodeScannerContext.value === 'purchase') {
+        // Open purchase modal even if barcode is not found
+        purchaseForm.value = {
+          purchase_date: new Date().toISOString().split('T')[0],
+          registration_number: null,
+          purchased_quantity: 0,
+          invoice_number: ''
+        }
+        pesticideSearch.value = ''
+        pesticideSearchResults.value = []
+        purchaseModalError.value = currentLang.value === 'it'
+          ? `Attenzione: il codice a barre ${barcode} non è associato a nessun fitofarmaco nel database.`
+          : `Warning: the barcode ${barcode} is not associated with any phytosanitary product in the database.`
+        purchaseModalSuccess.value = ''
+        showPurchaseModal.value = true // Still open the purchase modal
       } else {
         // Do not open treatment modal, show warning to map it manually
         apiError.value = currentLang.value === 'it'
@@ -2187,6 +2672,21 @@ async function handleBarcodeScannedResult(barcode) {
         apiSuccess.value = currentLang.value === 'it'
           ? `Codice a barre già associato al prodotto: ${pesticide.commercial_name} (Reg. ${pesticide.registration_number})`
           : `Barcode already associated with product: ${pesticide.commercial_name} (Reg. ${pesticide.registration_number})`
+      } else if (barcodeScannerContext.value === 'purchase') {
+        // Pre-fill purchaseForm
+        purchaseForm.value = {
+          purchase_date: new Date().toISOString().split('T')[0],
+          registration_number: pesticide.registration_number,
+          purchased_quantity: 0,
+          invoice_number: ''
+        }
+        pesticideSearch.value = pesticide.commercial_name
+        pesticideSearchResults.value = []
+        purchaseModalSuccess.value = currentLang.value === 'it'
+          ? `Prodotto identificato con successo: ${pesticide.commercial_name}`
+          : `Product successfully identified: ${pesticide.commercial_name}`
+        purchaseModalError.value = ''
+        showPurchaseModal.value = true // Open purchase form
       } else {
         resetTreatmentForm()
         treatmentForm.value.registration_number = pesticide.registration_number
@@ -2268,19 +2768,200 @@ function selectPesticideForMapping(p) {
 </script>
 
 <template>
-  <!-- Authentication Screen -->
-  <div v-if="!token" class="auth-wrapper" style="display: flex; align-items: center; justify-content: center; min-height: 100vh; background: radial-gradient(circle at center, #1b4324, #0a1c10); padding: 20px;">
+  <!-- 1. Landing Page -->
+  <div v-if="!token && showLandingPage" class="landing-wrapper" style="background: linear-gradient(135deg, #0d2011 0%, #061109 100%); color: #f1f5f9; min-height: 100vh; font-family: 'Outfit', sans-serif; overflow-x: hidden; padding-bottom: 80px;">
+    <!-- Navigation -->
+    <header style="max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 24px 20px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <svg viewBox="0 0 40 40" width="36" height="36" style="color: var(--secondary); fill: none;">
+          <circle cx="20" cy="15" r="8" fill="#FFF9C4" opacity="0.3" />
+          <path d="M 28,12 C 28,12 34,10 32,4 C 32,4 26,6 28,12 Z" fill="#81C784" />
+          <path d="M 8,24 L 20,24 L 20,16 L 32,16 L 32,24 L 34,24" stroke="white" stroke-width="2" stroke-linecap="round" />
+          <path d="M 20,16 L 24,8 L 30,8 L 32,16" stroke="white" stroke-width="2" stroke-linecap="round" />
+          <circle cx="28" cy="28" r="7" stroke="white" stroke-width="2" fill="#2A5C37" />
+          <circle cx="28" cy="28" r="2" fill="white" />
+          <circle cx="12" cy="29" r="4" stroke="white" stroke-width="2" fill="#2A5C37" />
+          <circle cx="12" cy="29" r="1.5" fill="white" />
+          <line x1="14" y1="24" x2="14" y2="14" stroke="white" stroke-width="2" />
+        </svg>
+        <span style="font-size: 22px; font-weight: 700; background: linear-gradient(135deg, #fff 0%, var(--secondary) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">AgriReg</span>
+      </div>
+      
+      <div style="display: flex; align-items: center; gap: 20px;">
+        <button @click="changeLanguage(currentLang === 'it' ? 'en' : 'it')" style="background: none; border: 1px solid rgba(255,255,255,0.2); color: white; padding: 6px 12px; border-radius: 8px; font-size: 13px;">
+          {{ currentLang === 'it' ? '🇬🇧 English' : '🇮🇹 Italiano' }}
+        </button>
+        <button @click="showLandingPage = false; showRegisterForm = false;" class="btn-secondary" style="padding: 8px 16px; font-size: 14px; background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.15); color: white;">
+          {{ currentLang === 'it' ? 'Accedi' : 'Login' }}
+        </button>
+      </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section style="max-width: 1000px; margin: 60px auto 40px; text-align: center; padding: 0 20px;">
+      <span style="background: rgba(249, 168, 37, 0.15); color: var(--secondary); padding: 6px 16px; border-radius: 20px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; display: inline-block; margin-bottom: 20px; border: 1px solid rgba(249, 168, 37, 0.3);">
+        {{ currentLang === 'it' ? 'Quaderno di Campagna Digitale Conformità UE' : 'Digital Farm Register - EU Compliant' }}
+      </span>
+      <h1 style="font-size: clamp(32px, 5vw, 54px); font-weight: 800; line-height: 1.15; letter-spacing: -1px; margin-bottom: 20px; background: linear-gradient(135deg, #fff 30%, #a7f3d0 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+        {{ currentLang === 'it' ? 'Il tuo registro agricolo digitale, in totale autonomia.' : 'Your digital farm register, fully autonomous.' }}
+      </h1>
+      <p style="font-size: clamp(16px, 2.5vw, 19px); color: #94a3b8; max-width: 720px; margin: 0 auto 36px; line-height: 1.6;">
+        {{ currentLang === 'it' 
+          ? 'Conforme ai Regolamenti CE 1107/2009 e UE 2023/564. Installabile sul tuo server aziendale o cloud in un click. Nessun costo ricorrente per API esterne di fitofarmaci.' 
+          : 'Fully compliant with EC 1107/2009 and EU 2023/564 regulations. Install on your local hardware or cloud. Built-in direct synchronization with Ministry Open Data.' 
+        }}
+      </p>
+      
+      <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-bottom: 50px;">
+        <button @click="showLandingPage = false; showRegisterForm = true;" class="btn-accent" style="padding: 14px 32px; font-size: 16px; font-weight: 700; border-radius: 10px;">
+          {{ currentLang === 'it' ? 'Inizia la prova gratuita di 14 giorni' : 'Start 14-day free trial' }}
+        </button>
+        <button @click="showLandingPage = false; showRegisterForm = false;" class="btn-secondary" style="padding: 14px 28px; font-size: 16px; background: transparent; border-color: rgba(255,255,255,0.2); color: white;">
+          {{ currentLang === 'it' ? 'Hai già una licenza? Accedi' : 'Already have a license? Login' }}
+        </button>
+      </div>
+    </section>
+
+    <!-- Features Grid -->
+    <section style="max-width: 1100px; margin: 40px auto; padding: 0 20px;">
+      <h2 style="text-align: center; font-size: 28px; margin-bottom: 40px; color: white;">
+        {{ currentLang === 'it' ? 'Progettato per semplificare gli adempimenti legali' : 'Designed for legal compliance simplicity' }}
+      </h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px;">
+        <!-- Card 1 -->
+        <div class="glass-panel" style="background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.06); border-radius: 12px; padding: 24px; color: white;">
+          <div style="background: rgba(42, 92, 55, 0.3); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; margin-bottom: 16px;">
+            <svg viewBox="0 0 24 24" width="24" height="24" stroke="var(--secondary)" stroke-width="2" fill="none"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3 style="font-size: 18px; margin-bottom: 8px;">{{ currentLang === 'it' ? 'Conformità Ufficiale' : 'Official Compliance' }}</h3>
+          <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">
+            {{ currentLang === 'it' ? 'Esporta registri in formato PDF ed elettronico JSON pronti per essere esibiti durante le ispezioni ufficiali della ASL.' : 'Export fully formatted PDF and JSON registers compliant with official state inspector requirements.' }}
+          </p>
+        </div>
+        <!-- Card 2 -->
+        <div class="glass-panel" style="background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.06); border-radius: 12px; padding: 24px; color: white;">
+          <div style="background: rgba(42, 92, 55, 0.3); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; margin-bottom: 16px;">
+            <svg viewBox="0 0 24 24" width="24" height="24" stroke="var(--secondary)" stroke-width="2" fill="none"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+          <h3 style="font-size: 18px; margin-bottom: 8px;">{{ currentLang === 'it' ? 'Scanner Barcode Smart' : 'Smart Barcode Scanner' }}</h3>
+          <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">
+            {{ currentLang === 'it' ? 'Inquadra il codice a barre delle bottiglie di fitofarmaco con la fotocamera del telefono per popolare istantaneamente la scheda acquisto.' : 'Scan pesticide bottle barcodes using your smartphone camera to fetch chemical details instantly.' }}
+          </p>
+        </div>
+        <!-- Card 3 -->
+        <div class="glass-panel" style="background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.06); border-radius: 12px; padding: 24px; color: white;">
+          <div style="background: rgba(42, 92, 55, 0.3); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; margin-bottom: 16px;">
+            <svg viewBox="0 0 24 24" width="24" height="24" stroke="var(--secondary)" stroke-width="2" fill="none"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          </div>
+          <h3 style="font-size: 18px; margin-bottom: 8px;">{{ currentLang === 'it' ? 'Zero Costi per Dati' : 'Zero Commercial API Costs' }}</h3>
+          <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">
+            {{ currentLang === 'it' ? 'L\'applicazione sincronizza direttamente l\'intero database dei fitofarmaci dagli Open Data del Ministero della Salute, senza abbonamenti a database terzi.' : 'Directly downloads registry lists from official Ministry open data, saving you from expensive database subscriptions.' }}
+          </p>
+        </div>
+        <!-- Card 4 -->
+        <div class="glass-panel" style="background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.06); border-radius: 12px; padding: 24px; color: white;">
+          <div style="background: rgba(42, 92, 55, 0.3); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; margin-bottom: 16px;">
+            <svg viewBox="0 0 24 24" width="24" height="24" stroke="var(--secondary)" stroke-width="2" fill="none"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/></svg>
+          </div>
+          <h3 style="font-size: 18px; margin-bottom: 8px;">{{ currentLang === 'it' ? 'Controlli e Alert di Legge' : 'Legal Safety Alerts' }}</h3>
+          <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">
+            {{ currentLang === 'it' ? 'Avvisi automatici se il patentino dell\'operatore è scaduto, se un prodotto è stato revocato/bannato o se si tenta di raccogliere prima del tempo di carenza.' : 'Real-time warning alerts for expired application licenses, banned pesticide formulations, and safety intervals.' }}
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section style="max-width: 800px; margin: 60px auto 40px; padding: 0 20px;">
+      <h2 style="text-align: center; font-size: 32px; margin-bottom: 12px; color: white;">{{ currentLang === 'it' ? 'Pricing semplice ed onesto' : 'Simple, transparent pricing' }}</h2>
+      <p style="text-align: center; color: #94a3b8; margin-bottom: 30px;">{{ currentLang === 'it' ? 'Tutti i dati rimangono sulla tua infrastruttura. Tu detieni il controllo assoluto.' : 'Deploy locally or in the cloud. You own and control 100% of your data.' }}</p>
+      
+      <div class="glass-panel" style="background: rgba(255,255,255,0.03); border: 2px solid var(--secondary); border-radius: 16px; padding: 40px; max-width: 500px; margin: 0 auto; text-align: center; color: white;">
+        <span style="background: var(--secondary); color: var(--primary-dark); font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 4px 12px; border-radius: 12px; display: inline-block; margin-bottom: 16px;">
+          {{ currentLang === 'it' ? 'LICENZA SELF-HOSTED' : 'SELF-HOSTED LICENSE' }}
+        </span>
+        <h3 style="font-size: 24px; font-weight: 600; margin-bottom: 12px;">AgriReg Self-Hosted</h3>
+        <div style="margin: 20px 0;">
+          <span style="font-size: 48px; font-weight: 800; color: white;">€24,99</span>
+          <span style="font-size: 16px; color: #94a3b8;">{{ currentLang === 'it' ? ' una tantum' : ' one-off' }}</span>
+          <div style="font-size: 14px; color: #cbd5e1; margin-top: 6px; font-weight: 600;">
+            {{ currentLang === 'it' ? '+ €5 / anno per gli aggiornamenti' : '+ €5 / year for updates' }}
+          </div>
+        </div>
+        <p style="font-size: 14px; color: #94a3b8; margin-bottom: 24px; line-height: 1.5;">
+          {{ currentLang === 'it' ? 'Include 14 giorni di prova gratuita completi. Non è richiesta alcuna carta di credito per la registrazione iniziale.' : 'Includes 14-day fully featured free trial. No credit card required to register and test.' }}
+        </p>
+        
+        <ul style="text-align: left; max-width: 320px; margin: 0 auto 30px; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 14px; color: #cbd5e1;">
+          <li style="display: flex; gap: 10px; align-items: center;">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="#4ade80" stroke-width="3" fill="none"><polyline points="20 6 9 17 4 12"/></svg>
+            {{ currentLang === 'it' ? 'Installazione autonoma illimitata' : 'Unlimited local/cloud installs' }}
+          </li>
+          <li style="display: flex; gap: 10px; align-items: center;">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="#4ade80" stroke-width="3" fill="none"><polyline points="20 6 9 17 4 12"/></svg>
+            {{ currentLang === 'it' ? 'Aggiornamenti automatici fitofarmaci' : 'Auto-updates for pesticide database' }}
+          </li>
+          <li style="display: flex; gap: 10px; align-items: center;">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="#4ade80" stroke-width="3" fill="none"><polyline points="20 6 9 17 4 12"/></svg>
+            {{ currentLang === 'it' ? 'Gestione multi-azienda e multi-utente' : 'Multi-farm and multi-user RBAC' }}
+          </li>
+          <li style="display: flex; gap: 10px; align-items: center;">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="#4ade80" stroke-width="3" fill="none"><polyline points="20 6 9 17 4 12"/></svg>
+            {{ currentLang === 'it' ? 'Esportazione PDF conforme e JSON' : 'Compliant PDF/JSON reports' }}
+          </li>
+        </ul>
+        
+        <button @click="showLandingPage = false; showRegisterForm = true;" class="btn-accent" style="width: 100%; padding: 12px; font-size: 15px; font-weight: 700; border-radius: 8px;">
+          {{ currentLang === 'it' ? 'Attiva Prova Gratuita' : 'Activate Free Trial' }}
+        </button>
+      </div>
+    </section>
+
+    <!-- FAQ Section -->
+    <section style="max-width: 800px; margin: 40px auto 0; padding: 0 20px;">
+      <h2 style="text-align: center; font-size: 28px; margin-bottom: 30px; color: white;">FAQ</h2>
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 10px;">
+          <h4 style="font-size: 16px; margin-bottom: 6px; color: var(--secondary);">{{ currentLang === 'it' ? 'Come funziona il meccanismo di licenza?' : 'How does the license key validation work?' }}</h4>
+          <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">
+            {{ currentLang === 'it' ? 'Dopo l\'acquisto su Lemon Squeezy, riceverai una chiave di licenza via email. Inserendola nel pannello di attivazione della tua istanza AgriReg sbloccherai il software. L\'applicazione verifica la validità della chiave in background una volta al giorno.' : 'After purchase on Lemon Squeezy, you will receive a license key via email. Inputting this key into your self-hosted AgriReg instance unlocks the application. The instance validates it online once a day.' }}
+          </p>
+        </div>
+        <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 10px;">
+          <h4 style="font-size: 16px; margin-bottom: 6px; color: var(--secondary);">{{ currentLang === 'it' ? 'Posso usare AgriReg completamente offline?' : 'Can AgriReg run completely offline?' }}</h4>
+          <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">
+            {{ currentLang === 'it' ? 'Sì, l\'applicazione è offline-first per l\'inserimento dei trattamenti sul campo. Per la verifica periodica della licenza (ogni 24 ore) e per l\'aggiornamento dell\'anagrafica dei fitofarmaci, è richiesta una connessione a internet. Abbiamo previsto un periodo di tolleranza di 7 giorni in caso di blackout della rete.' : 'Yes, logging treatments in the field works 100% offline. However, the server requires a network connection to pull updates from the Ministry and validate the license key. If the network goes down, the app remains fully unlocked for a 7-day grace period.' }}
+          </p>
+        </div>
+        <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 10px;">
+          <h4 style="font-size: 16px; margin-bottom: 6px; color: var(--secondary);">{{ currentLang === 'it' ? 'Cosa succede se non rinnovo l\'abbonamento?' : 'What happens if I cancel my annual subscription?' }}</h4>
+          <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">
+            {{ currentLang === 'it' ? 'Se l\'abbonamento scade, l\'applicazione mostrerà una schermata di blocco richiedendo l\'inserimento di una chiave attiva. Nessun dato inserito sul tuo database locale verrà cancellato o modificato.' : 'If your license expires, the instance locks itself and prompts for a renewed license key. Since the database is hosted locally by you, all your recorded data remains safe and intact on your disk.' }}
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 2. Authentication Screen (Login / Register) -->
+  <div v-else-if="!token && !showLandingPage" class="auth-wrapper" style="display: flex; align-items: center; justify-content: center; min-height: 100vh; background: radial-gradient(circle at center, #1b4324, #0a1c10); padding: 20px;">
     <div class="glass-panel" style="width: 100%; max-width: 400px; padding: 32px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); background: rgba(255, 255, 255, 0.05); color: white;">
       
-      <!-- Language Selector -->
-      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1)">
-        <button @click="changeLanguage('it')" :style="{ color: currentLang === 'it' ? 'var(--secondary)' : 'white', fontWeight: currentLang === 'it' ? 'bold' : 'normal' }" style="background: none; border: none; font-size: 14px; cursor: pointer;">
-          🇮🇹 IT
-        </button>
-        <span style="color: rgba(255,255,255,0.3)">|</span>
-        <button @click="changeLanguage('en')" :style="{ color: currentLang === 'en' ? 'var(--secondary)' : 'white', fontWeight: currentLang === 'en' ? 'bold' : 'normal' }" style="background: none; border: none; font-size: 14px; cursor: pointer;">
-          🇬🇧 EN
-        </button>
+      <!-- Back to Landing Page & Language Selector -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1)">
+        <a href="#" @click.prevent="showLandingPage = true" style="color: rgba(255,255,255,0.6); font-size: 13px; text-decoration: none; display: flex; align-items: center; gap: 4px;">
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          {{ currentLang === 'it' ? 'Torna al sito' : 'Back to site' }}
+        </a>
+        <div style="display: flex; gap: 8px;">
+          <button @click="changeLanguage('it')" :style="{ color: currentLang === 'it' ? 'var(--secondary)' : 'white', fontWeight: currentLang === 'it' ? 'bold' : 'normal' }" style="background: none; border: none; font-size: 14px; cursor: pointer;">
+            🇮🇹 IT
+          </button>
+          <span style="color: rgba(255,255,255,0.3)">|</span>
+          <button @click="changeLanguage('en')" :style="{ color: currentLang === 'en' ? 'var(--secondary)' : 'white', fontWeight: currentLang === 'en' ? 'bold' : 'normal' }" style="background: none; border: none; font-size: 14px; cursor: pointer;">
+            🇬🇧 EN
+          </button>
+        </div>
       </div>
 
       <div style="text-align: center; margin-bottom: 32px;">
@@ -2297,6 +2978,10 @@ function selectPesticideForMapping(p) {
         </svg>
         <h1 style="font-size: 28px; font-weight: 700; margin: 0; color: white;">AgriReg</h1>
         <p style="font-size: 13px; color: var(--text-light); margin-top: 4px;">Digital Agricultural Compliance Register</p>
+      </div>
+
+      <div v-if="authSuccess" style="background: rgba(76, 175, 80, 0.2); color: #81c784; border: 1px solid rgba(76, 175, 80, 0.4); padding: 12px; border-radius: 8px; font-size: 14px; margin-bottom: 20px; line-height: 1.4;">
+        {{ authSuccess }}
       </div>
 
       <div v-if="authError" style="background: rgba(239, 83, 80, 0.2); color: #ff8a80; border: 1px solid rgba(239, 83, 80, 0.4); padding: 12px; border-radius: 8px; font-size: 14px; margin-bottom: 20px; line-height: 1.4;">
@@ -2316,7 +3001,7 @@ function selectPesticideForMapping(p) {
         <button type="submit" class="btn-primary" style="margin-top: 8px; width: 100%; font-size: 15px; font-weight: 600; padding: 12px;">{{ t('btnLogin') }}</button>
         <p style="font-size: 13px; text-align: center; color: rgba(255,255,255,0.6); margin-top: 12px;">
           {{ t('noAccountText') }}
-          <a href="#" @click.prevent="showRegisterForm = true; authError = ''" style="color: var(--secondary); font-weight: 600; text-decoration: underline;">{{ t('btnGoToRegister') }}</a>
+          <a href="#" @click.prevent="showRegisterForm = true; authError = ''; authSuccess = ''" style="color: var(--secondary); font-weight: 600; text-decoration: underline;">{{ t('btnGoToRegister') }}</a>
         </p>
       </form>
 
@@ -2345,13 +3030,71 @@ function selectPesticideForMapping(p) {
         <button type="submit" class="btn-primary" style="margin-top: 8px; width: 100%; font-size: 15px; font-weight: 600; padding: 12px;">{{ t('btnRegister') }}</button>
         <p style="font-size: 13px; text-align: center; color: rgba(255,255,255,0.6); margin-top: 12px;">
           {{ t('haveAccountText') }}
-          <a href="#" @click.prevent="showRegisterForm = false; authError = ''" style="color: var(--secondary); font-weight: 600; text-decoration: underline;">{{ t('btnGoToLogin') }}</a>
+          <a href="#" @click.prevent="showRegisterForm = false; authError = ''; authSuccess = ''" style="color: var(--secondary); font-weight: 600; text-decoration: underline;">{{ t('btnGoToLogin') }}</a>
         </p>
       </form>
     </div>
   </div>
 
-  <!-- Authenticated Application UI -->
+  <!-- 3. License Wall Screen (Authenticated but unlicensed) -->
+  <div v-else-if="token && !licenseValid" class="license-wall-wrapper" style="display: flex; align-items: center; justify-content: center; min-height: 100vh; background: radial-gradient(circle at center, #1b4324, #0a1c10); padding: 20px; box-sizing: border-box; font-family: 'Outfit', sans-serif;">
+    <div class="glass-panel animated-fade-in" style="width: 100%; max-width: 460px; padding: 36px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(16px); background: rgba(255, 255, 255, 0.05); color: white; box-shadow: 0 10px 40px rgba(0,0,0,0.3);">
+      
+      <!-- Top header with lock icon -->
+      <div style="text-align: center; margin-bottom: 24px;">
+        <div style="background: rgba(249, 168, 37, 0.1); width: 64px; height: 64px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; margin-bottom: 16px; border: 1px solid rgba(249, 168, 37, 0.25);">
+          <svg viewBox="0 0 24 24" width="32" height="32" stroke="var(--secondary)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+        </div>
+        <h2 style="font-size: 24px; font-weight: 700; margin: 0; color: white;">
+          {{ currentLang === 'it' ? 'Licenza Richiesta' : 'License Required' }}
+        </h2>
+        <p style="font-size: 13px; color: #94a3b8; margin-top: 4px;">
+          {{ licenseStatus === 'trial_expired' 
+            ? (currentLang === 'it' ? 'Il periodo di prova gratuito di 14 giorni è scaduto.' : 'Your 14-day free trial has expired.')
+            : (currentLang === 'it' ? 'Questa istanza di AgriReg richiede un codice licenza.' : 'This instance of AgriReg requires a license key.')
+          }}
+        </p>
+      </div>
+
+      <!-- Error alert -->
+      <div v-if="licenseError" style="background: rgba(239, 83, 80, 0.15); color: #ff8a80; border: 1px solid rgba(239, 83, 80, 0.3); padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 20px; line-height: 1.4; text-align: center;">
+        {{ licenseError }}
+      </div>
+
+      <!-- Form for Activation -->
+      <form @submit.prevent="activateLicense" style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px;">
+        <div>
+          <label style="display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.8);">
+            {{ currentLang === 'it' ? 'Chiave di Licenza Lemon Squeezy' : 'Lemon Squeezy License Key' }} *
+          </label>
+          <input type="text" v-model="licenseKeyInput" placeholder="XXXX-XXXX-XXXX-XXXX" required :disabled="licenseChecking" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15); background: rgba(0,0,0,0.3); color: white; font-family: monospace; font-size: 14px; text-transform: uppercase; text-align: center; letter-spacing: 1px;" />
+        </div>
+        <button type="submit" class="btn-accent" :disabled="licenseChecking || !licenseKeyInput" style="width: 100%; font-size: 15px; font-weight: 700; padding: 12px; border-radius: 8px;">
+          <span v-if="licenseChecking">{{ currentLang === 'it' ? 'Verifica in corso...' : 'Verifying...' }}</span>
+          <span v-else>{{ currentLang === 'it' ? 'Attiva Applicazione' : 'Activate Application' }}</span>
+        </button>
+      </form>
+
+      <!-- Purchase / Action options -->
+      <div style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px; text-align: center;">
+        <p style="font-size: 13px; color: #94a3b8; margin-bottom: 6px;">
+          {{ currentLang === 'it' ? 'Non hai ancora una chiave?' : 'Don\'t have a key yet?' }}
+        </p>
+        <button @click="window.open('https://lemonsqueezy.com', '_blank')" class="btn-secondary" style="width: 100%; padding: 10px; font-size: 14px; border-radius: 8px; background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.15); color: white;">
+          {{ currentLang === 'it' ? 'Acquista Licenza' : 'Purchase License' }}
+        </button>
+        <button @click="logout" style="background: none; border: none; color: rgba(255,255,255,0.5); font-size: 13px; text-decoration: underline; margin-top: 10px; cursor: pointer;">
+          {{ currentLang === 'it' ? 'Disconnetti account' : 'Logout from account' }}
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 4. Authenticated Application UI -->
   <div v-else class="app-container" style="width: 100%;">
     <!-- CASE A: Admin must create the first farm -->
     <div v-if="currentUser && currentUser.role === 'admin' && farms.length === 0" class="setup-farm-container" style="display: flex; align-items: center; justify-content: center; min-height: 100vh; width: 100%; background: radial-gradient(circle at center, #1b4324, #0a1c10); padding: 20px; box-sizing: border-box;">
@@ -2484,7 +3227,7 @@ function selectPesticideForMapping(p) {
         <div class="nav-item" :class="{ active: activeTab === 'masterdata' }" @click="activeTab = 'masterdata'; isSidebarOpen = false">
           <span>📁 {{ t('tabMasterData') }}</span>
         </div>
-        <div class="nav-item" :class="{ active: activeTab === 'settings' }" @click="activeTab = 'settings'; isSidebarOpen = false">
+        <div v-if="currentUser && currentUser.role === 'admin'" class="nav-item" :class="{ active: activeTab === 'settings' }" @click="activeTab = 'settings'; isSidebarOpen = false">
           <span>📥 {{ t('tabSettings') }}</span>
         </div>
         <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="nav-item" :class="{ active: activeTab === 'admin' }" @click="activeTab = 'admin'; isSidebarOpen = false">
@@ -2555,6 +3298,105 @@ function selectPesticideForMapping(p) {
           <button @click="syncOfflineTreatments" :disabled="!isOnline" class="btn-accent">
             {{ isOnline ? t('syncNow') : t('connectToSync') }}
           </button>
+        </div>
+
+        <!-- Section: Charts (Top Products and Top Pests in the last year) -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; margin-bottom: 40px;">
+          <!-- Card 1: Top Products -->
+          <div class="glass-panel" style="padding: 24px; background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(12px); border-radius: var(--radius);">
+            <h3 style="color: var(--primary-dark); margin-bottom: 24px; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+              📊 {{ currentLang === 'it' ? 'Fitosanitari più utilizzati' : 'Most Used Pesticides' }}
+              <span style="font-size: 12px; color: var(--text-light); font-weight: 500;">({{ currentLang === 'it' ? 'Ultimo anno' : 'Last year' }})</span>
+            </h3>
+            
+            <div v-if="productDonutSlices.length > 0" style="display: flex; align-items: center; justify-content: space-around; flex-wrap: wrap; gap: 20px;">
+              <!-- Donut SVG -->
+              <div style="position: relative; width: 150px; height: 150px; flex-shrink: 0;">
+                <svg viewBox="0 0 100 100" style="transform: rotate(-90deg); width: 100%; height: 100%;">
+                  <circle
+                    v-for="slice in productDonutSlices"
+                    :key="slice.name"
+                    cx="50"
+                    cy="50"
+                    r="30"
+                    fill="transparent"
+                    :stroke="slice.color"
+                    stroke-width="12"
+                    :stroke-dasharray="slice.strokeDasharray"
+                    :stroke-dashoffset="slice.strokeDashoffset"
+                    style="transition: stroke-dashoffset 0.5s ease;"
+                  />
+                </svg>
+                <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;">
+                  <span style="font-size: 22px; font-weight: 800; color: var(--primary-dark); display: block; line-height: 1;">{{ totalTreatmentsLastYear }}</span>
+                  <span style="font-size: 9px; color: var(--text-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">{{ currentLang === 'it' ? 'Interventi' : 'Interventions' }}</span>
+                </div>
+              </div>
+              
+              <!-- Legend -->
+              <div style="flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 8px;">
+                <div v-for="slice in productDonutSlices" :key="slice.name" style="display: flex; align-items: center; font-size: 13px; gap: 8px;">
+                  <span :style="{ backgroundColor: slice.color }" style="width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex-shrink: 0;"></span>
+                  <div style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap; max-width: 130px; font-weight: 500;" :title="slice.name">
+                    {{ slice.name }}
+                  </div>
+                  <span style="margin-left: auto; font-weight: 700; color: var(--primary-dark); font-size: 12px;">{{ slice.percent }}%</span>
+                </div>
+              </div>
+            </div>
+            
+            <div v-else style="text-align: center; padding: 40px 20px; color: var(--text-light); font-size: 14px;">
+              {{ currentLang === 'it' ? 'Nessun trattamento registrato nell\'ultimo anno.' : 'No treatments registered in the last year.' }}
+            </div>
+          </div>
+          
+          <!-- Card 2: Top Diseases -->
+          <div class="glass-panel" style="padding: 24px; background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(12px); border-radius: var(--radius);">
+            <h3 style="color: var(--primary-dark); margin-bottom: 24px; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+              📊 {{ currentLang === 'it' ? 'Malattie più combattute' : 'Top Target Pests' }}
+              <span style="font-size: 12px; color: var(--text-light); font-weight: 500;">({{ currentLang === 'it' ? 'Ultimo anno' : 'Last year' }})</span>
+            </h3>
+            
+            <div v-if="pestDonutSlices.length > 0" style="display: flex; align-items: center; justify-content: space-around; flex-wrap: wrap; gap: 20px;">
+              <!-- Donut SVG -->
+              <div style="position: relative; width: 150px; height: 150px; flex-shrink: 0;">
+                <svg viewBox="0 0 100 100" style="transform: rotate(-90deg); width: 100%; height: 100%;">
+                  <circle
+                    v-for="slice in pestDonutSlices"
+                    :key="slice.name"
+                    cx="50"
+                    cy="50"
+                    r="30"
+                    fill="transparent"
+                    :stroke="slice.color"
+                    stroke-width="12"
+                    :stroke-dasharray="slice.strokeDasharray"
+                    :stroke-dashoffset="slice.strokeDashoffset"
+                    style="transition: stroke-dashoffset 0.5s ease;"
+                  />
+                </svg>
+                <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;">
+                  <span style="font-size: 22px; font-weight: 800; color: var(--primary-dark); display: block; line-height: 1;">{{ totalTreatmentsLastYear }}</span>
+                  <span style="font-size: 9px; color: var(--text-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">{{ currentLang === 'it' ? 'Interventi' : 'Interventions' }}</span>
+                </div>
+              </div>
+              
+              <!-- Legend -->
+              <div style="flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 8px;">
+                <div v-for="slice in pestDonutSlices" :key="slice.name" style="display: flex; align-items: center; font-size: 13px; gap: 8px;">
+                  <span :style="{ backgroundColor: slice.color }" style="width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex-shrink: 0;"></span>
+                  <div style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap; max-width: 130px; font-weight: 500;" :title="slice.name">
+                    {{ slice.name }}
+                  </div>
+                  <span style="margin-left: auto; font-weight: 700; color: var(--primary-dark); font-size: 12px;">{{ slice.percent }}%</span>
+                </div>
+              </div>
+            </div>
+            
+            <div v-else style="text-align: center; padding: 40px 20px; color: var(--text-light); font-size: 14px;">
+              {{ currentLang === 'it' ? 'Nessun trattamento registrato nell\'ultimo anno.' : 'No treatments registered in the last year.' }}
+            </div>
+          </div>
         </div>
 
         <!-- Recent Logs -->
@@ -2709,8 +3551,11 @@ function selectPesticideForMapping(p) {
             <h1 style="color: var(--primary-dark)">{{ t('inventoryTitle') }}</h1>
             <p style="color: var(--text-light)">{{ t('inventorySubtitle') }}</p>
           </div>
-          <div style="display: flex; gap: 12px;">
-            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="showPurchaseModal = true" class="btn-primary">
+          <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="startBarcodeScanner('purchase')" class="btn-accent" style="display: inline-flex; align-items: center; gap: 8px;">
+              📷 {{ currentLang === 'it' ? 'Registra Acquisto con barcode' : 'Register Purchase with barcode' }}
+            </button>
+            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="showPurchaseModal = true; purchaseModalError = ''; purchaseModalSuccess = ''; purchaseForm = { purchase_date: new Date().toISOString().split('T')[0], registration_number: null, purchased_quantity: 0, invoice_number: '' }; pesticideSearch = ''" class="btn-primary">
               + {{ t('btnLogPurchase') }}
             </button>
           </div>
@@ -2820,15 +3665,29 @@ function selectPesticideForMapping(p) {
           <div class="glass-panel">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
               <h2 style="color: var(--primary-dark)">{{ t('plotsLabel') }}</h2>
-              <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="showPlotModal = true" style="color: var(--primary); font-weight: 600; background: none; border: none; cursor: pointer;">+ {{ t('btnAdd') }}</button>
+              <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddPlotModal" style="color: var(--primary); font-weight: 600; background: none; border: none; cursor: pointer;">+ {{ t('btnAdd') }}</button>
             </div>
-            <div v-for="p in plots" :key="p.id" style="padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; background: white;">
-              <strong>{{ p.name }}</strong> ({{ p.area_hectares }} ha)
-              <div style="font-size: 13px; color: var(--text-light); margin-top: 4px;">
-                {{ t('cadastreLabel') }} {{ t('sheetLabel') }} {{ p.cadastral_sheet }}, {{ t('parcelLabel') }} {{ p.cadastral_parcel }}
+            <div v-for="p in plots" :key="p.id" style="padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; background: white; display: flex; justify-content: space-between; align-items: flex-start;">
+              <div>
+                <strong>{{ p.name }}</strong> ({{ p.area_hectares }} ha)
+                <div style="font-size: 13px; color: var(--text-light); margin-top: 4px;">
+                  {{ t('cadastreLabel') }} {{ t('sheetLabel') }} {{ p.cadastral_sheet }}, {{ t('parcelLabel') }} {{ p.cadastral_parcel }}
+                </div>
+                <div v-if="p.gsaa_code" style="font-size: 12px; color: var(--primary); margin-top: 2px;">
+                  {{ t('gsaaLabel') }} {{ p.gsaa_code }}
+                </div>
+                <div v-if="p.wkt_geom" style="margin-top: 6px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                  <button @click="viewPlotMap(p)" style="background: none; border: none; cursor: pointer; padding: 0; font-size: 12px; color: var(--primary); font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+                    🗺️ {{ currentLang === 'it' ? 'Mostra Confini Mappa' : 'Show Map Boundaries' }}
+                  </button>
+                  <a :href="getGoogleMapsLinkForWKT(p.wkt_geom)" target="_blank" style="text-decoration: none; font-size: 12px; color: var(--text-light); display: inline-flex; align-items: center; gap: 4px;">
+                    ↗️ Google Maps
+                  </a>
+                </div>
               </div>
-              <div v-if="p.gsaa_code" style="font-size: 12px; color: var(--primary); margin-top: 2px;">
-                {{ t('gsaaLabel') }} {{ p.gsaa_code }}
+              <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="display: flex; gap: 8px;">
+                <button @click="editPlot(p)" style="background: none; border: none; cursor: pointer; font-size: 14px;" :title="currentLang === 'it' ? 'Modifica' : 'Edit'">✏️</button>
+                <button @click="deletePlot(p.id)" style="background: none; border: none; cursor: pointer; font-size: 14px;" :title="currentLang === 'it' ? 'Elimina' : 'Delete'">🗑️</button>
               </div>
             </div>
           </div>
@@ -2931,8 +3790,13 @@ function selectPesticideForMapping(p) {
                 {{ t('catalogTotal', { total: masterdataEppoResults.length }) }} {{ currentLang === 'it' ? 'codici EPPO trovati' : 'EPPO codes found' }}
               </p>
             </div>
-            <div style="width: 350px; max-width: 100%;">
-              <input v-model="masterdataEppoSearch" type="text" :placeholder="t('eppoSearchPlaceholder')" style="margin: 0; padding: 10px 14px;" />
+            <div style="display: flex; gap: 10px; width: 500px; max-width: 100%; flex-wrap: wrap;">
+              <select v-model="masterdataEppoType" style="flex: 1; min-width: 160px; margin: 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background-color: var(--bg-input); font-size: 14px;">
+                <option value="">{{ currentLang === 'it' ? 'Tutte le tipologie' : 'All types' }}</option>
+                <option value="crop">{{ currentLang === 'it' ? 'Colture (🌱)' : 'Crops (🌱)' }}</option>
+                <option value="pest">{{ currentLang === 'it' ? 'Avversità (🦠/🐛/🍄)' : 'Pests (🦠/🐛/🍄)' }}</option>
+              </select>
+              <input v-model="masterdataEppoSearch" type="text" :placeholder="t('eppoSearchPlaceholder')" style="flex: 2; min-width: 200px; margin: 0; padding: 10px 14px;" />
             </div>
           </div>
 
@@ -2963,7 +3827,7 @@ function selectPesticideForMapping(p) {
       </div>
 
       <!-- TAB 5: DATA IMPORT -->
-      <div v-if="activeTab === 'settings'" class="animated-fade-in">
+      <div v-if="activeTab === 'settings' && currentUser && currentUser.role === 'admin'" class="animated-fade-in">
         <h1 style="color: var(--primary-dark); margin-bottom: 30px;">{{ t('settingsTitle') }}</h1>
         
 
@@ -3152,6 +4016,7 @@ function selectPesticideForMapping(p) {
                       <th>{{ t('colEmail') }}</th>
                       <th>{{ t('colPhone') }}</th>
                       <th>{{ t('colRole') }}</th>
+                      <th>{{ currentLang === 'it' ? 'Stato' : 'Status' }}</th>
                       <th>{{ t('colFarms') }}</th>
                       <th>{{ t('colActions') }}</th>
                     </tr>
@@ -3168,6 +4033,12 @@ function selectPesticideForMapping(p) {
                           'badge-secondary': u.role === 'read_only'
                         }">
                           {{ u.role }}
+                        </span>
+                      </td>
+                      <td>
+                        <span class="badge" :class="u.is_verified ? 'badge-success' : 'badge-danger'" style="display: inline-flex; align-items: center; gap: 4px;">
+                          <span>{{ u.is_verified ? '✅' : '✉️' }}</span>
+                          <span>{{ u.is_verified ? (currentLang === 'it' ? 'Verificato' : 'Verified') : (currentLang === 'it' ? 'Da verificare' : 'Unverified') }}</span>
                         </span>
                       </td>
                       <td>
@@ -3201,6 +4072,90 @@ function selectPesticideForMapping(p) {
                 </table>
               </div>
             </div>
+          </div>
+
+          <!-- Sezione 3: Configurazione Email & Opt-In (Solo Admin) -->
+          <div v-if="currentUser && currentUser.role === 'admin'" class="glass-panel">
+            <div style="border-bottom: 1px solid var(--border); padding-bottom: 15px; margin-bottom: 20px;">
+              <h2 style="color: var(--primary-dark); margin: 0;">✉️ {{ currentLang === 'it' ? 'Servizio Email & Opt-In' : 'Email Service & Opt-In' }}</h2>
+              <p style="color: var(--text-light); font-size: 14px; margin: 4px 0 0 0;">
+                {{ currentLang === 'it' ? 'Configura il server SMTP per inviare email di verifica alle nuove utenze.' : 'Configure the SMTP server to send verification emails to new users.' }}
+              </p>
+            </div>
+
+            <!-- Feedback Banners -->
+            <div v-if="emailSettingsSuccess" class="alert alert-success animated-fade-in" style="margin-bottom: 20px; padding: 12px; font-size: 14px; border-radius: 6px;">
+              <span>✅ {{ emailSettingsSuccess }}</span>
+            </div>
+            <div v-if="emailSettingsError" class="alert alert-danger animated-fade-in" style="margin-bottom: 20px; padding: 12px; font-size: 14px; border-radius: 6px;">
+              <span>⚠️ {{ emailSettingsError }}</span>
+            </div>
+
+            <form @submit.prevent="saveEmailSettings" style="display: flex; flex-direction: column; gap: 16px;">
+              <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                <input type="checkbox" id="email-opt-in-enabled" v-model="emailSettings.enabled" style="width: 18px; height: 18px; cursor: pointer;" />
+                <label for="email-opt-in-enabled" style="font-weight: 600; cursor: pointer; color: var(--primary-dark);">
+                  {{ currentLang === 'it' ? 'Richiedi verifica email (opt-in) per i nuovi utenti' : 'Require email verification (opt-in) for new users' }}
+                </label>
+              </div>
+
+              <!-- SMTP Fields (show only if enabled is checked) -->
+              <div v-if="emailSettings.enabled" style="display: flex; flex-direction: column; gap: 16px; border-top: 1px dashed var(--border); padding-top: 16px;">
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 16px;">
+                  <div>
+                    <label style="display: block; margin-bottom: 6px; font-weight: 500;">SMTP Host *</label>
+                    <input v-model="emailSettings.smtp_host" type="text" placeholder="smtp.esempio.com" required style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px;" />
+                  </div>
+                  <div>
+                    <label style="display: block; margin-bottom: 6px; font-weight: 500;">SMTP Port *</label>
+                    <input v-model.number="emailSettings.smtp_port" type="number" placeholder="587" required style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px;" />
+                  </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                  <div>
+                    <label style="display: block; margin-bottom: 6px; font-weight: 500;">Username / Email</label>
+                    <input v-model="emailSettings.smtp_user" type="text" placeholder="utente@esempio.com" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px;" />
+                  </div>
+                  <div>
+                    <label style="display: block; margin-bottom: 6px; font-weight: 500;">Password</label>
+                    <input v-model="emailSettings.smtp_password" type="password" placeholder="••••••••" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px;" />
+                  </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                  <div>
+                    <label style="display: block; margin-bottom: 6px; font-weight: 500;">{{ currentLang === 'it' ? 'Email Mittente *' : 'Sender Email *' }}</label>
+                    <input v-model="emailSettings.smtp_from" type="email" placeholder="noreply@esempio.com" required style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px;" />
+                  </div>
+                  <div>
+                    <label style="display: block; margin-bottom: 6px; font-weight: 500;">{{ currentLang === 'it' ? 'Sicurezza Connessione' : 'Connection Security' }}</label>
+                    <select v-model="emailSettings.smtp_security" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid var(--border); background: white; color: black;">
+                      <option value="tls">STARTTLS (Port 587)</option>
+                      <option value="ssl">SSL/TLS (Port 465)</option>
+                      <option value="none">{{ currentLang === 'it' ? 'Nessuna (Plain)' : 'None (Plain)' }}</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label style="display: block; margin-bottom: 6px; font-weight: 500;">
+                    {{ currentLang === 'it' ? 'Indirizzo Base dell\'Applicazione *' : 'Application Base URL *' }}
+                  </label>
+                  <input v-model="emailSettings.app_url_base" type="url" placeholder="http://localhost:8080" required style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px;" />
+                  <small style="color: var(--text-light); display: block; margin-top: 4px;">
+                    {{ currentLang === 'it' ? 'Utilizzato per generare il link di opt-in (es. https://agrireg.miodominio.it)' : 'Used to generate the opt-in link (e.g., https://agrireg.mydomain.com)' }}
+                  </small>
+                </div>
+              </div>
+
+              <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
+                <button type="submit" class="btn-primary" :disabled="savingEmailSettings" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+                  <span v-if="savingEmailSettings">⏳</span>
+                  <span>{{ currentLang === 'it' ? 'Salva Configurazione' : 'Save Configuration' }}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       </div>
@@ -3361,7 +4316,9 @@ function selectPesticideForMapping(p) {
     <!-- MODAL 4: ADD PLOT -->
     <div v-if="showPlotModal" class="modal-overlay">
       <div class="modal-content glass-panel" style="width: 500px;">
-        <h2 style="color: var(--primary-dark); margin-bottom: 20px;">{{ t('modalPlotTitle') }}</h2>
+        <h2 style="color: var(--primary-dark); margin-bottom: 20px;">
+          {{ editingPlotId ? (currentLang === 'it' ? 'Modifica Lotto di Terreno' : 'Edit Land Plot') : t('modalPlotTitle') }}
+        </h2>
         <form @submit.prevent="submitPlot">
           <div style="margin-bottom: 12px;">
             <label>{{ t('fieldInternalName') }}</label>
@@ -3403,10 +4360,42 @@ function selectPesticideForMapping(p) {
       </div>
     </div>
 
+    <!-- MAP MODAL (LEAFLET INTERACTIVE POLYGON MAP) -->
+    <div v-if="showMapModal" class="modal-overlay" style="z-index: 10000;">
+      <div class="modal-content glass-panel" style="width: 700px; padding: 25px; max-width: 95%;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px;">
+          <h2 style="color: var(--primary-dark); margin: 0;">
+            🗺️ {{ activeMapPlot ? activeMapPlot.name : '' }} - {{ currentLang === 'it' ? 'Mappa Confini' : 'Plot Boundaries Map' }}
+          </h2>
+          <button @click="closeMapModal" style="background: none; border: none; cursor: pointer; font-size: 24px; color: var(--text-light); line-height: 1;" title="Chiudi">&times;</button>
+        </div>
+        
+        <!-- Map Container -->
+        <div id="leaflet-map-container" style="height: 450px; width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--border); overflow: hidden; background: #eee;"></div>
+        
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; font-size: 13px; color: var(--text-light);">
+          <span>
+            📍 {{ currentLang === 'it' ? 'Visualizzazione confini calcolati su poligono WKT' : 'Plot boundaries rendered from WKT polygon' }}
+          </span>
+          <button @click="closeMapModal" class="btn-secondary" style="padding: 6px 16px;">
+            {{ currentLang === 'it' ? 'Chiudi Mappa' : 'Close Map' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- MODAL 5: LOG PURCHASE -->
     <div v-if="showPurchaseModal" class="modal-overlay">
       <div class="modal-content glass-panel" style="width: 450px;">
         <h2 style="color: var(--primary-dark); margin-bottom: 20px;">{{ t('modalPurchaseTitle') }}</h2>
+        
+        <div v-if="purchaseModalError" class="alert alert-danger animated-fade-in" style="margin-bottom: 16px; padding: 10px 12px; font-size: 13px; border-radius: var(--radius-sm); cursor: pointer;" @click="purchaseModalError = ''">
+          <span>⚠️ {{ purchaseModalError }}</span>
+        </div>
+        <div v-if="purchaseModalSuccess" class="alert alert-success animated-fade-in" style="margin-bottom: 16px; padding: 10px 12px; font-size: 13px; border-radius: var(--radius-sm); cursor: pointer;" @click="purchaseModalSuccess = ''">
+          <span>✅ {{ purchaseModalSuccess }}</span>
+        </div>
+
         <form @submit.prevent="submitPurchase">
           <div style="margin-bottom: 12px;">
             <label>{{ t('fieldPurchaseDate') }}</label>
@@ -3629,7 +4618,7 @@ function selectPesticideForMapping(p) {
           <label style="text-align: left;">{{ t('barcodeScannerFallback') }}</label>
           <input v-model="scannedBarcode" type="text" :placeholder="t('barcodeFallbackPlaceholder')" style="margin-bottom: 12px;" />
           <button @click="handleBarcodeScannedResult(scannedBarcode)" class="btn-primary" style="width: 100%;">
-            {{ barcodeScannerContext === 'mapping' ? t('btnCheckBarcode') : (currentLang === 'it' ? 'Registra Trattamento' : 'Log Treatment') }}
+            {{ barcodeScannerContext === 'mapping' ? t('btnCheckBarcode') : (barcodeScannerContext === 'purchase' ? (currentLang === 'it' ? 'Trova Prodotto' : 'Find Product') : (currentLang === 'it' ? 'Registra Trattamento' : 'Log Treatment')) }}
           </button>
         </div>
 

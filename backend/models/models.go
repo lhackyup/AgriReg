@@ -137,3 +137,14 @@ type EPPOCode struct {
 	ItalianName    string `json:"italian_name"`
 	EppoType       string `json:"eppo_type"`
 }
+
+type LicenseActivateRequest struct {
+	LicenseKey string `json:"license_key"`
+}
+
+type LicenseStatusResponse struct {
+	Valid       bool      `json:"valid"`
+	LicenseKey  string    `json:"license_key"`
+	Status      string    `json:"status"`
+	LastChecked time.Time `json:"last_checked"`
+}

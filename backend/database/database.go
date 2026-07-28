@@ -78,6 +78,27 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to create users table: %w", err)
 	}
 
+	// Upgrade users table with verification columns if not exists
+	_, err = db.Exec(`
+		ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE;
+		ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_token VARCHAR(255);
+		ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_token_expires_at TIMESTAMP WITH TIME ZONE;
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upgrade users table with verification columns: %w", err)
+	}
+
+	// Migrate existing users to verified so they don't get locked out
+	var migrationRun bool
+	err = db.QueryRow("SELECT EXISTS(SELECT 1 FROM import_metadata WHERE key = 'migration_users_verified_v1')").Scan(&migrationRun)
+	if err == nil && !migrationRun {
+		_, err = db.Exec("UPDATE users SET is_verified = TRUE")
+		if err == nil {
+			_, _ = db.Exec("INSERT INTO import_metadata (key, value) VALUES ('migration_users_verified_v1', 'true')")
+			log.Println("Migrated existing users to verified status successfully")
+		}
+	}
+
 	// Create user_farms junction table if not exists
 	_, err = db.Exec(`
 		CREATE TABLE IF NOT EXISTS user_farms (
@@ -129,14 +150,25 @@ func applyMigrations(db *sql.DB) error {
 }
 
 func seedInitialData(db *sql.DB) error {
+	var adminCount int
+	err := db.QueryRow("SELECT COUNT(*) FROM users WHERE role = 'admin'").Scan(&adminCount)
+	if err != nil {
+		return fmt.Errorf("failed to check existing admin users: %w", err)
+	}
+
+	if adminCount > 0 {
+		log.Println("Administrators already exist in the database, skipping default admin seeding")
+		return nil
+	}
+
 	var userID string
 	// Inserisci utente admin se non esiste
 	// La password inserita corrisponde all'hash bcrypt di "AdminPassword123!"
 	passwordHash := "$2a$10$Jib3BfzrQ4mXe6GpzELNg.EZSfdMgCew1V46XJfYeSu6wPmvkzG8i"
-	err := db.QueryRow(`
-		INSERT INTO users (email, phone_number, password_hash, role)
-		VALUES ('admin@agrireg.it', '+393331234567', $1, 'admin')
-		ON CONFLICT (email) DO UPDATE SET phone_number = EXCLUDED.phone_number
+	err = db.QueryRow(`
+		INSERT INTO users (email, phone_number, password_hash, role, is_verified)
+		VALUES ('admin@agrireg.it', '+393331234567', $1, 'admin', TRUE)
+		ON CONFLICT (email) DO UPDATE SET phone_number = EXCLUDED.phone_number, is_verified = TRUE
 		RETURNING id
 	`, passwordHash).Scan(&userID)
 	if err != nil {

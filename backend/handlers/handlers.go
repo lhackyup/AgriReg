@@ -107,6 +107,12 @@ func HandlePesticidesImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	authUser, ok := GetUserFromContext(r)
+	if !ok || authUser.Role != "admin" {
+		writeError(w, http.StatusForbidden, "Forbidden: Only administrators can import pesticides")
+		return
+	}
+
 	url := r.URL.Query().Get("url")
 	var count int
 	var err error
@@ -149,6 +155,12 @@ func HandlePesticidesImport(w http.ResponseWriter, r *http.Request) {
 func HandlePesticidesUpload(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	authUser, ok := GetUserFromContext(r)
+	if !ok || authUser.Role != "admin" {
+		writeError(w, http.StatusForbidden, "Forbidden: Only administrators can upload pesticides")
 		return
 	}
 
@@ -606,6 +618,86 @@ func HandlePlots(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusCreated, p)
+
+	case http.MethodPut:
+		var p models.Plot
+		if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+
+		if p.ID == "" || p.FarmID == "" || p.Name == "" || p.Municipality == "" || p.CadastralSheet == "" || p.CadastralParcel == "" || p.AreaHectares <= 0 {
+			writeError(w, http.StatusBadRequest, "Missing or invalid mandatory plot fields")
+			return
+		}
+
+		// Only owner and admin can manage land plots
+		_, err := checkFarmAccess(r, p.FarmID, []string{"admin", "owner"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		// Update with PostGIS polygon geometry if WKT is provided
+		if p.WKTGeom != "" {
+			_, err = db.Exec(`
+				UPDATE plots 
+				SET farm_id = $1, gsaa_code = $2, name = $3, municipality = $4, cadastral_sheet = $5, cadastral_parcel = $6, area_hectares = $7, geom = ST_GeomFromText($8, 4326)
+				WHERE id = $9
+			`, p.FarmID, p.GsaaCode, p.Name, p.Municipality, p.CadastralSheet, p.CadastralParcel, p.AreaHectares, p.WKTGeom, p.ID)
+		} else {
+			_, err = db.Exec(`
+				UPDATE plots 
+				SET farm_id = $1, gsaa_code = $2, name = $3, municipality = $4, cadastral_sheet = $5, cadastral_parcel = $6, area_hectares = $7, geom = NULL
+				WHERE id = $8
+			`, p.FarmID, p.GsaaCode, p.Name, p.Municipality, p.CadastralSheet, p.CadastralParcel, p.AreaHectares, p.ID)
+		}
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, p)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		if id == "" {
+			writeError(w, http.StatusBadRequest, "Missing plot id parameter")
+			return
+		}
+
+		// Fetch farm_id to verify access
+		var farmID string
+		err := db.QueryRow("SELECT farm_id FROM plots WHERE id = $1", id).Scan(&farmID)
+		if err != nil {
+			if err == sql.ErrNoRows {
+				writeError(w, http.StatusNotFound, "Plot not found")
+			} else {
+				writeError(w, http.StatusInternalServerError, err.Error())
+			}
+			return
+		}
+
+		_, err = checkFarmAccess(r, farmID, []string{"admin", "owner"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		_, err = db.Exec("DELETE FROM plots WHERE id = $1", id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "success", "message": "Plot deleted successfully"})
 
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
