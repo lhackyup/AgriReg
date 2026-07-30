@@ -1,7 +1,9 @@
 services:
   - type: web
     name: agrireg-app
-    image: ghcr.io/lhackyup/agrireg:latest
+    runtime: image
+    image:
+      url: ghcr.io/lhackyup/agrireg:latest
     plan: free
     envVars:
       - key: PORT
