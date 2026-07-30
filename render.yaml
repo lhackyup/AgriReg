@@ -1,12 +1,15 @@
 services:
   - type: web
     name: agrireg-app
-    env: docker
-    dockerfilePath: Dockerfile
+    image: ghcr.io/lhackyup/agrireg:latest
     plan: free
     envVars:
       - key: PORT
         value: 8080
+      - key: APP_ENV
+        value: production
+      - key: LICENSE_KEY
+        sync: false
       - key: DB_HOST
         fromDatabase:
           name: agrireg-db
