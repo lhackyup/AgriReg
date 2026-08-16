@@ -78,14 +78,15 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to create users table: %w", err)
 	}
 
-	// Upgrade users table with verification columns if not exists
+	// Upgrade users table with verification and password change columns if not exists
 	_, err = db.Exec(`
 		ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE;
 		ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_token VARCHAR(255);
 		ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_token_expires_at TIMESTAMP WITH TIME ZONE;
+		ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE;
 	`)
 	if err != nil {
-		return nil, fmt.Errorf("failed to upgrade users table with verification columns: %w", err)
+		return nil, fmt.Errorf("failed to upgrade users table: %w", err)
 	}
 
 	// Upgrade operators table with new columns if not exists
@@ -307,22 +308,27 @@ func applyMigrations(db *sql.DB) error {
 
 func seedInitialData(db *sql.DB) error {
 	var userID string
-	// Inserisci utente admin se non esiste
-	// La password inserita corrisponde all'hash bcrypt di "AdminPassword123!"
-	passwordHash := "$2a$10$Jib3BfzrQ4mXe6GpzELNg.EZSfdMgCew1V46XJfYeSu6wPmvkzG8i"
+	// Seed admin user: username 'admin', password 'admin'
+	// The password hash corresponds to bcrypt hash of "admin"
+	passwordHash := "$2a$10$A2Tpr6DU/KMtG8tzwN/df.OADtJtD3gaBlr54no7tdTyqbOzackxe"
 	err := db.QueryRow(`
-		INSERT INTO users (email, phone_number, password_hash, role, is_verified)
-		VALUES ('admin@agrireg.com', '+393331234567', $1, 'admin', TRUE)
-		ON CONFLICT (email) DO UPDATE SET phone_number = EXCLUDED.phone_number, is_verified = TRUE
+		INSERT INTO users (email, phone_number, password_hash, role, is_verified, must_change_password)
+		VALUES ('admin', '+390000000000', $1, 'admin', TRUE, TRUE)
+		ON CONFLICT (email) DO NOTHING
 		RETURNING id
 	`, passwordHash).Scan(&userID)
 	if err != nil {
-		err = db.QueryRow("SELECT id FROM users WHERE email = 'admin@agrireg.com'").Scan(&userID)
-		if err != nil {
-			return fmt.Errorf("failed to ensure admin user: %w", err)
+		if err == sql.ErrNoRows {
+			// User already exists, retrieve ID
+			err = db.QueryRow("SELECT id FROM users WHERE email = 'admin'").Scan(&userID)
+			if err != nil {
+				return fmt.Errorf("failed to retrieve admin user ID: %w", err)
+			}
+		} else {
+			return fmt.Errorf("failed to seed admin user: %w", err)
 		}
 	}
 
-	log.Println("Database seeded with admin user successfully")
+	log.Println("Database seeded with default admin user successfully")
 	return nil
 }

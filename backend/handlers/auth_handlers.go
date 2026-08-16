@@ -52,6 +52,14 @@ func HandleRegister(w http.ResponseWriter, r *http.Request) {
 
 	db := database.DB
 
+	// Check if self-registration is enabled in settings
+	var selfRegVal string
+	_ = db.QueryRow("SELECT value FROM import_metadata WHERE key = 'self_registration_enabled'").Scan(&selfRegVal)
+	if selfRegVal != "true" {
+		writeError(w, http.StatusForbidden, "Self-registration is currently disabled. Please contact an administrator.")
+		return
+	}
+
 	// Check RBAC for registration:
 	// Only admin can create other admins. Operators/read_only cannot create owners.
 	// But let's allow public registration for 'owner' and 'read_only' roles initially,
@@ -215,7 +223,7 @@ func HandleRegister(w http.ResponseWriter, r *http.Request) {
 		})
 	} else {
 		// Generate JWT
-		token, err := GenerateJWT(userID, req.Role, farmIDs)
+		token, err := GenerateJWT(userID, req.Role, farmIDs, false)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "Failed to generate JWT")
 			return
@@ -256,10 +264,10 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 	var passwordHash string
 	var isVerified bool
 	err = db.QueryRow(`
-		SELECT id, email, phone_number, password_hash, role, is_verified 
+		SELECT id, email, phone_number, password_hash, role, is_verified, must_change_password 
 		FROM users 
 		WHERE email = $1
-	`, req.Email).Scan(&u.ID, &u.Email, &u.PhoneNumber, &passwordHash, &u.Role, &isVerified)
+	`, req.Email).Scan(&u.ID, &u.Email, &u.PhoneNumber, &passwordHash, &u.Role, &isVerified, &u.MustChangePassword)
 	
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -295,7 +303,7 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Generate JWT
-	token, err := GenerateJWT(u.ID, u.Role, farmIDs)
+	token, err := GenerateJWT(u.ID, u.Role, farmIDs, u.MustChangePassword)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to generate JWT")
 		return
@@ -325,8 +333,8 @@ func HandleMe(w http.ResponseWriter, r *http.Request) {
 
 	db := database.DB
 	var u models.User
-	err := db.QueryRow("SELECT id, email, phone_number, role, created_at FROM users WHERE id = $1", authUser.UserID).
-		Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt)
+	err := db.QueryRow("SELECT id, email, phone_number, role, created_at, must_change_password FROM users WHERE id = $1", authUser.UserID).
+		Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt, &u.MustChangePassword)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "User not found")
 		return
@@ -404,4 +412,147 @@ func generateRandomToken() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(bytes), nil
+}
+
+type PasswordChangeRequest struct {
+	Password string `json:"password" binding:"required"`
+}
+
+// HandleChangePassword allows a restricted user to change their password and clear the constraint
+func HandleChangePassword(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	authUser, ok := GetUserFromContext(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	var req PasswordChangeRequest
+	err := json.NewDecoder(r.Body).Decode(&req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	req.Password = strings.TrimSpace(req.Password)
+	if req.Password == "" {
+		writeError(w, http.StatusBadRequest, "Password is required")
+		return
+	}
+
+	if len(req.Password) < 6 {
+		writeError(w, http.StatusBadRequest, "Password must be at least 6 characters long")
+		return
+	}
+
+	pwdHash, err := HashPassword(req.Password)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to hash password")
+		return
+	}
+
+	db := database.DB
+	_, err = db.Exec(`
+		UPDATE users 
+		SET password_hash = $1, must_change_password = FALSE 
+		WHERE id = $2
+	`, pwdHash, authUser.UserID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to update password: "+err.Error())
+		return
+	}
+
+	// Generate a new JWT token without must_change_password flag
+	token, err := GenerateJWT(authUser.UserID, authUser.Role, authUser.FarmIDs, false)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to generate new JWT token")
+		return
+	}
+
+	// Fetch updated user details
+	var u models.User
+	err = db.QueryRow("SELECT id, email, phone_number, role, created_at, must_change_password FROM users WHERE id = $1", authUser.UserID).
+		Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt, &u.MustChangePassword)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to retrieve user: "+err.Error())
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(models.UserAuthResponse{
+		Token: token,
+		User:  u,
+	})
+}
+
+// HandleGetRegistrationStatus returns whether self-registration is enabled
+func HandleGetRegistrationStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	db := database.DB
+	enabled := false
+	var val string
+	err := db.QueryRow("SELECT value FROM import_metadata WHERE key = 'self_registration_enabled'").Scan(&val)
+	if err == nil {
+		enabled = val == "true"
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(map[string]bool{
+		"enabled": enabled,
+	})
+}
+
+// HandleSaveSelfRegistrationSettings lets admins enable/disable self-registration
+func HandleSaveSelfRegistrationSettings(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	// Validate requester is an admin
+	authUser, ok := GetUserFromContext(r)
+	if !ok || authUser.Role != "admin" {
+		writeError(w, http.StatusForbidden, "Forbidden: Only admins can manage self-registration settings")
+		return
+	}
+
+	type SaveSelfRegistrationReq struct {
+		Enabled bool `json:"enabled"`
+	}
+
+	var req SaveSelfRegistrationReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid request payload")
+		return
+	}
+
+	db := database.DB
+	valStr := "false"
+	if req.Enabled {
+		valStr = "true"
+	}
+
+	_, err := db.Exec(`
+		INSERT INTO import_metadata (key, value, updated_at)
+		VALUES ('self_registration_enabled', $1, NOW())
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+	`, valStr)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to save settings: "+err.Error())
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(`{"status":"success"}`))
 }

@@ -173,11 +173,12 @@ type Treatment struct {
 }
 
 type User struct {
-	ID          string    `json:"id"`
-	Email       string    `json:"email"`
-	PhoneNumber string    `json:"phone_number"`
-	Role        string    `json:"role"` // admin, owner, operator, read_only
-	CreatedAt   time.Time `json:"created_at"`
+	ID                 string    `json:"id"`
+	Email              string    `json:"email"`
+	PhoneNumber        string    `json:"phone_number"`
+	Role               string    `json:"role"` // admin, owner, operator, read_only
+	CreatedAt          time.Time `json:"created_at"`
+	MustChangePassword bool      `json:"must_change_password"`
 }
 
 type UserRegisterRequest struct {

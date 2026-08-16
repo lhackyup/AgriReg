@@ -896,6 +896,18 @@ const registerRole = ref('owner')
 const showRegisterForm = ref(false)
 const authError = ref('')
 
+// Registration & Password Change Obligations
+const selfRegistrationEnabled = ref(false)
+const savingSelfRegistration = ref(false)
+const selfRegSuccess = ref('')
+const selfRegError = ref('')
+
+const showMustChangePasswordModal = ref(false)
+const mcpNewPassword = ref('')
+const mcpConfirmPassword = ref('')
+const mcpError = ref('')
+const mcpSubmitting = ref(false)
+
 // Global Fetch Interceptor for Authentication
 const originalFetch = window.fetch
 window.fetch = async function (url, options = {}) {
@@ -2054,6 +2066,11 @@ async function login() {
       loginEmail.value = ''
       loginPassword.value = ''
       
+      if (data.user.must_change_password) {
+        showMustChangePasswordModal.value = true
+        return
+      }
+      
       // Check license status before loading data
       await checkLicenseStatus()
       if (licenseValid.value) {
@@ -2149,6 +2166,110 @@ function logout() {
   plots.value = []
   purchases.value = []
   treatments.value = []
+}
+
+async function checkSelfRegistrationStatus() {
+  try {
+    const res = await fetch(`${API_URL}/auth/registration-status`)
+    if (res.ok) {
+      const data = await res.json()
+      selfRegistrationEnabled.value = data.enabled
+    }
+  } catch (err) {
+    console.error('Failed to check self-registration status:', err)
+  }
+}
+
+async function saveSelfRegistration() {
+  savingSelfRegistration.value = true
+  selfRegSuccess.value = ''
+  selfRegError.value = ''
+  try {
+    const res = await fetch(`${API_URL}/admin/self-registration`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token.value}`
+      },
+      body: JSON.stringify({ enabled: selfRegistrationEnabled.value })
+    })
+    if (res.ok) {
+      selfRegSuccess.value = currentLang.value === 'it'
+        ? 'Configurazione autoregistrazione salvata con successo!'
+        : 'Self-registration configuration saved successfully!'
+    } else {
+      const data = await res.json()
+      selfRegError.value = data.error || 'Failed to save self-registration'
+    }
+  } catch (err) {
+    selfRegError.value = currentLang.value === 'it'
+      ? 'Errore di connessione al server.'
+      : 'Connection error to the server.'
+  } finally {
+    savingSelfRegistration.value = false
+  }
+}
+
+function mcpAbort() {
+  logout()
+  showMustChangePasswordModal.value = false
+  mcpNewPassword.value = ''
+  mcpConfirmPassword.value = ''
+  mcpError.value = ''
+}
+
+async function submitPasswordChange() {
+  mcpError.value = ''
+  if (!mcpNewPassword.value) {
+    mcpError.value = currentLang.value === 'it' ? 'La nuova password è obbligatoria' : 'New password is required'
+    return
+  }
+  if (mcpNewPassword.value.length < 6) {
+    mcpError.value = currentLang.value === 'it' ? 'La password deve contenere almeno 6 caratteri' : 'Password must be at least 6 characters'
+    return
+  }
+  if (mcpNewPassword.value !== mcpConfirmPassword.value) {
+    mcpError.value = currentLang.value === 'it' ? 'Le password non coincidono' : 'Passwords do not match'
+    return
+  }
+
+  mcpSubmitting.value = true
+  try {
+    const res = await fetch(`${API_URL}/auth/change-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token.value}`
+      },
+      body: JSON.stringify({ password: mcpNewPassword.value })
+    })
+
+    if (res.ok) {
+      const data = await res.json()
+      token.value = data.token
+      currentUser.value = data.user
+      localStorage.setItem('token', data.token)
+      localStorage.setItem('user', JSON.stringify(data.user))
+      
+      showMustChangePasswordModal.value = false
+      mcpNewPassword.value = ''
+      mcpConfirmPassword.value = ''
+      
+      alert(currentLang.value === 'it' ? 'Password aggiornata con successo!' : 'Password updated successfully!')
+      
+      await checkLicenseStatus()
+      if (licenseValid.value) {
+        await fetchData()
+      }
+    } else {
+      const err = await res.json()
+      mcpError.value = err.error || 'Failed to update password'
+    }
+  } catch (err) {
+    mcpError.value = currentLang.value === 'it' ? 'Connessione al server fallita.' : 'Failed to connect to server'
+  } finally {
+    mcpSubmitting.value = false
+  }
 }
 
 async function checkLicenseStatus() {
@@ -2641,11 +2762,18 @@ onMounted(async () => {
     window.history.replaceState({ path: cleanUrl }, '', cleanUrl)
   }
 
+  // Load self-registration configuration status
+  await checkSelfRegistrationStatus()
+
   if (token.value) {
-    await checkLicenseStatus()
-    if (licenseValid.value) {
-      await fetchData()
-      await fetchMasterdataEPPOCodes()
+    if (currentUser.value && currentUser.value.must_change_password) {
+      showMustChangePasswordModal.value = true
+    } else {
+      await checkLicenseStatus()
+      if (licenseValid.value) {
+        await fetchData()
+        await fetchMasterdataEPPOCodes()
+      }
     }
   }
   
@@ -5379,11 +5507,11 @@ function selectPesticideForMapping(p) {
       </p>
       
       <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-bottom: 50px;">
-        <button @click="showLandingPage = false; showRegisterForm = true;" class="btn-accent" style="padding: 14px 32px; font-size: 16px; font-weight: 700; border-radius: 10px;">
+        <button v-if="selfRegistrationEnabled" @click="showLandingPage = false; showRegisterForm = true;" class="btn-accent" style="padding: 14px 32px; font-size: 16px; font-weight: 700; border-radius: 10px;">
           {{ currentLang === 'it' ? 'Inizia la prova gratuita di 14 giorni' : 'Start 14-day free trial' }}
         </button>
-        <button @click="showLandingPage = false; showRegisterForm = false;" class="btn-secondary" style="padding: 14px 28px; font-size: 16px; background: transparent; border-color: rgba(255,255,255,0.2); color: white;">
-          {{ currentLang === 'it' ? 'Hai già una licenza? Accedi' : 'Already have a license? Login' }}
+        <button @click="showLandingPage = false; showRegisterForm = false;" :class="selfRegistrationEnabled ? 'btn-secondary' : 'btn-accent'" style="padding: 14px 32px; font-size: 16px; font-weight: 700; border-radius: 10px; color: white;">
+          {{ currentLang === 'it' ? 'Accedi all\'Applicazione' : 'Login to Application' }}
         </button>
       </div>
     </section>
@@ -5477,8 +5605,11 @@ function selectPesticideForMapping(p) {
           </li>
         </ul>
         
-        <button @click="showLandingPage = false; showRegisterForm = true;" class="btn-accent" style="width: 100%; padding: 12px; font-size: 15px; font-weight: 700; border-radius: 8px;">
+        <button v-if="selfRegistrationEnabled" @click="showLandingPage = false; showRegisterForm = true;" class="btn-accent" style="width: 100%; padding: 12px; font-size: 15px; font-weight: 700; border-radius: 8px;">
           {{ currentLang === 'it' ? 'Attiva Prova Gratuita' : 'Activate Free Trial' }}
+        </button>
+        <button v-else @click="showLandingPage = false; showRegisterForm = false;" class="btn-accent" style="width: 100%; padding: 12px; font-size: 15px; font-weight: 700; border-radius: 8px;">
+          {{ currentLang === 'it' ? 'Accedi all\'Applicazione' : 'Log in to Application' }}
         </button>
       </div>
     </section>
@@ -5557,15 +5688,15 @@ function selectPesticideForMapping(p) {
       <!-- Login Form -->
       <form v-if="!showRegisterForm" @submit.prevent="login" style="display: flex; flex-direction: column; gap: 16px;">
         <div>
-          <label style="display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.8);">Email *</label>
-          <input type="email" v-model="loginEmail" placeholder="email@esempio.com" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.2); color: white;" />
+          <label style="display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.8);">{{ currentLang === 'it' ? 'Email o Username' : 'Email or Username' }} *</label>
+          <input type="text" v-model="loginEmail" placeholder="email@esempio.com" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.2); color: white;" />
         </div>
         <div>
           <label style="display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.8);">{{ t('passwordLabel') }} *</label>
           <input type="password" v-model="loginPassword" placeholder="••••••••" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.2); color: white;" />
         </div>
         <button type="submit" class="btn-primary" style="margin-top: 8px; width: 100%; font-size: 15px; font-weight: 600; padding: 12px;">{{ t('btnLogin') }}</button>
-        <p style="font-size: 13px; text-align: center; color: rgba(255,255,255,0.6); margin-top: 12px;">
+        <p v-if="selfRegistrationEnabled" style="font-size: 13px; text-align: center; color: rgba(255,255,255,0.6); margin-top: 12px;">
           {{ t('noAccountText') }}
           <a href="#" @click.prevent="showRegisterForm = true; authError = ''; authSuccess = ''" style="color: var(--secondary); font-weight: 600; text-decoration: underline;">{{ t('btnGoToRegister') }}</a>
         </p>
@@ -7567,6 +7698,40 @@ function selectPesticideForMapping(p) {
             </div>
           </div>
 
+          <!-- Sezione 2b: Configurazione Autoregistrazione (Solo Admin) -->
+          <div v-if="currentUser && currentUser.role === 'admin'" class="glass-panel">
+            <div style="border-bottom: 1px solid var(--border); padding-bottom: 15px; margin-bottom: 20px;">
+              <h2 style="color: var(--primary-dark); margin: 0;">🛡️ {{ currentLang === 'it' ? 'Autoregistrazione Utenti' : 'User Self-Registration' }}</h2>
+              <p style="color: var(--text-light); font-size: 14px; margin: 4px 0 0 0;">
+                {{ currentLang === 'it' ? 'Consenti o disabilita la possibilità per i visitatori esterni di registrarsi autonomamente alla piattaforma.' : 'Allow or disable the ability for external visitors to register on the platform by themselves.' }}
+              </p>
+            </div>
+
+            <!-- Feedback Banners -->
+            <div v-if="selfRegSuccess" class="alert alert-success animated-fade-in" style="margin-bottom: 20px; padding: 12px; font-size: 14px; border-radius: 6px;">
+              <span>✅ {{ selfRegSuccess }}</span>
+            </div>
+            <div v-if="selfRegError" class="alert alert-danger animated-fade-in" style="margin-bottom: 20px; padding: 12px; font-size: 14px; border-radius: 6px;">
+              <span>⚠️ {{ selfRegError }}</span>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 16px;">
+              <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                <input type="checkbox" id="self-registration-enabled-checkbox" v-model="selfRegistrationEnabled" style="width: 18px; height: 18px; cursor: pointer;" />
+                <label for="self-registration-enabled-checkbox" style="font-weight: 600; cursor: pointer; color: var(--primary-dark);">
+                  {{ currentLang === 'it' ? 'Abilita autoregistrazione pubblica' : 'Enable public self-registration' }}
+                </label>
+              </div>
+
+              <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
+                <button type="button" @click="saveSelfRegistration" class="btn-primary" :disabled="savingSelfRegistration" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+                  <span v-if="savingSelfRegistration">⏳</span>
+                  <span>{{ currentLang === 'it' ? 'Salva Configurazione' : 'Save Configuration' }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
           <!-- Sezione 3: Configurazione Email & Opt-In (Solo Admin) -->
           <div v-if="currentUser && currentUser.role === 'admin'" class="glass-panel">
             <div style="border-bottom: 1px solid var(--border); padding-bottom: 15px; margin-bottom: 20px;">
@@ -8742,6 +8907,47 @@ function selectPesticideForMapping(p) {
           <div style="display: flex; justify-content: flex-end; gap: 12px;">
             <button type="button" @click="showUserModal = false" class="btn-secondary">{{ t('btnCancel') }}</button>
             <button type="submit" class="btn-primary">{{ t('btnSave') }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL 9: MANDATORY PASSWORD CHANGE -->
+    <div v-if="showMustChangePasswordModal" class="modal-overlay" style="z-index: 12000; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(8px);">
+      <div class="modal-content glass-panel" style="width: 450px; padding: 30px; text-align: left; box-shadow: 0 20px 40px rgba(0,0,0,0.5);">
+        <h2 style="color: var(--primary-dark); margin: 0 0 10px 0; font-size: 22px;">🔒 {{ currentLang === 'it' ? 'Cambio Password Obbligatorio' : 'Password Change Required' }}</h2>
+        <p style="color: var(--text-light); font-size: 14px; margin-bottom: 20px; line-height: 1.5;">
+          {{ currentLang === 'it' 
+            ? 'Stai effettuando l\'accesso con le credenziali predefinite. Per motivi di sicurezza, devi impostare una nuova password personalizzata prima di poter utilizzare l\'applicazione.' 
+            : 'You are logging in with the default credentials. For security reasons, you must set a new custom password before you can use the application.' 
+          }}
+        </p>
+
+        <div v-if="mcpError" class="alert alert-danger" style="margin-bottom: 16px; padding: 10px; font-size: 13px; border-radius: 6px;">
+          ⚠️ {{ mcpError }}
+        </div>
+
+        <form @submit.prevent="submitPasswordChange" style="display: flex; flex-direction: column; gap: 16px;">
+          <div>
+            <label style="display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--text);">{{ currentLang === 'it' ? 'Nuova Password *' : 'New Password *' }}</label>
+            <input type="password" v-model="mcpNewPassword" placeholder="••••••••" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border); background: rgba(255,255,255,0.05); color: var(--text);" />
+            <small style="color: var(--text-light); display: block; margin-top: 4px;">
+              {{ currentLang === 'it' ? 'Minimo 6 caratteri' : 'Minimum 6 characters' }}
+            </small>
+          </div>
+          <div>
+            <label style="display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--text);">{{ currentLang === 'it' ? 'Conferma Nuova Password *' : 'Confirm New Password *' }}</label>
+            <input type="password" v-model="mcpConfirmPassword" placeholder="••••••••" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border); background: rgba(255,255,255,0.05); color: var(--text);" />
+          </div>
+
+          <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 10px;">
+            <button type="button" @click="mcpAbort" class="btn-secondary" style="padding: 10px 20px;">
+              ❌ Logout
+            </button>
+            <button type="submit" class="btn-primary" :disabled="mcpSubmitting" style="padding: 10px 20px; display: inline-flex; align-items: center; gap: 6px;">
+              <span v-if="mcpSubmitting">⏳</span>
+              <span>{{ currentLang === 'it' ? 'Aggiorna Password' : 'Update Password' }}</span>
+            </button>
           </div>
         </form>
       </div>

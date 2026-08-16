@@ -16,9 +16,10 @@ import (
 var jwtKey = []byte(getEnv("JWT_SECRET", "agrireg_super_secret_jwt_key"))
 
 type Claims struct {
-	UserID  string   `json:"user_id"`
-	Role    string   `json:"role"`
-	FarmIDs []string `json:"farm_ids"`
+	UserID             string   `json:"user_id"`
+	Role               string   `json:"role"`
+	FarmIDs            []string `json:"farm_ids"`
+	MustChangePassword bool     `json:"must_change_password"`
 	jwt.RegisteredClaims
 }
 
@@ -26,9 +27,10 @@ type contextKey string
 const UserContextKey contextKey = "user"
 
 type AuthenticatedUser struct {
-	UserID  string
-	Role    string
-	FarmIDs []string
+	UserID             string
+	Role               string
+	FarmIDs            []string
+	MustChangePassword bool
 }
 
 // Helper to get environment variable with fallback (declared locally to avoid duplicate imports conflict)
@@ -40,12 +42,13 @@ func getEnv(key, fallback string) string {
 }
 
 // GenerateJWT creates a new JWT token for a user
-func GenerateJWT(userID string, role string, farmIDs []string) (string, error) {
+func GenerateJWT(userID string, role string, farmIDs []string, mustChangePassword bool) (string, error) {
 	expirationTime := time.Now().Add(24 * time.Hour) // Token valid for 24h
 	claims := &Claims{
-		UserID:  userID,
-		Role:    role,
-		FarmIDs: farmIDs,
+		UserID:             userID,
+		Role:               role,
+		FarmIDs:            farmIDs,
+		MustChangePassword: mustChangePassword,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(expirationTime),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -109,9 +112,16 @@ func AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 
 		// Inject user info into Context
 		authUser := AuthenticatedUser{
-			UserID:  claims.UserID,
-			Role:    claims.Role,
-			FarmIDs: claims.FarmIDs,
+			UserID:             claims.UserID,
+			Role:               claims.Role,
+			FarmIDs:            claims.FarmIDs,
+			MustChangePassword: claims.MustChangePassword,
+		}
+
+		// Restrict access if password change is required
+		if authUser.MustChangePassword && r.URL.Path != "/api/v1/auth/change-password" && r.URL.Path != "/api/v1/auth/me" {
+			writeError(w, http.StatusForbidden, "password_change_required")
+			return
 		}
 
 		ctx := context.WithValue(r.Context(), UserContextKey, authUser)

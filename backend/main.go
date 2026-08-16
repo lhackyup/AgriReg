@@ -33,6 +33,8 @@ func main() {
 	mux.HandleFunc("POST /api/v1/auth/login", handlers.EnableCORS(handlers.HandleLogin))
 	mux.HandleFunc("GET /api/v1/auth/me", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleMe)))
 	mux.HandleFunc("GET /api/v1/auth/verify", handlers.EnableCORS(handlers.HandleVerifyEmail))
+	mux.HandleFunc("POST /api/v1/auth/change-password", handlers.EnableCORS(handlers.AuthMiddleware(handlers.HandleChangePassword)))
+	mux.HandleFunc("GET /api/v1/auth/registration-status", handlers.EnableCORS(handlers.HandleGetRegistrationStatus))
 
 	// Helper to protect operational routes requiring BOTH authentication AND a valid license
 	protect := func(h http.HandlerFunc) http.HandlerFunc {
@@ -50,6 +52,7 @@ func main() {
 	mux.HandleFunc("DELETE /api/v1/users/{id}", protect(handlers.HandleDeleteUser))
 	mux.HandleFunc("GET /api/v1/admin/email-settings", protect(handlers.HandleGetEmailSettings))
 	mux.HandleFunc("POST /api/v1/admin/email-settings", protect(handlers.HandleSaveEmailSettings))
+	mux.HandleFunc("POST /api/v1/admin/self-registration", protect(handlers.HandleSaveSelfRegistrationSettings))
 
 	// Pesticides Dataset Importer (Admin Only & Licensed)
 	mux.HandleFunc("POST /api/v1/pesticides/import", protect(handlers.HandlePesticidesImport))
