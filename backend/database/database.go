@@ -152,12 +152,13 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to upgrade treatments table with tractor_id column: %w", err)
 	}
 
-	// Upgrade purchases table with discharge_date column if not exists
+	// Upgrade purchases table with discharge_date and status columns if not exists
 	_, err = db.Exec(`
 		ALTER TABLE purchases ADD COLUMN IF NOT EXISTS discharge_date DATE;
+		ALTER TABLE purchases ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'in_stock';
 	`)
 	if err != nil {
-		return nil, fmt.Errorf("failed to upgrade purchases table with discharge_date column: %w", err)
+		return nil, fmt.Errorf("failed to upgrade purchases table with discharge_date and status columns: %w", err)
 	}
 
 	// Create user_farms junction table if not exists
@@ -205,15 +206,27 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to upgrade farms table with SIAN columns: %w", err)
 	}
 
-	// Upgrade plots table with possession/contract columns if not exists
+	// Upgrade plots table with possession/contract/soil columns if not exists
 	_, err = db.Exec(`
 		ALTER TABLE plots ADD COLUMN IF NOT EXISTS possession_type VARCHAR(50);
 		ALTER TABLE plots ADD COLUMN IF NOT EXISTS contract_registration_number VARCHAR(100);
 		ALTER TABLE plots ADD COLUMN IF NOT EXISTS contract_start_date DATE;
 		ALTER TABLE plots ADD COLUMN IF NOT EXISTS contract_end_date DATE;
+		ALTER TABLE plots ADD COLUMN IF NOT EXISTS soil_type VARCHAR(50);
+		ALTER TABLE plots ADD COLUMN IF NOT EXISTS irrigation_type VARCHAR(50);
+		ALTER TABLE plots ADD COLUMN IF NOT EXISTS cultivation_regime VARCHAR(50);
+		ALTER TABLE plots ADD COLUMN IF NOT EXISTS is_nitrate_vulnerable BOOLEAN DEFAULT FALSE;
 	`)
 	if err != nil {
-		return nil, fmt.Errorf("failed to upgrade plots table with possession columns: %w", err)
+		return nil, fmt.Errorf("failed to upgrade plots table with possession and soil columns: %w", err)
+	}
+
+	// Upgrade plot_crops table with status column if not exists
+	_, err = db.Exec(`
+		ALTER TABLE plot_crops ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'active';
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upgrade plot_crops table with status column: %w", err)
 	}
 
 	// Create sian_imports table if not exists
