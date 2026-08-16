@@ -1386,9 +1386,34 @@ const pesticideSearchResults = ref([])
 const catalogSearch = ref('')
 const catalogSortField = ref('name') // 'name' or 'reg_num'
 const catalogSortOrder = ref('asc') // 'asc' or 'desc'
+const catalogStatusFilter = ref('all')
+const catalogHazardFilter = ref('all')
+
+const availableHazards = computed(() => {
+  const set = new Set()
+  const list = pesticides.value || []
+  list.forEach(p => {
+    if (p.hazard_classification) {
+      set.add(p.hazard_classification.trim())
+    }
+  })
+  return Array.from(set).sort()
+})
 
 const filteredCatalog = computed(() => {
-  return pesticides.value || []
+  let list = pesticides.value || []
+  
+  if (catalogStatusFilter.value === 'active') {
+    list = list.filter(p => !p.revocation_date)
+  } else if (catalogStatusFilter.value === 'revoked') {
+    list = list.filter(p => p.revocation_date)
+  }
+  
+  if (catalogHazardFilter.value !== 'all') {
+    list = list.filter(p => p.hazard_classification && p.hazard_classification.trim() === catalogHazardFilter.value)
+  }
+  
+  return list
 })
 
 const limitedCatalog = computed(() => {
@@ -6902,8 +6927,21 @@ function selectPesticideForMapping(p) {
                 {{ t('catalogTotal', { total: totalPesticidesCount }) }} - {{ t('catalogShowing', { count: limitedCatalog.length }) }}
               </p>
             </div>
-            <div style="width: 350px; max-width: 100%;">
-              <input v-model="catalogSearch" type="text" :placeholder="t('catalogSearchPlaceholder')" style="margin: 0; padding: 10px 14px;" />
+            <div style="display: flex; gap: 12px; flex-wrap: wrap; width: 700px; max-width: 100%;">
+              <input v-model="catalogSearch" type="text" :placeholder="t('catalogSearchPlaceholder')" style="flex: 2; min-width: 200px; margin: 0; padding: 10px 14px;" />
+              
+              <!-- Filtro Stato -->
+              <select v-model="catalogStatusFilter" style="flex: 1; min-width: 130px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background-color: var(--bg-input); font-size: 14px; font-weight: 500; height: 100%;">
+                <option value="all">🟢 {{ currentLang === 'it' ? 'Tutti gli stati' : 'All statuses' }}</option>
+                <option value="active">🟢 {{ currentLang === 'it' ? 'Attivi' : 'Active' }}</option>
+                <option value="revoked">🔴 {{ currentLang === 'it' ? 'Revocati' : 'Revoked' }}</option>
+              </select>
+              
+              <!-- Filtro Pericolo -->
+              <select v-model="catalogHazardFilter" style="flex: 1; min-width: 160px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background-color: var(--bg-input); font-size: 14px; font-weight: 500; height: 100%;">
+                <option value="all">⚠️ {{ currentLang === 'it' ? 'Tutti i pericoli' : 'All hazards' }}</option>
+                <option v-for="h in availableHazards" :key="h" :value="h">⚠️ {{ h }}</option>
+              </select>
             </div>
           </div>
   
