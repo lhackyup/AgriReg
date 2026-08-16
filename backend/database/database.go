@@ -152,13 +152,14 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to upgrade treatments table with tractor_id column: %w", err)
 	}
 
-	// Upgrade purchases table with discharge_date and status columns if not exists
+	// Upgrade purchases table with discharge_date, status and expiration_date columns if not exists
 	_, err = db.Exec(`
 		ALTER TABLE purchases ADD COLUMN IF NOT EXISTS discharge_date DATE;
 		ALTER TABLE purchases ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'in_stock';
+		ALTER TABLE purchases ADD COLUMN IF NOT EXISTS expiration_date DATE;
 	`)
 	if err != nil {
-		return nil, fmt.Errorf("failed to upgrade purchases table with discharge_date and status columns: %w", err)
+		return nil, fmt.Errorf("failed to upgrade purchases table with discharge_date, status and expiration_date columns: %w", err)
 	}
 
 	// Create user_farms junction table if not exists
@@ -227,6 +228,18 @@ func InitDB() (*sql.DB, error) {
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("failed to upgrade plot_crops table with status column: %w", err)
+	}
+
+	// Upgrade sprayers table with newer columns if not exists
+	_, err = db.Exec(`
+		ALTER TABLE sprayers ADD COLUMN IF NOT EXISTS sprayer_type VARCHAR(100);
+		ALTER TABLE sprayers ADD COLUMN IF NOT EXISTS tank_capacity_liters NUMERIC(8,2);
+		ALTER TABLE sprayers ADD COLUMN IF NOT EXISTS serial_number VARCHAR(100);
+		ALTER TABLE sprayers ADD COLUMN IF NOT EXISTS calibration_certificate_num VARCHAR(100);
+		ALTER TABLE sprayers ADD COLUMN IF NOT EXISTS next_calibration_date DATE;
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upgrade sprayers table with new columns: %w", err)
 	}
 
 	// Create sian_imports table if not exists
