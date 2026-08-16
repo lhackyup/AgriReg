@@ -17,17 +17,19 @@ type UserManageRequest struct {
 	PhoneNumber string   `json:"phone_number"`
 	Password    string   `json:"password,omitempty"`
 	Role        string   `json:"role"`
+	IsApproved  bool     `json:"is_approved"`
 	FarmIDs     []string `json:"farm_ids"`
 }
 
 type UserResponse struct {
-	ID          string   `json:"id"`
-	Email       string   `json:"email"`
-	PhoneNumber string   `json:"phone_number"`
-	Role        string   `json:"role"`
-	CreatedAt   time.Time `json:"created_at"`
-	IsVerified  bool     `json:"is_verified"`
-	FarmIDs     []string `json:"farm_ids"`
+	ID                 string    `json:"id"`
+	Email              string    `json:"email"`
+	PhoneNumber        string    `json:"phone_number"`
+	Role               string    `json:"role"`
+	CreatedAt          time.Time `json:"created_at"`
+	IsVerified         bool      `json:"is_verified"`
+	IsApproved         bool      `json:"is_approved"`
+	FarmIDs            []string  `json:"farm_ids"`
 }
 
 // HandleUsers handles GET and POST requests for user management.
@@ -88,10 +90,10 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 
 		if authUser.Role == "admin" {
 			// Admin gets all users
-			rows, err = db.Query("SELECT id, email, phone_number, role, created_at, is_verified FROM users ORDER BY email ASC")
+			rows, err = db.Query("SELECT id, email, phone_number, role, created_at, is_verified, is_approved FROM users ORDER BY email ASC")
 		} else {
 			// Owner gets only operator and read_only users
-			rows, err = db.Query("SELECT id, email, phone_number, role, created_at, is_verified FROM users WHERE role IN ('operator', 'read_only') ORDER BY email ASC")
+			rows, err = db.Query("SELECT id, email, phone_number, role, created_at, is_verified, is_approved FROM users WHERE role IN ('operator', 'read_only') ORDER BY email ASC")
 		}
 
 		if err != nil {
@@ -102,7 +104,7 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 
 		for rows.Next() {
 			var u UserResponse
-			if err := rows.Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt, &u.IsVerified); err != nil {
+			if err := rows.Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt, &u.IsVerified, &u.IsApproved); err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
@@ -218,14 +220,14 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 				expiresAt := time.Now().Add(24 * time.Hour)
 
 				err = tx.QueryRow(`
-					INSERT INTO users (email, phone_number, password_hash, role, is_verified, verification_token, verification_token_expires_at) 
-					VALUES ($1, $2, $3, $4, FALSE, $5, $6) RETURNING id
-				`, req.Email, req.PhoneNumber, pwdHash, req.Role, tokenStr, expiresAt).Scan(&targetUserID)
+					INSERT INTO users (email, phone_number, password_hash, role, is_verified, verification_token, verification_token_expires_at, is_approved) 
+					VALUES ($1, $2, $3, $4, FALSE, $5, $6, $7) RETURNING id
+				`, req.Email, req.PhoneNumber, pwdHash, req.Role, tokenStr, expiresAt, req.IsApproved).Scan(&targetUserID)
 			} else {
 				err = tx.QueryRow(`
-					INSERT INTO users (email, phone_number, password_hash, role, is_verified) 
-					VALUES ($1, $2, $3, $4, TRUE) RETURNING id
-				`, req.Email, req.PhoneNumber, pwdHash, req.Role).Scan(&targetUserID)
+					INSERT INTO users (email, phone_number, password_hash, role, is_verified, is_approved) 
+					VALUES ($1, $2, $3, $4, TRUE, $5) RETURNING id
+				`, req.Email, req.PhoneNumber, pwdHash, req.Role, req.IsApproved).Scan(&targetUserID)
 			}
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
@@ -254,12 +256,12 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				_, err = tx.Exec(`
-					UPDATE users SET phone_number = $1, password_hash = $2, role = $3 WHERE id = $4
-				`, req.PhoneNumber, pwdHash, req.Role, targetUserID)
+					UPDATE users SET phone_number = $1, password_hash = $2, role = $3, is_approved = $4 WHERE id = $5
+				`, req.PhoneNumber, pwdHash, req.Role, req.IsApproved, targetUserID)
 			} else {
 				_, err = tx.Exec(`
-					UPDATE users SET phone_number = $1, role = $2 WHERE id = $3
-				`, req.PhoneNumber, req.Role, targetUserID)
+					UPDATE users SET phone_number = $1, role = $2, is_approved = $3 WHERE id = $4
+				`, req.PhoneNumber, req.Role, req.IsApproved, targetUserID)
 			}
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())

@@ -1509,6 +1509,7 @@ const userForm = ref({
   phone_number: '',
   password: '',
   role: 'operator',
+  is_approved: true,
   farm_ids: []
 })
 
@@ -2082,6 +2083,8 @@ async function login() {
       if (currentLang.value === 'it') {
         if (msg.includes('verify your email') || msg.includes('verification required') || msg.includes('verification')) {
           msg = 'Per favore, verifica il tuo indirizzo email prima di accedere.'
+        } else if (msg.includes('pending administrator approval') || msg.includes('approval')) {
+          msg = 'Il tuo account è in attesa di approvazione da parte di un amministratore.'
         } else if (msg.includes('Invalid email or password')) {
           msg = 'Email o password non valide.'
         }
@@ -2566,6 +2569,7 @@ async function saveUser() {
       email: userForm.value.email,
       phone_number: userForm.value.phone_number,
       role: userForm.value.role,
+      is_approved: userForm.value.is_approved,
       farm_ids: userForm.value.farm_ids
     }
     if (userForm.value.password) {
@@ -2628,6 +2632,7 @@ function openAddUserModal() {
     phone_number: '',
     password: '',
     role: 'operator',
+    is_approved: true,
     farm_ids: []
   }
   apiError.value = ''
@@ -2641,6 +2646,7 @@ function editUser(user) {
     phone_number: user.phone_number,
     password: '',
     role: user.role,
+    is_approved: user.is_approved !== undefined ? user.is_approved : true,
     farm_ids: user.farm_ids ? [...user.farm_ids] : []
   }
   apiError.value = ''
@@ -7640,7 +7646,8 @@ function selectPesticideForMapping(p) {
                       <th>{{ t('colEmail') }}</th>
                       <th>{{ t('colPhone') }}</th>
                       <th>{{ t('colRole') }}</th>
-                      <th>{{ currentLang === 'it' ? 'Stato' : 'Status' }}</th>
+                      <th>{{ currentLang === 'it' ? 'Stato Email' : 'Email Status' }}</th>
+                      <th>{{ currentLang === 'it' ? 'Approvazione' : 'Approval' }}</th>
                       <th>{{ t('colFarms') }}</th>
                       <th>{{ t('colActions') }}</th>
                     </tr>
@@ -7663,6 +7670,12 @@ function selectPesticideForMapping(p) {
                         <span class="badge" :class="u.is_verified ? 'badge-success' : 'badge-danger'" style="display: inline-flex; align-items: center; gap: 4px;">
                           <span>{{ u.is_verified ? '✅' : '✉️' }}</span>
                           <span>{{ u.is_verified ? (currentLang === 'it' ? 'Verificato' : 'Verified') : (currentLang === 'it' ? 'Da verificare' : 'Unverified') }}</span>
+                        </span>
+                      </td>
+                      <td>
+                        <span class="badge" :class="u.is_approved ? 'badge-success' : 'badge-warning'" style="display: inline-flex; align-items: center; gap: 4px;">
+                          <span>{{ u.is_approved ? '✅' : '⏳' }}</span>
+                          <span>{{ u.is_approved ? (currentLang === 'it' ? 'Approvato' : 'Approved') : (currentLang === 'it' ? 'In attesa' : 'Pending') }}</span>
                         </span>
                       </td>
                       <td>
@@ -8892,6 +8905,12 @@ function selectPesticideForMapping(p) {
               <option value="operator">{{ t('roleOperator') }}</option>
               <option value="read_only">{{ t('roleReadOnly') }}</option>
             </select>
+          </div>
+          <div style="margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
+            <input type="checkbox" id="user-approved-checkbox" v-model="userForm.is_approved" style="width: auto; margin: 0; cursor: pointer;" />
+            <label for="user-approved-checkbox" style="margin: 0; font-weight: 500; cursor: pointer; color: var(--text);">
+              {{ currentLang === 'it' ? 'Account Approvato' : 'Account Approved' }}
+            </label>
           </div>
           <div style="margin-bottom: 20px;">
             <label>{{ t('fieldFarms') }}</label>

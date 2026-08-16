@@ -78,12 +78,13 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to create users table: %w", err)
 	}
 
-	// Upgrade users table with verification and password change columns if not exists
+	// Upgrade users table with verification, password change, and approval columns if not exists
 	_, err = db.Exec(`
 		ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE;
 		ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_token VARCHAR(255);
 		ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_token_expires_at TIMESTAMP WITH TIME ZONE;
 		ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE;
+		ALTER TABLE users ADD COLUMN IF NOT EXISTS is_approved BOOLEAN DEFAULT TRUE;
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("failed to upgrade users table: %w", err)
@@ -312,8 +313,8 @@ func seedInitialData(db *sql.DB) error {
 	// The password hash corresponds to bcrypt hash of "admin"
 	passwordHash := "$2a$10$A2Tpr6DU/KMtG8tzwN/df.OADtJtD3gaBlr54no7tdTyqbOzackxe"
 	err := db.QueryRow(`
-		INSERT INTO users (email, phone_number, password_hash, role, is_verified, must_change_password)
-		VALUES ('admin', '+390000000000', $1, 'admin', TRUE, TRUE)
+		INSERT INTO users (email, phone_number, password_hash, role, is_verified, must_change_password, is_approved)
+		VALUES ('admin', '+390000000000', $1, 'admin', TRUE, TRUE, TRUE)
 		ON CONFLICT (email) DO NOTHING
 		RETURNING id
 	`, passwordHash).Scan(&userID)

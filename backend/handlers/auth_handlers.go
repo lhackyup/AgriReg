@@ -155,14 +155,14 @@ func HandleRegister(w http.ResponseWriter, r *http.Request) {
 		expiresAt := time.Now().Add(24 * time.Hour)
 
 		err = tx.QueryRow(`
-			INSERT INTO users (email, phone_number, password_hash, role, is_verified, verification_token, verification_token_expires_at) 
-			VALUES ($1, $2, $3, $4, FALSE, $5, $6) 
+			INSERT INTO users (email, phone_number, password_hash, role, is_verified, verification_token, verification_token_expires_at, is_approved) 
+			VALUES ($1, $2, $3, $4, FALSE, $5, $6, FALSE) 
 			RETURNING id
 		`, req.Email, req.PhoneNumber, pwdHash, req.Role, tokenStr, expiresAt).Scan(&userID)
 	} else {
 		err = tx.QueryRow(`
-			INSERT INTO users (email, phone_number, password_hash, role, is_verified) 
-			VALUES ($1, $2, $3, $4, TRUE) 
+			INSERT INTO users (email, phone_number, password_hash, role, is_verified, is_approved) 
+			VALUES ($1, $2, $3, $4, TRUE, FALSE) 
 			RETURNING id
 		`, req.Email, req.PhoneNumber, pwdHash, req.Role).Scan(&userID)
 	}
@@ -263,11 +263,12 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 	var u models.User
 	var passwordHash string
 	var isVerified bool
+	var isApproved bool
 	err = db.QueryRow(`
-		SELECT id, email, phone_number, password_hash, role, is_verified, must_change_password 
+		SELECT id, email, phone_number, password_hash, role, is_verified, must_change_password, is_approved 
 		FROM users 
 		WHERE email = $1
-	`, req.Email).Scan(&u.ID, &u.Email, &u.PhoneNumber, &passwordHash, &u.Role, &isVerified, &u.MustChangePassword)
+	`, req.Email).Scan(&u.ID, &u.Email, &u.PhoneNumber, &passwordHash, &u.Role, &isVerified, &u.MustChangePassword, &isApproved)
 	
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -281,6 +282,11 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 	// Verify Password
 	if !CheckPasswordHash(req.Password, passwordHash) {
 		writeError(w, http.StatusUnauthorized, "Invalid email or password")
+		return
+	}
+
+	if !isApproved {
+		writeError(w, http.StatusForbidden, "Your account is pending administrator approval")
 		return
 	}
 
@@ -333,8 +339,8 @@ func HandleMe(w http.ResponseWriter, r *http.Request) {
 
 	db := database.DB
 	var u models.User
-	err := db.QueryRow("SELECT id, email, phone_number, role, created_at, must_change_password FROM users WHERE id = $1", authUser.UserID).
-		Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt, &u.MustChangePassword)
+	err := db.QueryRow("SELECT id, email, phone_number, role, created_at, must_change_password, is_approved FROM users WHERE id = $1", authUser.UserID).
+		Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt, &u.MustChangePassword, &u.IsApproved)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "User not found")
 		return
@@ -475,8 +481,8 @@ func HandleChangePassword(w http.ResponseWriter, r *http.Request) {
 
 	// Fetch updated user details
 	var u models.User
-	err = db.QueryRow("SELECT id, email, phone_number, role, created_at, must_change_password FROM users WHERE id = $1", authUser.UserID).
-		Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt, &u.MustChangePassword)
+	err = db.QueryRow("SELECT id, email, phone_number, role, created_at, must_change_password, is_approved FROM users WHERE id = $1", authUser.UserID).
+		Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt, &u.MustChangePassword, &u.IsApproved)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to retrieve user: "+err.Error())
 		return

@@ -179,6 +179,7 @@ type User struct {
 	Role               string    `json:"role"` // admin, owner, operator, read_only
 	CreatedAt          time.Time `json:"created_at"`
 	MustChangePassword bool      `json:"must_change_password"`
+	IsApproved         bool      `json:"is_approved"`
 }
 
 type UserRegisterRequest struct {
