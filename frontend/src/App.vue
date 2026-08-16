@@ -5757,56 +5757,72 @@ function selectPesticideForMapping(p) {
 
       <nav>
         <div class="nav-item" :class="{ active: activeTab === 'dashboard' }" @click="activeTab = 'dashboard'; isSidebarOpen = false" style="display: flex; justify-content: space-between; align-items: center;">
-          <span>📊 {{ t('tabDashboard') }}</span>
-          <span v-if="complianceAlerts.length > 0" style="background-color: #ef5350; color: white; padding: 2px 6px; border-radius: 10px; font-size: 11px; font-weight: bold; margin-left: auto;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
+            <span>{{ t('tabDashboard') }}</span>
+          </div>
+          <span v-if="complianceAlerts.length > 0" style="background-color: #e05a47; color: white; padding: 2px 6px; border-radius: 10px; font-size: 11px; font-weight: bold; margin-left: auto;">
             {{ complianceAlerts.length }}
           </span>
         </div>
         <div class="nav-item" :class="{ active: activeTab === 'treatments' }" @click="activeTab = 'treatments'; isSidebarOpen = false">
-          <span>🚜 {{ t('tabTreatments') }}</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <span>{{ t('tabTreatments') }}</span>
         </div>
         <div class="nav-item" :class="{ active: activeTab === 'pesticides' }" @click="activeTab = 'pesticides'; isSidebarOpen = false">
-          <span>🧪 {{ t('tabInventory') }}</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.586l-4 4V19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5.414l-4-4V2z"></path><path d="M6 14h12"></path></svg>
+          <span>{{ t('tabInventory') }}</span>
         </div>
         <div class="nav-item" :class="{ active: activeTab === 'waste_disposals' }" @click="activeTab = 'waste_disposals'; isSidebarOpen = false">
-          <span>🗑️ {{ t('tabWasteDisposals') }}</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+          <span>{{ t('tabWasteDisposals') }}</span>
         </div>
         <div class="nav-item" :class="{ active: activeTab === 'masterdata_sian' }" @click="activeTab = 'masterdata_sian'; isSidebarOpen = false">
-          <span>🏛️ {{ t('tabSian') }}</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6h14"></path><path d="M4 10v11"></path><path d="M20 10v11"></path><path d="M8 14v3"></path><path d="M12 14v3"></path><path d="M16 14v3"></path></svg>
+          <span>{{ t('tabSian') }}</span>
         </div>
         <!-- Master Data Parent Menu -->
         <div class="nav-item-parent">
           <div class="nav-item" :class="{ active: activeTab.startsWith('masterdata_') && activeTab !== 'masterdata_sian' }" @click="isMasterDataMenuOpen = !isMasterDataMenuOpen; if (isMasterDataMenuOpen && (!activeTab.startsWith('masterdata_') || activeTab === 'masterdata_sian')) { activeTab = 'masterdata_plots'; }">
-            <span>📁 {{ t('tabMasterData') }}</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+            <span>{{ t('tabMasterData') }}</span>
             <span style="margin-left: auto; font-size: 11px;">{{ isMasterDataMenuOpen ? '▼' : '▶' }}</span>
           </div>
           
           <div v-show="isMasterDataMenuOpen" class="nav-sub-items" style="padding-left: 16px; margin-top: 4px; margin-bottom: 8px;">
             <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_plots' }" @click="activeTab = 'masterdata_plots'; isSidebarOpen = false">
-              <span>🗺️ {{ t('plotsLabel') }}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg>
+              <span>{{ t('plotsLabel') }}</span>
             </div>
             <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_operators' }" @click="activeTab = 'masterdata_operators'; isSidebarOpen = false">
-              <span>👥 {{ t('operatorsLabel') }}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+              <span>{{ t('operatorsLabel') }}</span>
             </div>
             <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_sprayers' }" @click="activeTab = 'masterdata_sprayers'; isSidebarOpen = false">
-              <span>⚙️ {{ t('sprayersLabel') }}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+              <span>{{ t('sprayersLabel') }}</span>
             </div>
             <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_tractors' }" @click="activeTab = 'masterdata_tractors'; isSidebarOpen = false">
-              <span>🚜 {{ t('tractorsLabel') }}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+              <span>{{ t('tractorsLabel') }}</span>
             </div>
             <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_catalog' }" @click="activeTab = 'masterdata_catalog'; isSidebarOpen = false">
-              <span>🧪 {{ t('catalogTitle') }}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+              <span>{{ t('catalogTitle') }}</span>
             </div>
             <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_eppo' }" @click="activeTab = 'masterdata_eppo'; isSidebarOpen = false">
-              <span>🌱 {{ t('eppoCatalogTitle') }}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 0 1 10 10c0 5.523-4.477 10-10 10S2 17.523 2 12c0-2.4 1.35-4.7 3.5-6"></path><path d="M12 6a6 6 0 0 1 6 6c0 3.3-2.7 6-6 6s-6-2.7-6-6"></path><circle cx="12" cy="12" r="2"></circle></svg>
+              <span>{{ t('eppoCatalogTitle') }}</span>
             </div>
           </div>
         </div>
         <div v-if="currentUser && currentUser.role === 'admin'" class="nav-item" :class="{ active: activeTab === 'settings' }" @click="activeTab = 'settings'; isSidebarOpen = false">
-          <span>📥 {{ t('tabSettings') }}</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          <span>{{ t('tabSettings') }}</span>
         </div>
         <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="nav-item" :class="{ active: activeTab === 'admin' }" @click="activeTab = 'admin'; isSidebarOpen = false">
-          <span>⚙️ {{ t('tabAdmin') }}</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>{{ t('tabAdmin') }}</span>
         </div>
       </nav>
 
@@ -5851,7 +5867,7 @@ function selectPesticideForMapping(p) {
         <h1 style="margin-bottom: 8px; color: var(--primary-dark)">{{ t('dashboardTitle') }}</h1>
         <p style="color: var(--text-light); margin-bottom: 30px;">{{ t('dashboardSubtitle') }} <strong>{{ activeFarm ? activeFarm.company_name : t('noFarmSelected') }}</strong></p>
         
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; margin-bottom: 40px;">
+        <div class="grid-dashboard">
           <div class="glass-panel" style="border-left: 5px solid var(--primary)">
             <h3 style="color: var(--text-light); font-size: 14px; text-transform: uppercase;">{{ t('totalPlots') }}</h3>
             <p style="font-size: 32px; font-weight: 700; color: var(--primary-dark)">{{ plots.length }}</p>
@@ -5952,7 +5968,7 @@ function selectPesticideForMapping(p) {
         </div>
 
         <!-- Section: Charts (Top Products and Top Pests in the last year) -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; margin-bottom: 40px;">
+        <div class="grid-equal-2">
           <!-- Card 1: Top Products -->
           <div class="glass-panel" style="padding: 24px; background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(12px); border-radius: var(--radius);">
             <h3 style="color: var(--primary-dark); margin-bottom: 24px; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
@@ -6053,28 +6069,30 @@ function selectPesticideForMapping(p) {
         <!-- Recent Logs -->
         <div class="glass-panel">
           <h2 style="color: var(--primary-dark)">{{ t('recentActivity') }}</h2>
-          <table v-if="treatments.length > 0">
-            <thead>
-              <tr>
-                <th>{{ t('colDate') }}</th>
-                <th>{{ t('colPlot') }}</th>
-                <th>{{ t('colProduct') }}</th>
-                <th>{{ t('colTargetPest') }}</th>
-                <th>{{ t('colSafeHarvest') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="t_item in treatments.slice(0, 5)" :key="t_item.id">
-                <td>{{ t_item.treatment_date }}</td>
-                <td>{{ plots.find(p => p.id === t_item.plot_id)?.name || 'Unknown' }}</td>
-                <td>{{ pesticides.find(p => p.registration_number === t_item.registration_number)?.commercial_name || 'Product ' + t_item.registration_number }}</td>
-                <td>{{ t_item.target_pest }}</td>
-                <td>
-                  <span class="badge badge-success">{{ t_item.safe_harvest_date }}</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-responsive-cards" v-if="treatments.length > 0">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ t('colDate') }}</th>
+                  <th>{{ t('colPlot') }}</th>
+                  <th>{{ t('colProduct') }}</th>
+                  <th>{{ t('colTargetPest') }}</th>
+                  <th>{{ t('colSafeHarvest') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="t_item in treatments.slice(0, 5)" :key="t_item.id">
+                  <td :data-label="t('colDate')">{{ t_item.treatment_date }}</td>
+                  <td :data-label="t('colPlot')">{{ plots.find(p => p.id === t_item.plot_id)?.name || 'Unknown' }}</td>
+                  <td :data-label="t('colProduct')">{{ pesticides.find(p => p.registration_number === t_item.registration_number)?.commercial_name || 'Product ' + t_item.registration_number }}</td>
+                  <td :data-label="t('colTargetPest')">{{ t_item.target_pest }}</td>
+                  <td :data-label="t('colSafeHarvest')">
+                    <span class="badge badge-success">{{ t_item.safe_harvest_date }}</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <p v-else style="text-align: center; padding: 20px; color: var(--text-light)">{{ t('noTreatmentsYet') }}</p>
         </div>
       </div>
@@ -6108,8 +6126,9 @@ function selectPesticideForMapping(p) {
         </div>
 
         <!-- Main Register Table -->
-        <div class="glass-panel" style="overflow-x: auto;">
-          <table v-if="treatments.length > 0">
+        <div class="glass-panel">
+          <div class="table-responsive" v-if="treatments.length > 0">
+            <table v-if="treatments.length > 0">
             <thead>
               <tr>
                 <th>{{ t('colDate') }}</th>
@@ -6166,6 +6185,7 @@ function selectPesticideForMapping(p) {
               </tr>
             </tbody>
           </table>
+          </div>
           <p v-else style="text-align: center; padding: 40px; color: var(--text-light)">{{ t('noTreatmentsInDb') }}</p>
         </div>
 
@@ -6296,7 +6316,8 @@ function selectPesticideForMapping(p) {
               {{ currentLang === 'it' ? 'Mostra anche usciti dal magazzino' : 'Show also discharged products' }}
             </label>
           </div>
-          <table v-if="filteredPurchases.length > 0">
+          <div class="table-responsive" v-if="filteredPurchases.length > 0">
+            <table>
             <thead>
               <tr>
                 <th>{{ t('colDate') }}</th>
@@ -6356,6 +6377,7 @@ function selectPesticideForMapping(p) {
               </tr>
             </tbody>
           </table>
+          </div>
           <p v-else style="text-align: center; padding: 20px; color: var(--text-light)">
             {{ currentLang === 'it' ? 'Nessun acquisto da visualizzare.' : 'No purchases to display.' }}
           </p>
@@ -6421,8 +6443,9 @@ function selectPesticideForMapping(p) {
         </div>
 
         <!-- Waste Disposals List -->
-        <div class="glass-panel" style="padding: 0; overflow-x: auto;">
-          <table v-if="filteredWasteDisposals.length > 0" class="data-table">
+        <div class="glass-panel">
+          <div class="table-responsive" v-if="filteredWasteDisposals.length > 0">
+            <table v-if="filteredWasteDisposals.length > 0" class="data-table">
             <thead>
               <tr>
                 <th>📅 {{ currentLang === 'it' ? 'Data Smaltimento' : 'Disposal Date' }}</th>
@@ -6461,6 +6484,7 @@ function selectPesticideForMapping(p) {
               </tr>
             </tbody>
           </table>
+          </div>
           <p v-else style="text-align: center; padding: 40px; color: var(--text-light)">
             {{ currentLang === 'it' ? 'Nessuno smaltimento registrato.' : 'No waste disposals recorded yet.' }}
           </p>
@@ -6883,7 +6907,7 @@ function selectPesticideForMapping(p) {
             </div>
           </div>
   
-          <div style="overflow-x: auto; max-height: 500px;">
+          <div class="table-responsive" style="max-height: 500px;">
             <table v-if="limitedCatalog.length > 0" style="font-size: 14px;">
               <thead>
                 <tr>
@@ -6945,7 +6969,7 @@ function selectPesticideForMapping(p) {
             </div>
           </div>
   
-          <div style="overflow-x: auto; max-height: 450px;">
+          <div class="table-responsive" style="max-height: 450px;">
             <table v-if="masterdataEppoResults.length > 0" style="font-size: 14px;">
               <thead>
                 <tr>
