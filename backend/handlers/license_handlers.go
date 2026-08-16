@@ -159,17 +159,22 @@ func IsLicenseValid() (bool, string, time.Time, error) {
 		instDate = time.Now() // Fallback
 	}
 
-	key, status, lastChecked, err := getLicenseMeta()
-	if err != nil || strings.TrimSpace(key) == "" {
-		// No license key entered yet: check if within 14-day trial
-		trialDuration := 14 * 24 * time.Hour
-		if time.Since(instDate) < trialDuration {
-			return true, "trial", instDate, nil
-		}
-		return false, "trial_expired", instDate, nil
+	// Read LICENSE_KEY from environment variables as priority
+	envKey := os.Getenv("LICENSE_KEY")
+	if envKey == "" {
+		envKey = os.Getenv("license_key")
 	}
+	envKey = strings.TrimSpace(envKey)
 
+	key, status, lastChecked, err := getLicenseMeta()
 	key = strings.TrimSpace(key)
+
+	// If environment license key is specified and differs from DB, override and save it
+	if envKey != "" && envKey != key {
+		key = envKey
+		status = "inactive"
+		_ = saveLicenseMeta(key, "inactive")
+	}
 
 	// 1. Check for Development Bypass
 	appEnv := os.Getenv("APP_ENV")
@@ -183,7 +188,19 @@ func IsLicenseValid() (bool, string, time.Time, error) {
 		appEnv = os.Getenv("app_dev")
 	}
 	if strings.ToLower(appEnv) == "development" && key == "MY-SECRET-KEY-DEV-197904" {
+		if status != "active" {
+			_ = saveLicenseMeta(key, "active")
+		}
 		return true, "active", time.Now(), nil
+	}
+
+	if key == "" {
+		// No license key entered yet: check if within 14-day trial
+		trialDuration := 14 * 24 * time.Hour
+		if time.Since(instDate) < trialDuration {
+			return true, "trial", instDate, nil
+		}
+		return false, "trial_expired", instDate, nil
 	}
 
 	// 2. Check if cache is still valid (less than 24 hours old)
