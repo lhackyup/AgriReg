@@ -88,6 +88,22 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to upgrade users table with verification columns: %w", err)
 	}
 
+	// Upgrade operators table with new columns if not exists
+	_, err = db.Exec(`
+		ALTER TABLE operators ADD COLUMN IF NOT EXISTS fiscal_code VARCHAR(16);
+		ALTER TABLE operators ADD COLUMN IF NOT EXISTS phone_number VARCHAR(50);
+		ALTER TABLE operators ADD COLUMN IF NOT EXISTS email VARCHAR(255);
+		ALTER TABLE operators ADD COLUMN IF NOT EXISTS operator_type VARCHAR(50) DEFAULT 'dipendente';
+		ALTER TABLE operators ADD COLUMN IF NOT EXISTS license_issuance_date DATE;
+		ALTER TABLE operators ADD COLUMN IF NOT EXISTS license_attachment_path VARCHAR(512);
+		ALTER TABLE operators ADD COLUMN IF NOT EXISTS medical_expiration_date DATE;
+		ALTER TABLE operators ADD COLUMN IF NOT EXISTS safety_course_expiration_date DATE;
+		ALTER TABLE operators ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upgrade operators table with new columns: %w", err)
+	}
+
 	// Migrate existing users to verified so they don't get locked out
 	var migrationRun bool
 	err = db.QueryRow("SELECT EXISTS(SELECT 1 FROM import_metadata WHERE key = 'migration_users_verified_v1')").Scan(&migrationRun)
@@ -97,6 +113,51 @@ func InitDB() (*sql.DB, error) {
 			_, _ = db.Exec("INSERT INTO import_metadata (key, value) VALUES ('migration_users_verified_v1', 'true')")
 			log.Println("Migrated existing users to verified status successfully")
 		}
+	}
+
+	// Create tractors table if not exists
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS tractors (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			farm_id UUID REFERENCES farms(id) ON DELETE CASCADE,
+			brand VARCHAR(100) NOT NULL,
+			model VARCHAR(100) NOT NULL,
+			license_plate VARCHAR(50),
+			serial_number VARCHAR(100),
+			year INT,
+			power_hp NUMERIC(6,2),
+			traction_type VARCHAR(50),
+			fuel_type VARCHAR(50),
+			hourly_consumption NUMERIC(6,2),
+			insurance_expiration_date DATE,
+			last_revision_date DATE,
+			next_revision_date DATE,
+			uma_code VARCHAR(100),
+			working_hours NUMERIC(8,2) DEFAULT 0.0,
+			last_service_hours NUMERIC(8,2),
+			next_service_hours NUMERIC(8,2),
+			status VARCHAR(50) DEFAULT 'Attivo',
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+		)
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create tractors table: %w", err)
+	}
+
+	// Upgrade treatments table with tractor_id column if not exists
+	_, err = db.Exec(`
+		ALTER TABLE treatments ADD COLUMN IF NOT EXISTS tractor_id UUID REFERENCES tractors(id) ON DELETE SET NULL;
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upgrade treatments table with tractor_id column: %w", err)
+	}
+
+	// Upgrade purchases table with discharge_date column if not exists
+	_, err = db.Exec(`
+		ALTER TABLE purchases ADD COLUMN IF NOT EXISTS discharge_date DATE;
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upgrade purchases table with discharge_date column: %w", err)
 	}
 
 	// Create user_farms junction table if not exists
@@ -109,6 +170,75 @@ func InitDB() (*sql.DB, error) {
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create user_farms table: %w", err)
+	}
+
+	// Create waste_disposals table if not exists
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS waste_disposals (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			farm_id UUID REFERENCES farms(id) ON DELETE CASCADE,
+			disposal_date DATE NOT NULL,
+			cer_code VARCHAR(20) NOT NULL,
+			waste_description VARCHAR(255) NOT NULL,
+			quantity NUMERIC(8,2) NOT NULL,
+			unit_of_measure VARCHAR(10) NOT NULL DEFAULT 'kg',
+			fir_number VARCHAR(100) NOT NULL,
+			carrier_name VARCHAR(255) NOT NULL,
+			disposal_site VARCHAR(255) NOT NULL,
+			notes TEXT,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+		)
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create waste_disposals table: %w", err)
+	}
+
+	// Upgrade farms table with SIAN metadata if not exists
+	_, err = db.Exec(`
+		ALTER TABLE farms ADD COLUMN IF NOT EXISTS sian_status VARCHAR(50);
+		ALTER TABLE farms ADD COLUMN IF NOT EXISTS sian_last_sync TIMESTAMP WITH TIME ZONE;
+		ALTER TABLE farms ADD COLUMN IF NOT EXISTS pac_iban VARCHAR(34);
+		ALTER TABLE farms ADD COLUMN IF NOT EXISTS legal_representative VARCHAR(255);
+		ALTER TABLE farms ADD COLUMN IF NOT EXISTS rea_number VARCHAR(20);
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upgrade farms table with SIAN columns: %w", err)
+	}
+
+	// Upgrade plots table with possession/contract columns if not exists
+	_, err = db.Exec(`
+		ALTER TABLE plots ADD COLUMN IF NOT EXISTS possession_type VARCHAR(50);
+		ALTER TABLE plots ADD COLUMN IF NOT EXISTS contract_registration_number VARCHAR(100);
+		ALTER TABLE plots ADD COLUMN IF NOT EXISTS contract_start_date DATE;
+		ALTER TABLE plots ADD COLUMN IF NOT EXISTS contract_end_date DATE;
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upgrade plots table with possession columns: %w", err)
+	}
+
+	// Create sian_imports table if not exists
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS sian_imports (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			farm_id UUID REFERENCES farms(id) ON DELETE CASCADE,
+			imported_by UUID REFERENCES users(id) ON DELETE SET NULL,
+			filename VARCHAR(255) NOT NULL,
+			file_size BIGINT NOT NULL,
+			parsed_plots_count INT NOT NULL DEFAULT 0,
+			parsed_tractors_count INT NOT NULL DEFAULT 0,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+		)
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create sian_imports table: %w", err)
+	}
+
+	// Upgrade sian_imports with pdf_file_path column
+	_, err = db.Exec(`
+		ALTER TABLE sian_imports ADD COLUMN IF NOT EXISTS pdf_file_path TEXT;
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upgrade sian_imports with pdf_file_path: %w", err)
 	}
 
 	// Seed initial admin and sample farm data
@@ -150,29 +280,18 @@ func applyMigrations(db *sql.DB) error {
 }
 
 func seedInitialData(db *sql.DB) error {
-	var adminCount int
-	err := db.QueryRow("SELECT COUNT(*) FROM users WHERE role = 'admin'").Scan(&adminCount)
-	if err != nil {
-		return fmt.Errorf("failed to check existing admin users: %w", err)
-	}
-
-	if adminCount > 0 {
-		log.Println("Administrators already exist in the database, skipping default admin seeding")
-		return nil
-	}
-
 	var userID string
 	// Inserisci utente admin se non esiste
 	// La password inserita corrisponde all'hash bcrypt di "AdminPassword123!"
 	passwordHash := "$2a$10$Jib3BfzrQ4mXe6GpzELNg.EZSfdMgCew1V46XJfYeSu6wPmvkzG8i"
-	err = db.QueryRow(`
+	err := db.QueryRow(`
 		INSERT INTO users (email, phone_number, password_hash, role, is_verified)
-		VALUES ('admin@agrireg.it', '+393331234567', $1, 'admin', TRUE)
+		VALUES ('admin@agrireg.com', '+393331234567', $1, 'admin', TRUE)
 		ON CONFLICT (email) DO UPDATE SET phone_number = EXCLUDED.phone_number, is_verified = TRUE
 		RETURNING id
 	`, passwordHash).Scan(&userID)
 	if err != nil {
-		err = db.QueryRow("SELECT id FROM users WHERE email = 'admin@agrireg.it'").Scan(&userID)
+		err = db.QueryRow("SELECT id FROM users WHERE email = 'admin@agrireg.com'").Scan(&userID)
 		if err != nil {
 			return fmt.Errorf("failed to ensure admin user: %w", err)
 		}

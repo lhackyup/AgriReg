@@ -260,11 +260,11 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 		var err error
 
 		if authUser.Role == "admin" {
-			rows, err = db.Query("SELECT id, company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, created_at FROM farms")
+			rows, err = db.Query("SELECT id, company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, created_at, sian_status, sian_last_sync, pac_iban, legal_representative, rea_number FROM farms")
 		} else {
 			// Retrieve only farms mapped to this specific user
 			rows, err = db.Query(`
-				SELECT f.id, f.company_name, f.vat_number, f.tax_code, f.owner_name, f.address, f.municipality, f.postal_code, f.province, f.created_at 
+				SELECT f.id, f.company_name, f.vat_number, f.tax_code, f.owner_name, f.address, f.municipality, f.postal_code, f.province, f.created_at, f.sian_status, f.sian_last_sync, f.pac_iban, f.legal_representative, f.rea_number
 				FROM farms f 
 				JOIN user_farms uf ON f.id = uf.farm_id 
 				WHERE uf.user_id = $1
@@ -282,7 +282,14 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 			var f models.Farm
 			var taxCodeNull sql.NullString
 			var addressNull sql.NullString
-			err := rows.Scan(&f.ID, &f.CompanyName, &f.VatNumber, &taxCodeNull, &f.OwnerName, &addressNull, &f.Municipality, &f.PostalCode, &f.Province, &f.CreatedAt)
+			var sianStatusNull sql.NullString
+			var sianLastSyncNull sql.NullTime
+			var pacIbanNull sql.NullString
+			var legalRepNull sql.NullString
+			var reaNumNull sql.NullString
+
+			err := rows.Scan(&f.ID, &f.CompanyName, &f.VatNumber, &taxCodeNull, &f.OwnerName, &addressNull, &f.Municipality, &f.PostalCode, &f.Province, &f.CreatedAt,
+				&sianStatusNull, &sianLastSyncNull, &pacIbanNull, &legalRepNull, &reaNumNull)
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
@@ -292,6 +299,21 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 			}
 			if addressNull.Valid {
 				f.Address = addressNull.String
+			}
+			if sianStatusNull.Valid {
+				f.SianStatus = sianStatusNull.String
+			}
+			if sianLastSyncNull.Valid {
+				f.SianLastSync = sianLastSyncNull.Time.Format("2006-01-02 15:04:05")
+			}
+			if pacIbanNull.Valid {
+				f.PacIban = pacIbanNull.String
+			}
+			if legalRepNull.Valid {
+				f.LegalRepresentative = legalRepNull.String
+			}
+			if reaNumNull.Valid {
+				f.ReaNumber = reaNumNull.String
 			}
 			farms = append(farms, f)
 		}
@@ -322,10 +344,10 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 		}
 
 		err := db.QueryRow(`
-			INSERT INTO farms (company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			INSERT INTO farms (company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, sian_status, pac_iban, legal_representative, rea_number)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 			RETURNING id, created_at
-		`, f.CompanyName, f.VatNumber, taxCode, f.OwnerName, f.Address, f.Municipality, f.PostalCode, f.Province).Scan(&f.ID, &f.CreatedAt)
+		`, f.CompanyName, f.VatNumber, taxCode, f.OwnerName, f.Address, f.Municipality, f.PostalCode, f.Province, f.SianStatus, f.PacIban, f.LegalRepresentative, f.ReaNumber).Scan(&f.ID, &f.CreatedAt)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -367,9 +389,24 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 
 		var rows *sql.Rows
 		if farmID != "" {
-			rows, err = db.Query("SELECT id, farm_id, name, license_number, license_expiration_date, created_at FROM operators WHERE farm_id = $1", farmID)
+			rows, err = db.Query(`
+				SELECT id, farm_id, name, license_number, license_expiration_date,
+				       fiscal_code, phone_number, email, operator_type,
+				       license_issuance_date, license_attachment_path,
+				       medical_expiration_date, safety_course_expiration_date, is_active,
+				       created_at
+				FROM operators
+				WHERE farm_id = $1
+			`, farmID)
 		} else {
-			rows, err = db.Query("SELECT id, farm_id, name, license_number, license_expiration_date, created_at FROM operators")
+			rows, err = db.Query(`
+				SELECT id, farm_id, name, license_number, license_expiration_date,
+				       fiscal_code, phone_number, email, operator_type,
+				       license_issuance_date, license_attachment_path,
+				       medical_expiration_date, safety_course_expiration_date, is_active,
+				       created_at
+				FROM operators
+			`)
 		}
 
 		if err != nil {
@@ -382,12 +419,43 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 		for rows.Next() {
 			var o models.Operator
 			var expTime time.Time
-			err := rows.Scan(&o.ID, &o.FarmID, &o.Name, &o.LicenseNumber, &expTime, &o.CreatedAt)
+			var fiscalCode sql.NullString
+			var phoneNumber sql.NullString
+			var email sql.NullString
+			var opType sql.NullString
+			var issuanceDate sql.NullTime
+			var attachment sql.NullString
+			var medicalExp sql.NullTime
+			var safetyExp sql.NullTime
+
+			err := rows.Scan(
+				&o.ID, &o.FarmID, &o.Name, &o.LicenseNumber, &expTime,
+				&fiscalCode, &phoneNumber, &email, &opType,
+				&issuanceDate, &attachment, &medicalExp, &safetyExp, &o.IsActive,
+				&o.CreatedAt,
+			)
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
 			o.LicenseExpirationDate = expTime.Format("2006-01-02")
+			o.FiscalCode = fiscalCode.String
+			o.PhoneNumber = phoneNumber.String
+			o.Email = email.String
+			o.OperatorType = opType.String
+			if o.OperatorType == "" {
+				o.OperatorType = "dipendente"
+			}
+			if issuanceDate.Valid {
+				o.LicenseIssuanceDate = issuanceDate.Time.Format("2006-01-02")
+			}
+			o.LicenseAttachmentPath = attachment.String
+			if medicalExp.Valid {
+				o.MedicalExpirationDate = medicalExp.Time.Format("2006-01-02")
+			}
+			if safetyExp.Valid {
+				o.SafetyCourseExpirationDate = safetyExp.Time.Format("2006-01-02")
+			}
 			ops = append(ops, o)
 		}
 		writeJSON(w, http.StatusOK, ops)
@@ -421,17 +489,163 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		// Parse date fields
+		var issuanceDate interface{} = nil
+		if o.LicenseIssuanceDate != "" {
+			d, err := time.Parse("2006-01-02", o.LicenseIssuanceDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid license issuance date format (must be YYYY-MM-DD)")
+				return
+			}
+			issuanceDate = d
+		}
+		var medicalExp interface{} = nil
+		if o.MedicalExpirationDate != "" {
+			d, err := time.Parse("2006-01-02", o.MedicalExpirationDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid medical expiration date format (must be YYYY-MM-DD)")
+				return
+			}
+			medicalExp = d
+		}
+		var safetyExp interface{} = nil
+		if o.SafetyCourseExpirationDate != "" {
+			d, err := time.Parse("2006-01-02", o.SafetyCourseExpirationDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid safety course expiration date format (must be YYYY-MM-DD)")
+				return
+			}
+			safetyExp = d
+		}
+		if o.OperatorType == "" {
+			o.OperatorType = "dipendente"
+		}
+		o.IsActive = true // New operators are active by default
+
 		err = db.QueryRow(`
-			INSERT INTO operators (farm_id, name, license_number, license_expiration_date)
-			VALUES ($1, $2, $3, $4)
+			INSERT INTO operators (
+				farm_id, name, license_number, license_expiration_date,
+				fiscal_code, phone_number, email, operator_type,
+				license_issuance_date, license_attachment_path,
+				medical_expiration_date, safety_course_expiration_date, is_active
+			)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 			RETURNING id, created_at
-		`, o.FarmID, o.Name, o.LicenseNumber, expDate).Scan(&o.ID, &o.CreatedAt)
+		`, o.FarmID, o.Name, o.LicenseNumber, expDate,
+		   o.FiscalCode, o.PhoneNumber, o.Email, o.OperatorType,
+		   issuanceDate, o.LicenseAttachmentPath, medicalExp, safetyExp, o.IsActive).Scan(&o.ID, &o.CreatedAt)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		writeJSON(w, http.StatusCreated, o)
+
+	case http.MethodPut:
+		var o models.Operator
+		if err := json.NewDecoder(r.Body).Decode(&o); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+
+		if o.ID == "" || o.FarmID == "" || o.Name == "" || o.LicenseNumber == "" || o.LicenseExpirationDate == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory operator fields")
+			return
+		}
+
+		// Only owner and admin can manage operators
+		_, err := checkFarmAccess(r, o.FarmID, []string{"admin", "owner"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		expDate, err := time.Parse("2006-01-02", o.LicenseExpirationDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid license expiration date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		// Parse date fields
+		var issuanceDate interface{} = nil
+		if o.LicenseIssuanceDate != "" {
+			d, err := time.Parse("2006-01-02", o.LicenseIssuanceDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid license issuance date format (must be YYYY-MM-DD)")
+				return
+			}
+			issuanceDate = d
+		}
+		var medicalExp interface{} = nil
+		if o.MedicalExpirationDate != "" {
+			d, err := time.Parse("2006-01-02", o.MedicalExpirationDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid medical expiration date format (must be YYYY-MM-DD)")
+				return
+			}
+			medicalExp = d
+		}
+		var safetyExp interface{} = nil
+		if o.SafetyCourseExpirationDate != "" {
+			d, err := time.Parse("2006-01-02", o.SafetyCourseExpirationDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid safety course expiration date format (must be YYYY-MM-DD)")
+				return
+			}
+			safetyExp = d
+		}
+		if o.OperatorType == "" {
+			o.OperatorType = "dipendente"
+		}
+
+		_, err = db.Exec(`
+			UPDATE operators
+			SET name = $1, license_number = $2, license_expiration_date = $3,
+			    fiscal_code = $4, phone_number = $5, email = $6, operator_type = $7,
+			    license_issuance_date = $8, license_attachment_path = $9,
+			    medical_expiration_date = $10, safety_course_expiration_date = $11,
+			    is_active = $12
+			WHERE id = $13 AND farm_id = $14
+		`, o.Name, o.LicenseNumber, expDate,
+		   o.FiscalCode, o.PhoneNumber, o.Email, o.OperatorType,
+		   issuanceDate, o.LicenseAttachmentPath, medicalExp, safetyExp,
+		   o.IsActive, o.ID, o.FarmID)
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, o)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		farmID := r.URL.Query().Get("farm_id")
+		if id == "" || farmID == "" {
+			writeError(w, http.StatusBadRequest, "Missing id or farm_id parameter")
+			return
+		}
+
+		// Only owner and admin can manage operators
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		_, err = db.Exec("DELETE FROM operators WHERE id = $1 AND farm_id = $2", id, farmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -456,9 +670,9 @@ func HandleSprayers(w http.ResponseWriter, r *http.Request) {
 
 		var rows *sql.Rows
 		if farmID != "" {
-			rows, err = db.Query("SELECT id, farm_id, brand, model, last_calibration_date, average_water_volume, created_at FROM sprayers WHERE farm_id = $1", farmID)
+			rows, err = db.Query("SELECT id, farm_id, brand, model, last_calibration_date, average_water_volume, sprayer_type, tank_capacity_liters, serial_number, calibration_certificate_num, next_calibration_date, created_at FROM sprayers WHERE farm_id = $1", farmID)
 		} else {
-			rows, err = db.Query("SELECT id, farm_id, brand, model, last_calibration_date, average_water_volume, created_at FROM sprayers")
+			rows, err = db.Query("SELECT id, farm_id, brand, model, last_calibration_date, average_water_volume, sprayer_type, tank_capacity_liters, serial_number, calibration_certificate_num, next_calibration_date, created_at FROM sprayers")
 		}
 
 		if err != nil {
@@ -471,12 +685,24 @@ func HandleSprayers(w http.ResponseWriter, r *http.Request) {
 		for rows.Next() {
 			var s models.Sprayer
 			var calDate time.Time
-			err := rows.Scan(&s.ID, &s.FarmID, &s.Brand, &s.Model, &calDate, &s.AverageWaterVolume, &s.CreatedAt)
+			var nextCalDate sql.NullTime
+			var sType sql.NullString
+			var capLiters sql.NullFloat64
+			var sNum sql.NullString
+			var certNum sql.NullString
+			err := rows.Scan(&s.ID, &s.FarmID, &s.Brand, &s.Model, &calDate, &s.AverageWaterVolume, &sType, &capLiters, &sNum, &certNum, &nextCalDate, &s.CreatedAt)
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
 			s.LastCalibrationDate = calDate.Format("2006-01-02")
+			s.SprayerType = sType.String
+			s.TankCapacityLiters = capLiters.Float64
+			s.SerialNumber = sNum.String
+			s.CalibrationCertificateNum = certNum.String
+			if nextCalDate.Valid {
+				s.NextCalibrationDate = nextCalDate.Time.Format("2006-01-02")
+			}
 			sprayers = append(sprayers, s)
 		}
 		writeJSON(w, http.StatusOK, sprayers)
@@ -510,17 +736,375 @@ func HandleSprayers(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		var nextCalDate sql.NullTime
+		if s.NextCalibrationDate != "" {
+			parsedNext, err := time.Parse("2006-01-02", s.NextCalibrationDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid next calibration date format (must be YYYY-MM-DD)")
+				return
+			}
+			nextCalDate.Time = parsedNext
+			nextCalDate.Valid = true
+		} else {
+			nextCalDate.Time = calDate.AddDate(3, 0, 0)
+			nextCalDate.Valid = true
+		}
+
 		err = db.QueryRow(`
-			INSERT INTO sprayers (farm_id, brand, model, last_calibration_date, average_water_volume)
-			VALUES ($1, $2, $3, $4, $5)
-			RETURNING id, created_at
-		`, s.FarmID, s.Brand, s.Model, calDate, s.AverageWaterVolume).Scan(&s.ID, &s.CreatedAt)
+			INSERT INTO sprayers (farm_id, brand, model, last_calibration_date, average_water_volume, sprayer_type, tank_capacity_liters, serial_number, calibration_certificate_num, next_calibration_date)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			RETURNING id, next_calibration_date, created_at
+		`, s.FarmID, s.Brand, s.Model, calDate, s.AverageWaterVolume, s.SprayerType, s.TankCapacityLiters, s.SerialNumber, s.CalibrationCertificateNum, nextCalDate).Scan(&s.ID, &nextCalDate, &s.CreatedAt)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		if nextCalDate.Valid {
+			s.NextCalibrationDate = nextCalDate.Time.Format("2006-01-02")
+		}
 		writeJSON(w, http.StatusCreated, s)
+
+	case http.MethodPut:
+		var s models.Sprayer
+		if err := json.NewDecoder(r.Body).Decode(&s); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+
+		if s.ID == "" || s.FarmID == "" || s.Brand == "" || s.Model == "" || s.LastCalibrationDate == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory sprayer fields")
+			return
+		}
+
+		// Only owner and admin can manage machinery
+		_, err := checkFarmAccess(r, s.FarmID, []string{"admin", "owner"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		calDate, err := time.Parse("2006-01-02", s.LastCalibrationDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid last calibration date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		var nextCalDate sql.NullTime
+		if s.NextCalibrationDate != "" {
+			parsedNext, err := time.Parse("2006-01-02", s.NextCalibrationDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid next calibration date format (must be YYYY-MM-DD)")
+				return
+			}
+			nextCalDate.Time = parsedNext
+			nextCalDate.Valid = true
+		} else {
+			nextCalDate.Time = calDate.AddDate(3, 0, 0)
+			nextCalDate.Valid = true
+		}
+
+		_, err = db.Exec(`
+			UPDATE sprayers 
+			SET brand = $1, model = $2, last_calibration_date = $3, average_water_volume = $4, sprayer_type = $5, tank_capacity_liters = $6, serial_number = $7, calibration_certificate_num = $8, next_calibration_date = $9
+			WHERE id = $10 AND farm_id = $11
+		`, s.Brand, s.Model, calDate, s.AverageWaterVolume, s.SprayerType, s.TankCapacityLiters, s.SerialNumber, s.CalibrationCertificateNum, nextCalDate, s.ID, s.FarmID)
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, s)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		farmID := r.URL.Query().Get("farm_id")
+		if id == "" || farmID == "" {
+			writeError(w, http.StatusBadRequest, "Missing id or farm_id parameter")
+			return
+		}
+
+		// Only owner and admin can manage machinery
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		_, err = db.Exec("DELETE FROM sprayers WHERE id = $1 AND farm_id = $2", id, farmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+// Tractors Handler - RBAC Protected
+func HandleTractors(w http.ResponseWriter, r *http.Request) {
+	db := database.DB
+	switch r.Method {
+	case http.MethodGet:
+		farmID := r.URL.Query().Get("farm_id")
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator", "read_only"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		var rows *sql.Rows
+		if farmID != "" {
+			rows, err = db.Query(`
+				SELECT id, farm_id, brand, model, license_plate, serial_number, year, power_hp, traction_type, fuel_type, 
+				       hourly_consumption, insurance_expiration_date, last_revision_date, next_revision_date, uma_code, 
+				       working_hours, last_service_hours, next_service_hours, status, created_at 
+				FROM tractors WHERE farm_id = $1`, farmID)
+		} else {
+			rows, err = db.Query(`
+				SELECT id, farm_id, brand, model, license_plate, serial_number, year, power_hp, traction_type, fuel_type, 
+				       hourly_consumption, insurance_expiration_date, last_revision_date, next_revision_date, uma_code, 
+				       working_hours, last_service_hours, next_service_hours, status, created_at 
+				FROM tractors`)
+		}
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		defer rows.Close()
+
+		tractors := []models.Tractor{}
+		for rows.Next() {
+			var t models.Tractor
+			var insExp sql.NullTime
+			var lastRev sql.NullTime
+			var nextRev sql.NullTime
+			var lp sql.NullString
+			var sn sql.NullString
+			var yr sql.NullInt64
+			var hp sql.NullFloat64
+			var tt sql.NullString
+			var ft sql.NullString
+			var hc sql.NullFloat64
+			var uc sql.NullString
+			var wh sql.NullFloat64
+			var lsh sql.NullFloat64
+			var nsh sql.NullFloat64
+			var st sql.NullString
+
+			err := rows.Scan(
+				&t.ID, &t.FarmID, &t.Brand, &t.Model, &lp, &sn, &yr, &hp, &tt, &ft,
+				&hc, &insExp, &lastRev, &nextRev, &uc, &wh, &lsh, &nsh, &st, &t.CreatedAt,
+			)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			t.LicensePlate = lp.String
+			t.SerialNumber = sn.String
+			t.Year = int(yr.Int64)
+			t.PowerHP = hp.Float64
+			t.TractionType = tt.String
+			t.FuelType = ft.String
+			t.HourlyConsumption = hc.Float64
+			t.UmaCode = uc.String
+			t.WorkingHours = wh.Float64
+			t.LastServiceHours = lsh.Float64
+			t.NextServiceHours = nsh.Float64
+			t.Status = st.String
+
+			if insExp.Valid {
+				t.InsuranceExpirationDate = insExp.Time.Format("2006-01-02")
+			}
+			if lastRev.Valid {
+				t.LastRevisionDate = lastRev.Time.Format("2006-01-02")
+			}
+			if nextRev.Valid {
+				t.NextRevisionDate = nextRev.Time.Format("2006-01-02")
+			}
+			tractors = append(tractors, t)
+		}
+		writeJSON(w, http.StatusOK, tractors)
+
+	case http.MethodPost:
+		var t models.Tractor
+		if err := json.NewDecoder(r.Body).Decode(&t); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+
+		if t.FarmID == "" || t.Brand == "" || t.Model == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory tractor fields")
+			return
+		}
+
+		// Only owner and admin can manage machinery
+		_, err := checkFarmAccess(r, t.FarmID, []string{"admin", "owner"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		var insExp, lastRev, nextRev sql.NullTime
+		if t.InsuranceExpirationDate != "" {
+			parsed, err := time.Parse("2006-01-02", t.InsuranceExpirationDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid insurance expiration date format")
+				return
+			}
+			insExp.Time = parsed
+			insExp.Valid = true
+		}
+		if t.LastRevisionDate != "" {
+			parsed, err := time.Parse("2006-01-02", t.LastRevisionDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid last revision date format")
+				return
+			}
+			lastRev.Time = parsed
+			lastRev.Valid = true
+		}
+		if t.NextRevisionDate != "" {
+			parsed, err := time.Parse("2006-01-02", t.NextRevisionDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid next revision date format")
+				return
+			}
+			nextRev.Time = parsed
+			nextRev.Valid = true
+		}
+
+		err = db.QueryRow(`
+			INSERT INTO tractors (
+				farm_id, brand, model, license_plate, serial_number, year, power_hp, traction_type, fuel_type, 
+				hourly_consumption, insurance_expiration_date, last_revision_date, next_revision_date, uma_code, 
+				working_hours, last_service_hours, next_service_hours, status
+			)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+			RETURNING id, created_at
+		`, t.FarmID, t.Brand, t.Model, t.LicensePlate, t.SerialNumber, t.Year, t.PowerHP, t.TractionType, t.FuelType,
+			t.HourlyConsumption, insExp, lastRev, nextRev, t.UmaCode,
+			t.WorkingHours, t.LastServiceHours, t.NextServiceHours, t.Status).Scan(&t.ID, &t.CreatedAt)
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, t)
+
+	case http.MethodPut:
+		var t models.Tractor
+		if err := json.NewDecoder(r.Body).Decode(&t); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+
+		if t.ID == "" || t.FarmID == "" || t.Brand == "" || t.Model == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory tractor fields")
+			return
+		}
+
+		// Only owner and admin can manage machinery
+		_, err := checkFarmAccess(r, t.FarmID, []string{"admin", "owner"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		var insExp, lastRev, nextRev sql.NullTime
+		if t.InsuranceExpirationDate != "" {
+			parsed, err := time.Parse("2006-01-02", t.InsuranceExpirationDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid insurance expiration date format")
+				return
+			}
+			insExp.Time = parsed
+			insExp.Valid = true
+		}
+		if t.LastRevisionDate != "" {
+			parsed, err := time.Parse("2006-01-02", t.LastRevisionDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid last revision date format")
+				return
+			}
+			lastRev.Time = parsed
+			lastRev.Valid = true
+		}
+		if t.NextRevisionDate != "" {
+			parsed, err := time.Parse("2006-01-02", t.NextRevisionDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid next revision date format")
+				return
+			}
+			nextRev.Time = parsed
+			nextRev.Valid = true
+		}
+
+		_, err = db.Exec(`
+			UPDATE tractors 
+			SET brand = $1, model = $2, license_plate = $3, serial_number = $4, year = $5, power_hp = $6, 
+			    traction_type = $7, fuel_type = $8, hourly_consumption = $9, insurance_expiration_date = $10, 
+			    last_revision_date = $11, next_revision_date = $12, uma_code = $13, working_hours = $14, 
+			    last_service_hours = $15, next_service_hours = $16, status = $17
+			WHERE id = $18 AND farm_id = $19
+		`, t.Brand, t.Model, t.LicensePlate, t.SerialNumber, t.Year, t.PowerHP, t.TractionType, t.FuelType,
+			t.HourlyConsumption, insExp, lastRev, nextRev, t.UmaCode,
+			t.WorkingHours, t.LastServiceHours, t.NextServiceHours, t.Status, t.ID, t.FarmID)
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, t)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		farmID := r.URL.Query().Get("farm_id")
+		if id == "" || farmID == "" {
+			writeError(w, http.StatusBadRequest, "Missing id or farm_id parameter")
+			return
+		}
+
+		// Only owner and admin can manage machinery
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		_, err = db.Exec("DELETE FROM tractors WHERE id = $1 AND farm_id = $2", id, farmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -545,6 +1129,8 @@ func HandlePlots(w http.ResponseWriter, r *http.Request) {
 
 		var rows *sql.Rows
 		query := `SELECT id, farm_id, gsaa_code, name, municipality, cadastral_sheet, cadastral_parcel, area_hectares, 
+		          soil_type, irrigation_type, cultivation_regime, is_nitrate_vulnerable,
+		          possession_type, contract_registration_number, contract_start_date, contract_end_date,
 		          ST_AsText(geom) as wkt_geom, created_at FROM plots`
 		
 		if farmID != "" {
@@ -563,14 +1149,39 @@ func HandlePlots(w http.ResponseWriter, r *http.Request) {
 		for rows.Next() {
 			var p models.Plot
 			var gsaa sql.NullString
+			var soil sql.NullString
+			var irrigation sql.NullString
+			var regime sql.NullString
+			var isNitrate sql.NullBool
+			var possessionNull sql.NullString
+			var contractRegNull sql.NullString
+			var contractStartNull sql.NullTime
+			var contractEndNull sql.NullTime
 			var wkt sql.NullString
-			err := rows.Scan(&p.ID, &p.FarmID, &gsaa, &p.Name, &p.Municipality, &p.CadastralSheet, &p.CadastralParcel, &p.AreaHectares, &wkt, &p.CreatedAt)
+			err := rows.Scan(&p.ID, &p.FarmID, &gsaa, &p.Name, &p.Municipality, &p.CadastralSheet, &p.CadastralParcel, &p.AreaHectares, 
+				&soil, &irrigation, &regime, &isNitrate, &possessionNull, &contractRegNull, &contractStartNull, &contractEndNull, &wkt, &p.CreatedAt)
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
 			p.GsaaCode = gsaa.String
+			p.SoilType = soil.String
+			p.IrrigationType = irrigation.String
+			p.CultivationRegime = regime.String
+			p.IsNitrateVulnerable = isNitrate.Bool
 			p.WKTGeom = wkt.String
+			if possessionNull.Valid {
+				p.PossessionType = possessionNull.String
+			}
+			if contractRegNull.Valid {
+				p.ContractRegistrationNumber = contractRegNull.String
+			}
+			if contractStartNull.Valid {
+				p.ContractStartDate = contractStartNull.Time.Format("2006-01-02")
+			}
+			if contractEndNull.Valid {
+				p.ContractEndDate = contractEndNull.Time.Format("2006-01-02")
+			}
 			plots = append(plots, p)
 		}
 		writeJSON(w, http.StatusOK, plots)
@@ -598,19 +1209,34 @@ func HandlePlots(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		var contractStart *time.Time
+		if p.ContractStartDate != "" {
+			t, err := time.Parse("2006-01-02", p.ContractStartDate)
+			if err == nil {
+				contractStart = &t
+			}
+		}
+		var contractEnd *time.Time
+		if p.ContractEndDate != "" {
+			t, err := time.Parse("2006-01-02", p.ContractEndDate)
+			if err == nil {
+				contractEnd = &t
+			}
+		}
+
 		// Insert with PostGIS polygon geometry if WKT is provided
 		if p.WKTGeom != "" {
 			err = db.QueryRow(`
-				INSERT INTO plots (farm_id, gsaa_code, name, municipality, cadastral_sheet, cadastral_parcel, area_hectares, geom)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, ST_GeomFromText($8, 4326))
+				INSERT INTO plots (farm_id, gsaa_code, name, municipality, cadastral_sheet, cadastral_parcel, area_hectares, soil_type, irrigation_type, cultivation_regime, is_nitrate_vulnerable, possession_type, contract_registration_number, contract_start_date, contract_end_date, geom)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, ST_GeomFromText($16, 4326))
 				RETURNING id, created_at
-			`, p.FarmID, p.GsaaCode, p.Name, p.Municipality, p.CadastralSheet, p.CadastralParcel, p.AreaHectares, p.WKTGeom).Scan(&p.ID, &p.CreatedAt)
+			`, p.FarmID, p.GsaaCode, p.Name, p.Municipality, p.CadastralSheet, p.CadastralParcel, p.AreaHectares, p.SoilType, p.IrrigationType, p.CultivationRegime, p.IsNitrateVulnerable, p.PossessionType, p.ContractRegistrationNumber, contractStart, contractEnd, p.WKTGeom).Scan(&p.ID, &p.CreatedAt)
 		} else {
 			err = db.QueryRow(`
-				INSERT INTO plots (farm_id, gsaa_code, name, municipality, cadastral_sheet, cadastral_parcel, area_hectares)
-				VALUES ($1, $2, $3, $4, $5, $6, $7)
+				INSERT INTO plots (farm_id, gsaa_code, name, municipality, cadastral_sheet, cadastral_parcel, area_hectares, soil_type, irrigation_type, cultivation_regime, is_nitrate_vulnerable, possession_type, contract_registration_number, contract_start_date, contract_end_date)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 				RETURNING id, created_at
-			`, p.FarmID, p.GsaaCode, p.Name, p.Municipality, p.CadastralSheet, p.CadastralParcel, p.AreaHectares).Scan(&p.ID, &p.CreatedAt)
+			`, p.FarmID, p.GsaaCode, p.Name, p.Municipality, p.CadastralSheet, p.CadastralParcel, p.AreaHectares, p.SoilType, p.IrrigationType, p.CultivationRegime, p.IsNitrateVulnerable, p.PossessionType, p.ContractRegistrationNumber, contractStart, contractEnd).Scan(&p.ID, &p.CreatedAt)
 		}
 
 		if err != nil {
@@ -642,19 +1268,40 @@ func HandlePlots(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		var contractStart *time.Time
+		if p.ContractStartDate != "" {
+			t, err := time.Parse("2006-01-02", p.ContractStartDate)
+			if err == nil {
+				contractStart = &t
+			}
+		}
+		var contractEnd *time.Time
+		if p.ContractEndDate != "" {
+			t, err := time.Parse("2006-01-02", p.ContractEndDate)
+			if err == nil {
+				contractEnd = &t
+			}
+		}
+
 		// Update with PostGIS polygon geometry if WKT is provided
 		if p.WKTGeom != "" {
 			_, err = db.Exec(`
 				UPDATE plots 
-				SET farm_id = $1, gsaa_code = $2, name = $3, municipality = $4, cadastral_sheet = $5, cadastral_parcel = $6, area_hectares = $7, geom = ST_GeomFromText($8, 4326)
-				WHERE id = $9
-			`, p.FarmID, p.GsaaCode, p.Name, p.Municipality, p.CadastralSheet, p.CadastralParcel, p.AreaHectares, p.WKTGeom, p.ID)
+				SET farm_id = $1, gsaa_code = $2, name = $3, municipality = $4, cadastral_sheet = $5, cadastral_parcel = $6, area_hectares = $7, 
+				    soil_type = $8, irrigation_type = $9, cultivation_regime = $10, is_nitrate_vulnerable = $11, 
+				    possession_type = $12, contract_registration_number = $13, contract_start_date = $14, contract_end_date = $15,
+				    geom = ST_GeomFromText($16, 4326)
+				WHERE id = $17
+			`, p.FarmID, p.GsaaCode, p.Name, p.Municipality, p.CadastralSheet, p.CadastralParcel, p.AreaHectares, p.SoilType, p.IrrigationType, p.CultivationRegime, p.IsNitrateVulnerable, p.PossessionType, p.ContractRegistrationNumber, contractStart, contractEnd, p.WKTGeom, p.ID)
 		} else {
 			_, err = db.Exec(`
 				UPDATE plots 
-				SET farm_id = $1, gsaa_code = $2, name = $3, municipality = $4, cadastral_sheet = $5, cadastral_parcel = $6, area_hectares = $7, geom = NULL
-				WHERE id = $8
-			`, p.FarmID, p.GsaaCode, p.Name, p.Municipality, p.CadastralSheet, p.CadastralParcel, p.AreaHectares, p.ID)
+				SET farm_id = $1, gsaa_code = $2, name = $3, municipality = $4, cadastral_sheet = $5, cadastral_parcel = $6, area_hectares = $7, 
+				    soil_type = $8, irrigation_type = $9, cultivation_regime = $10, is_nitrate_vulnerable = $11, 
+				    possession_type = $12, contract_registration_number = $13, contract_start_date = $14, contract_end_date = $15,
+				    geom = NULL
+				WHERE id = $16
+			`, p.FarmID, p.GsaaCode, p.Name, p.Municipality, p.CadastralSheet, p.CadastralParcel, p.AreaHectares, p.SoilType, p.IrrigationType, p.CultivationRegime, p.IsNitrateVulnerable, p.PossessionType, p.ContractRegistrationNumber, contractStart, contractEnd, p.ID)
 		}
 
 		if err != nil {
@@ -694,10 +1341,338 @@ func HandlePlots(w http.ResponseWriter, r *http.Request) {
 
 		_, err = db.Exec("DELETE FROM plots WHERE id = $1", id)
 		if err != nil {
+			errStr := err.Error()
+			if strings.Contains(errStr, "treatments_plot_id_fkey") {
+				writeError(w, http.StatusConflict, "Impossibile eliminare il lotto: sono presenti trattamenti fitosanitari registrati su questo terreno. Elimina prima i trattamenti associati.")
+				return
+			}
+			if strings.Contains(errStr, "violates foreign key constraint") {
+				writeError(w, http.StatusConflict, "Impossibile eliminare il lotto: ci sono altre registrazioni collegate a questo terreno.")
+				return
+			}
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "success", "message": "Plot deleted successfully"})
+
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+// PlotCrops Handler (GET, POST, PUT, DELETE) - RBAC Protected
+func HandlePlotCrops(w http.ResponseWriter, r *http.Request) {
+	db := database.DB
+	switch r.Method {
+	case http.MethodGet:
+		plotID := r.URL.Query().Get("plot_id")
+		farmID := r.URL.Query().Get("farm_id")
+
+		if plotID == "" && farmID == "" {
+			writeError(w, http.StatusBadRequest, "Missing plot_id or farm_id parameter")
+			return
+		}
+
+		// Verify farm access
+		var err error
+		var finalFarmID string
+		if farmID != "" {
+			finalFarmID = farmID
+		} else {
+			err = db.QueryRow("SELECT farm_id FROM plots WHERE id = $1", plotID).Scan(&finalFarmID)
+			if err != nil {
+				if err == sql.ErrNoRows {
+					writeError(w, http.StatusNotFound, "Plot not found")
+				} else {
+					writeError(w, http.StatusInternalServerError, err.Error())
+				}
+				return
+			}
+		}
+
+		_, err = checkFarmAccess(r, finalFarmID, []string{"admin", "owner", "operator", "read_only"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		var rows *sql.Rows
+		var query string
+		if plotID != "" {
+			query = `SELECT id, plot_id, crop_name, crop_eppo_code, area_hectares, sowing_date, harvest_date, status, ST_AsText(geom), created_at 
+			         FROM plot_crops WHERE plot_id = $1 ORDER BY status ASC, sowing_date DESC`
+			rows, err = db.Query(query, plotID)
+		} else {
+			query = `SELECT pc.id, pc.plot_id, pc.crop_name, pc.crop_eppo_code, pc.area_hectares, pc.sowing_date, pc.harvest_date, pc.status, ST_AsText(pc.geom), pc.created_at 
+			         FROM plot_crops pc JOIN plots p ON pc.plot_id = p.id WHERE p.farm_id = $1 ORDER BY pc.status ASC, pc.sowing_date DESC`
+			rows, err = db.Query(query, finalFarmID)
+		}
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		defer rows.Close()
+
+		crops := []models.PlotCrop{}
+		for rows.Next() {
+			var c models.PlotCrop
+			var eppo sql.NullString
+			var sowing sql.NullTime
+			var harvest sql.NullTime
+			var geom sql.NullString
+			err := rows.Scan(&c.ID, &c.PlotID, &c.CropName, &eppo, &c.AreaHectares, &sowing, &harvest, &c.Status, &geom, &c.CreatedAt)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			c.CropEPPOCode = eppo.String
+			if sowing.Valid {
+				c.SowingDate = sowing.Time.Format("2006-01-02")
+			} else {
+				c.SowingDate = ""
+			}
+			if harvest.Valid {
+				c.HarvestDate = harvest.Time.Format("2006-01-02")
+			} else {
+				c.HarvestDate = ""
+			}
+			c.WKTGeom = geom.String
+			crops = append(crops, c)
+		}
+		writeJSON(w, http.StatusOK, crops)
+
+	case http.MethodPost:
+		var c models.PlotCrop
+		if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+
+		if c.PlotID == "" || c.CropName == "" || c.AreaHectares <= 0 {
+			writeError(w, http.StatusBadRequest, "Missing or invalid mandatory crop fields")
+			return
+		}
+
+		// Retrieve farm_id to verify access
+		var farmID string
+		err := db.QueryRow("SELECT farm_id FROM plots WHERE id = $1", c.PlotID).Scan(&farmID)
+		if err != nil {
+			if err == sql.ErrNoRows {
+				writeError(w, http.StatusNotFound, "Plot not found")
+			} else {
+				writeError(w, http.StatusInternalServerError, err.Error())
+			}
+			return
+		}
+
+		_, err = checkFarmAccess(r, farmID, []string{"admin", "owner"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		// Check area constraint: sum of active crops + new crop area <= total plot area
+		var totalArea float64
+		err = db.QueryRow("SELECT area_hectares FROM plots WHERE id = $1", c.PlotID).Scan(&totalArea)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+
+		var activeCropsArea float64
+		err = db.QueryRow("SELECT COALESCE(SUM(area_hectares), 0) FROM plot_crops WHERE plot_id = $1 AND status = 'active'", c.PlotID).Scan(&activeCropsArea)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+
+		if activeCropsArea+c.AreaHectares > totalArea {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("Area insufficiente: la superficie attiva (%.4f ha) e la nuova coltura (%.4f ha) superano l'area totale del lotto (%.4f ha)", activeCropsArea, c.AreaHectares, totalArea))
+			return
+		}
+
+		// Insert
+		var eppo interface{} = nil
+		if c.CropEPPOCode != "" {
+			eppo = c.CropEPPOCode
+		}
+
+		var sowing interface{} = nil
+		if c.SowingDate != "" {
+			sowing = c.SowingDate
+		}
+
+		var geom interface{} = nil
+		if c.WKTGeom != "" {
+			geom = c.WKTGeom
+		}
+
+		if geom != nil {
+			err = db.QueryRow(`
+				INSERT INTO plot_crops (plot_id, crop_name, crop_eppo_code, area_hectares, sowing_date, status, geom)
+				VALUES ($1, $2, $3, $4, $5, 'active', ST_GeomFromText($6, 4326))
+				RETURNING id, status, created_at
+			`, c.PlotID, c.CropName, eppo, c.AreaHectares, sowing, geom).Scan(&c.ID, &c.Status, &c.CreatedAt)
+		} else {
+			err = db.QueryRow(`
+				INSERT INTO plot_crops (plot_id, crop_name, crop_eppo_code, area_hectares, sowing_date, status, geom)
+				VALUES ($1, $2, $3, $4, $5, 'active', NULL)
+				RETURNING id, status, created_at
+			`, c.PlotID, c.CropName, eppo, c.AreaHectares, sowing).Scan(&c.ID, &c.Status, &c.CreatedAt)
+		}
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, c)
+
+	case http.MethodPut:
+		var c models.PlotCrop
+		if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+
+		if c.ID == "" || c.PlotID == "" || c.CropName == "" || c.AreaHectares <= 0 {
+			writeError(w, http.StatusBadRequest, "Missing or invalid mandatory crop fields")
+			return
+		}
+
+		// Retrieve farm_id to verify access
+		var farmID string
+		err := db.QueryRow("SELECT farm_id FROM plots WHERE id = $1", c.PlotID).Scan(&farmID)
+		if err != nil {
+			if err == sql.ErrNoRows {
+				writeError(w, http.StatusNotFound, "Plot not found")
+			} else {
+				writeError(w, http.StatusInternalServerError, err.Error())
+			}
+			return
+		}
+
+		_, err = checkFarmAccess(r, farmID, []string{"admin", "owner"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		// Check area constraint: sum of other active crops + updated crop area <= total plot area
+		var totalArea float64
+		err = db.QueryRow("SELECT area_hectares FROM plots WHERE id = $1", c.PlotID).Scan(&totalArea)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+
+		if c.Status == "active" {
+			var otherActiveArea float64
+			err = db.QueryRow("SELECT COALESCE(SUM(area_hectares), 0) FROM plot_crops WHERE plot_id = $1 AND status = 'active' AND id != $2", c.PlotID, c.ID).Scan(&otherActiveArea)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+
+			if otherActiveArea+c.AreaHectares > totalArea {
+				writeError(w, http.StatusBadRequest, fmt.Sprintf("Area insufficiente: la superficie attiva degli altri lotti (%.4f ha) e la coltura modificata (%.4f ha) superano l'area totale del lotto (%.4f ha)", otherActiveArea, c.AreaHectares, totalArea))
+				return
+			}
+		}
+
+		// Update
+		var eppo interface{} = nil
+		if c.CropEPPOCode != "" {
+			eppo = c.CropEPPOCode
+		}
+		var sowing interface{} = nil
+		if c.SowingDate != "" {
+			sowing = c.SowingDate
+		}
+		var harvest interface{} = nil
+		if c.HarvestDate != "" {
+			harvest = c.HarvestDate
+		}
+
+		var geom interface{} = nil
+		if c.WKTGeom != "" {
+			geom = c.WKTGeom
+		}
+
+		if geom != nil {
+			_, err = db.Exec(`
+				UPDATE plot_crops 
+				SET crop_name = $1, crop_eppo_code = $2, area_hectares = $3, sowing_date = $4, harvest_date = $5, status = $6, geom = ST_GeomFromText($7, 4326)
+				WHERE id = $8
+			`, c.CropName, eppo, c.AreaHectares, sowing, harvest, c.Status, geom, c.ID)
+		} else {
+			_, err = db.Exec(`
+				UPDATE plot_crops 
+				SET crop_name = $1, crop_eppo_code = $2, area_hectares = $3, sowing_date = $4, harvest_date = $5, status = $6, geom = NULL
+				WHERE id = $7
+			`, c.CropName, eppo, c.AreaHectares, sowing, harvest, c.Status, c.ID)
+		}
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, c)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		farmID := r.URL.Query().Get("farm_id")
+
+		if id == "" || farmID == "" {
+			writeError(w, http.StatusBadRequest, "Missing crop id or farm_id parameter")
+			return
+		}
+
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		// Check that the plot_crop actually belongs to the farm before deleting
+		var count int
+		err = db.QueryRow(`
+			SELECT COUNT(*) FROM plot_crops pc 
+			JOIN plots p ON pc.plot_id = p.id 
+			WHERE pc.id = $1 AND p.farm_id = $2
+		`, id, farmID).Scan(&count)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+
+		if count == 0 {
+			writeError(w, http.StatusNotFound, "Crop not found or does not belong to the active farm")
+			return
+		}
+
+		_, err = db.Exec("DELETE FROM plot_crops WHERE id = $1", id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "success", "message": "Plot crop deleted successfully"})
 
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -1142,9 +2117,9 @@ func HandlePurchases(w http.ResponseWriter, r *http.Request) {
 
 		var rows *sql.Rows
 		if farmID != "" {
-			rows, err = db.Query("SELECT id, farm_id, purchase_date, registration_number, purchased_quantity, invoice_number, invoice_attachment_path, created_at FROM purchases WHERE farm_id = $1", farmID)
+			rows, err = db.Query("SELECT id, farm_id, purchase_date, registration_number, purchased_quantity, invoice_number, invoice_attachment_path, status, expiration_date, discharge_date, created_at FROM purchases WHERE farm_id = $1", farmID)
 		} else {
-			rows, err = db.Query("SELECT id, farm_id, purchase_date, registration_number, purchased_quantity, invoice_number, invoice_attachment_path, created_at FROM purchases")
+			rows, err = db.Query("SELECT id, farm_id, purchase_date, registration_number, purchased_quantity, invoice_number, invoice_attachment_path, status, expiration_date, discharge_date, created_at FROM purchases")
 		}
 
 		if err != nil {
@@ -1158,13 +2133,21 @@ func HandlePurchases(w http.ResponseWriter, r *http.Request) {
 			var p models.Purchase
 			var pDate time.Time
 			var attachment sql.NullString
-			err := rows.Scan(&p.ID, &p.FarmID, &pDate, &p.RegistrationNumber, &p.PurchasedQuantity, &p.InvoiceNumber, &attachment, &p.CreatedAt)
+			var expDate sql.NullTime
+			var discDate sql.NullTime
+			err := rows.Scan(&p.ID, &p.FarmID, &pDate, &p.RegistrationNumber, &p.PurchasedQuantity, &p.InvoiceNumber, &attachment, &p.Status, &expDate, &discDate, &p.CreatedAt)
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
 			p.PurchaseDate = pDate.Format("2006-01-02")
 			p.InvoiceAttachment = attachment.String
+			if expDate.Valid {
+				p.ExpirationDate = expDate.Time.Format("2006-01-02")
+			}
+			if discDate.Valid {
+				p.DischargeDate = discDate.Time.Format("2006-01-02")
+			}
 			purchases = append(purchases, p)
 		}
 		writeJSON(w, http.StatusOK, purchases)
@@ -1198,17 +2181,145 @@ func HandlePurchases(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		if p.Status == "" {
+			p.Status = "in_stock"
+		}
+
+		var expDate sql.NullTime
+		if p.ExpirationDate != "" {
+			parsedExp, err := time.Parse("2006-01-02", p.ExpirationDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid expiration date format (must be YYYY-MM-DD)")
+				return
+			}
+			expDate.Time = parsedExp
+			expDate.Valid = true
+		} else {
+			expDate.Time = pDate.AddDate(2, 0, 0)
+			expDate.Valid = true
+		}
+
+		var discDate sql.NullTime
+		if p.DischargeDate != "" {
+			parsedDisc, err := time.Parse("2006-01-02", p.DischargeDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid discharge date format (must be YYYY-MM-DD)")
+				return
+			}
+			discDate.Time = parsedDisc
+			discDate.Valid = true
+		}
+
 		err = db.QueryRow(`
-			INSERT INTO purchases (farm_id, purchase_date, registration_number, purchased_quantity, invoice_number, invoice_attachment_path)
-			VALUES ($1, $2, $3, $4, $5, $6)
-			RETURNING id, created_at
-		`, p.FarmID, pDate, p.RegistrationNumber, p.PurchasedQuantity, p.InvoiceNumber, p.InvoiceAttachment).Scan(&p.ID, &p.CreatedAt)
+			INSERT INTO purchases (farm_id, purchase_date, registration_number, purchased_quantity, invoice_number, invoice_attachment_path, status, expiration_date, discharge_date)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			RETURNING id, status, expiration_date, discharge_date, created_at
+		`, p.FarmID, pDate, p.RegistrationNumber, p.PurchasedQuantity, p.InvoiceNumber, p.InvoiceAttachment, p.Status, expDate, discDate).Scan(&p.ID, &p.Status, &expDate, &discDate, &p.CreatedAt)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		if expDate.Valid {
+			p.ExpirationDate = expDate.Time.Format("2006-01-02")
+		}
+		if discDate.Valid {
+			p.DischargeDate = discDate.Time.Format("2006-01-02")
+		}
 		writeJSON(w, http.StatusCreated, p)
+
+	case http.MethodPut:
+		var p models.Purchase
+		if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+
+		if p.ID == "" || p.FarmID == "" || p.PurchaseDate == "" || p.RegistrationNumber <= 0 || p.PurchasedQuantity <= 0 || p.InvoiceNumber == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory purchase fields")
+			return
+		}
+
+		// Owner, operator, and admin can edit purchases
+		_, err := checkFarmAccess(r, p.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		pDate, err := time.Parse("2006-01-02", p.PurchaseDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid purchase date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		if p.Status == "" {
+			p.Status = "in_stock"
+		}
+
+		var expDate sql.NullTime
+		if p.ExpirationDate != "" {
+			parsedExp, err := time.Parse("2006-01-02", p.ExpirationDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid expiration date format (must be YYYY-MM-DD)")
+				return
+			}
+			expDate.Time = parsedExp
+			expDate.Valid = true
+		}
+
+		var discDate sql.NullTime
+		if p.DischargeDate != "" {
+			parsedDisc, err := time.Parse("2006-01-02", p.DischargeDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid discharge date format (must be YYYY-MM-DD)")
+				return
+			}
+			discDate.Time = parsedDisc
+			discDate.Valid = true
+		}
+
+		_, err = db.Exec(`
+			UPDATE purchases 
+			SET farm_id = $1, purchase_date = $2, registration_number = $3, purchased_quantity = $4, invoice_number = $5, invoice_attachment_path = $6, status = $7, expiration_date = $8, discharge_date = $9
+			WHERE id = $10
+		`, p.FarmID, pDate, p.RegistrationNumber, p.PurchasedQuantity, p.InvoiceNumber, p.InvoiceAttachment, p.Status, expDate, discDate, p.ID)
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, p)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		farmID := r.URL.Query().Get("farm_id")
+		if id == "" || farmID == "" {
+			writeError(w, http.StatusBadRequest, "Missing id or farm_id parameter")
+			return
+		}
+
+		// Owner, operator, and admin can delete purchases
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		_, err = db.Exec("DELETE FROM purchases WHERE id = $1 AND farm_id = $2", id, farmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -1267,13 +2378,17 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 		var rows *sql.Rows
 		
 		query := `
-			SELECT t.id, t.farm_id, t.plot_id, t.operator_id, t.sprayer_id, t.treatment_date, t.start_time, 
+			SELECT t.id, t.farm_id, t.plot_id, t.operator_id, t.sprayer_id, t.tractor_id, t.treatment_date, t.start_time, 
 			       t.registration_number, t.total_quantity_used, t.dosage_per_hectare, t.target_pest, 
 			       t.eppo_crop_code, t.bbch_stage, t.is_contractor, t.contractor_name, 
 			       t.contractor_attachment_path, t.notes, t.created_at,
-			       p.safety_interval_days
+			       p.safety_interval_days,
+			       o.license_expiration_date,
+			       pl.possession_type, pl.contract_start_date, pl.contract_end_date
 			FROM treatments t
 			JOIN pesticides p ON t.registration_number = p.registration_number
+			JOIN operators o ON t.operator_id = o.id
+			JOIN plots pl ON t.plot_id = pl.id
 		`
 		
 		if farmID != "" {
@@ -1293,18 +2408,23 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 			var t models.Treatment
 			var treatDate time.Time
 			var sprayerID sql.NullString
+			var tractorID sql.NullString
 			var startTime sql.NullString
 			var bbch sql.NullString
 			var contrName sql.NullString
 			var contrPath sql.NullString
 			var notes sql.NullString
 			var safetyIntervalDays int
+			var licenseExpDate time.Time
+			var possessionNull sql.NullString
+			var contractStartNull sql.NullTime
+			var contractEndNull sql.NullTime
 
 			err := rows.Scan(
-				&t.ID, &t.FarmID, &t.PlotID, &t.OperatorID, &sprayerID, &treatDate, &startTime,
+				&t.ID, &t.FarmID, &t.PlotID, &t.OperatorID, &sprayerID, &tractorID, &treatDate, &startTime,
 				&t.RegistrationNumber, &t.TotalQuantityUsed, &t.DosagePerHectare, &t.TargetPest,
 				&t.EppoCropCode, &bbch, &t.IsContractor, &contrName, &contrPath, &notes, &t.CreatedAt,
-				&safetyIntervalDays,
+				&safetyIntervalDays, &licenseExpDate, &possessionNull, &contractStartNull, &contractEndNull,
 			)
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
@@ -1313,6 +2433,7 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 
 			t.TreatmentDate = treatDate.Format("2006-01-02")
 			t.SprayerID = sprayerID.String
+			t.TractorID = tractorID.String
 			t.StartTime = formatStartTime(startTime.String)
 			t.BbchStage = bbch.String
 			t.ContractorName = contrName.String
@@ -1320,7 +2441,22 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 			t.Notes = notes.String
 
 			// Apply compliance flags on retrieval
-			// Late recording check (>30 days delay between treatment date and registration/current date)
+			// 1. License expired check
+			if treatDate.After(licenseExpDate) {
+				t.AlertLicenseExpired = true
+			}
+
+			// 2. Possession lease validity check
+			if possessionNull.Valid && (possessionNull.String == "Affitto" || possessionNull.String == "Comodato") {
+				if contractStartNull.Valid && treatDate.Before(contractStartNull.Time) {
+					t.AlertInvalidPossession = true
+				}
+				if contractEndNull.Valid && treatDate.After(contractEndNull.Time) {
+					t.AlertInvalidPossession = true
+				}
+			}
+
+			// 3. Late recording check (>30 days delay between treatment date and registration/current date)
 			now := time.Now()
 			diff := now.Sub(treatDate)
 			if diff.Hours() > 24*30 {
@@ -1399,6 +2535,30 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		// 2b. Check if the plot has a valid possession/lease contract at the time of treatment
+		var possessionType sql.NullString
+		var contractStart sql.NullTime
+		var contractEnd sql.NullTime
+		var plotName string
+		err = db.QueryRow("SELECT name, possession_type, contract_start_date, contract_end_date FROM plots WHERE id = $1", t.PlotID).Scan(&plotName, &possessionType, &contractStart, &contractEnd)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Plot not found")
+			return
+		}
+
+		if possessionType.Valid && (possessionType.String == "Affitto" || possessionType.String == "Comodato") {
+			if contractStart.Valid && treatDate.Before(contractStart.Time) {
+				writeError(w, http.StatusForbidden, fmt.Sprintf("CRITICAL COMPLIANCE VIOLATION: The lease contract for plot %s starts on %s. Cannot log treatment on %s.",
+					plotName, contractStart.Time.Format("2006-01-02"), t.TreatmentDate))
+				return
+			}
+			if contractEnd.Valid && treatDate.After(contractEnd.Time) {
+				writeError(w, http.StatusForbidden, fmt.Sprintf("CRITICAL COMPLIANCE VIOLATION: The lease contract for plot %s expired on %s. Cannot log treatment on %s.",
+					plotName, contractEnd.Time.Format("2006-01-02"), t.TreatmentDate))
+				return
+			}
+		}
+
 		// 3. Late recording warning (log treatment date vs current date)
 		now := time.Now()
 		diff := now.Sub(treatDate)
@@ -1412,6 +2572,10 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 		if t.SprayerID != "" {
 			sID = t.SprayerID
 		}
+		var trID interface{} = nil
+		if t.TractorID != "" {
+			trID = t.TractorID
+		}
 		var sTime interface{} = nil
 		if t.StartTime != "" {
 			sTime = t.StartTime
@@ -1419,13 +2583,13 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 
 		err = db.QueryRow(`
 			INSERT INTO treatments (
-				farm_id, plot_id, operator_id, sprayer_id, treatment_date, start_time, 
+				farm_id, plot_id, operator_id, sprayer_id, tractor_id, treatment_date, start_time, 
 				registration_number, total_quantity_used, dosage_per_hectare, target_pest, 
 				eppo_crop_code, bbch_stage, is_contractor, contractor_name, contractor_attachment_path, notes
 			)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 			RETURNING id, created_at
-		`, t.FarmID, t.PlotID, t.OperatorID, sID, treatDate, sTime,
+		`, t.FarmID, t.PlotID, t.OperatorID, sID, trID, treatDate, sTime,
 			t.RegistrationNumber, t.TotalQuantityUsed, t.DosagePerHectare, t.TargetPest,
 			t.EppoCropCode, t.BbchStage, t.IsContractor, t.ContractorName, t.ContractorAttachmentPath, t.Notes).Scan(&t.ID, &t.CreatedAt)
 
@@ -1499,6 +2663,7 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 		OperatorName       string    `json:"operator_name"`
 		OperatorLicense    string    `json:"operator_license"`
 		SprayerBrandModel  string    `json:"sprayer_brand_model,omitempty"`
+		TractorBrandModel  string    `json:"tractor_brand_model,omitempty"`
 		PesticideName      string    `json:"pesticide_name"`
 		PesticideRegNum    int       `json:"pesticide_registration_number"`
 		ActiveSubstances   string    `json:"active_substances"`
@@ -1521,6 +2686,7 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 			p_lot.name, p_lot.cadastral_sheet, p_lot.cadastral_parcel, p_lot.gsaa_code, p_lot.area_hectares,
 			o.name, o.license_number,
 			s.brand, s.model,
+			tr.brand, tr.model,
 			pest.commercial_name, pest.registration_number, pest.active_substances, pest.safety_interval_days,
 			t.total_quantity_used, t.dosage_per_hectare, t.target_pest, t.eppo_crop_code, t.bbch_stage,
 			t.is_contractor, t.contractor_name, t.notes, t.created_at
@@ -1528,6 +2694,7 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 		JOIN plots p_lot ON t.plot_id = p_lot.id
 		JOIN operators o ON t.operator_id = o.id
 		LEFT JOIN sprayers s ON t.sprayer_id = s.id
+		LEFT JOIN tractors tr ON t.tractor_id = tr.id
 		JOIN pesticides pest ON t.registration_number = pest.registration_number
 		WHERE t.farm_id = $1
 	`
@@ -1572,6 +2739,7 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 		var sTime sql.NullString
 		var gsaa sql.NullString
 		var sBrand, sModel sql.NullString
+		var trBrand, trModel sql.NullString
 		var bbch sql.NullString
 		var contrName sql.NullString
 		var notes sql.NullString
@@ -1582,6 +2750,7 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 			&et.PlotName, &et.PlotCadastralSheet, &et.PlotCadastralParcel, &gsaa, &et.PlotAreaHectares,
 			&et.OperatorName, &et.OperatorLicense,
 			&sBrand, &sModel,
+			&trBrand, &trModel,
 			&et.PesticideName, &et.PesticideRegNum, &et.ActiveSubstances, &safetyIntervalDays,
 			&et.TotalQuantityUsed, &et.DosagePerHectare, &et.TargetPest, &et.EppoCropCode, &bbch,
 			&et.IsContractor, &contrName, &notes, &et.LoggedAt,
@@ -1600,6 +2769,9 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 
 		if sBrand.Valid && sModel.Valid {
 			et.SprayerBrandModel = sBrand.String + " " + sModel.String
+		}
+		if trBrand.Valid && trModel.Valid {
+			et.TractorBrandModel = trBrand.String + " " + trModel.String
 		}
 
 		// Apply compliance logic
@@ -1735,6 +2907,30 @@ func HandleTreatmentByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		// 2b. Check if the plot has a valid possession/lease contract at the time of treatment
+		var possessionType sql.NullString
+		var contractStart sql.NullTime
+		var contractEnd sql.NullTime
+		var plotName string
+		err = db.QueryRow("SELECT name, possession_type, contract_start_date, contract_end_date FROM plots WHERE id = $1", t.PlotID).Scan(&plotName, &possessionType, &contractStart, &contractEnd)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Plot not found")
+			return
+		}
+
+		if possessionType.Valid && (possessionType.String == "Affitto" || possessionType.String == "Comodato") {
+			if contractStart.Valid && treatDate.Before(contractStart.Time) {
+				writeError(w, http.StatusForbidden, fmt.Sprintf("CRITICAL COMPLIANCE VIOLATION: The lease contract for plot %s starts on %s. Cannot log treatment on %s.",
+					plotName, contractStart.Time.Format("2006-01-02"), t.TreatmentDate))
+				return
+			}
+			if contractEnd.Valid && treatDate.After(contractEnd.Time) {
+				writeError(w, http.StatusForbidden, fmt.Sprintf("CRITICAL COMPLIANCE VIOLATION: The lease contract for plot %s expired on %s. Cannot log treatment on %s.",
+					plotName, contractEnd.Time.Format("2006-01-02"), t.TreatmentDate))
+				return
+			}
+		}
+
 		// 3. Late recording warning
 		now := time.Now()
 		diff := now.Sub(treatDate)
@@ -1747,6 +2943,10 @@ func HandleTreatmentByID(w http.ResponseWriter, r *http.Request) {
 		if t.SprayerID != "" {
 			sID = t.SprayerID
 		}
+		var trID interface{} = nil
+		if t.TractorID != "" {
+			trID = t.TractorID
+		}
 		var sTime interface{} = nil
 		if t.StartTime != "" {
 			sTime = t.StartTime
@@ -1754,11 +2954,11 @@ func HandleTreatmentByID(w http.ResponseWriter, r *http.Request) {
 
 		_, err = db.Exec(`
 			UPDATE treatments SET
-				farm_id = $1, plot_id = $2, operator_id = $3, sprayer_id = $4, treatment_date = $5, start_time = $6, 
-				registration_number = $7, total_quantity_used = $8, dosage_per_hectare = $9, target_pest = $10, 
-				eppo_crop_code = $11, bbch_stage = $12, is_contractor = $13, contractor_name = $14, notes = $15
-			WHERE id = $16
-		`, t.FarmID, t.PlotID, t.OperatorID, sID, treatDate, sTime, t.RegistrationNumber, 
+				farm_id = $1, plot_id = $2, operator_id = $3, sprayer_id = $4, tractor_id = $5, treatment_date = $6, start_time = $7, 
+				registration_number = $8, total_quantity_used = $9, dosage_per_hectare = $10, target_pest = $11, 
+				eppo_crop_code = $12, bbch_stage = $13, is_contractor = $14, contractor_name = $15, notes = $16
+			WHERE id = $17
+		`, t.FarmID, t.PlotID, t.OperatorID, sID, trID, treatDate, sTime, t.RegistrationNumber, 
 			t.TotalQuantityUsed, t.DosagePerHectare, t.TargetPest, t.EppoCropCode, t.BbchStage, 
 			t.IsContractor, t.ContractorName, t.Notes, treatmentID)
 
@@ -1836,11 +3036,25 @@ func HandleFarmByID(w http.ResponseWriter, r *http.Request) {
 			address = &trimmedAddress
 		}
 
+		var sianLastSync *time.Time
+		if f.SianLastSync != "" {
+			t, err := time.Parse("2006-01-02 15:04:05", f.SianLastSync)
+			if err == nil {
+				sianLastSync = &t
+			} else {
+				t2, err2 := time.Parse(time.RFC3339, f.SianLastSync)
+				if err2 == nil {
+					sianLastSync = &t2
+				}
+			}
+		}
+
 		_, err = db.Exec(`
 			UPDATE farms 
-			SET company_name = $1, vat_number = $2, tax_code = $3, owner_name = $4, address = $5, municipality = $6, postal_code = $7, province = $8
-			WHERE id = $9
-		`, f.CompanyName, f.VatNumber, taxCode, f.OwnerName, address, f.Municipality, f.PostalCode, f.Province, farmID)
+			SET company_name = $1, vat_number = $2, tax_code = $3, owner_name = $4, address = $5, municipality = $6, postal_code = $7, province = $8,
+			    sian_status = $9, sian_last_sync = $10, pac_iban = $11, legal_representative = $12, rea_number = $13
+			WHERE id = $14
+		`, f.CompanyName, f.VatNumber, taxCode, f.OwnerName, address, f.Municipality, f.PostalCode, f.Province, f.SianStatus, sianLastSync, f.PacIban, f.LegalRepresentative, f.ReaNumber, farmID)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -1851,11 +3065,18 @@ func HandleFarmByID(w http.ResponseWriter, r *http.Request) {
 		var updatedFarm models.Farm
 		var taxCodeNull sql.NullString
 		var addressNull sql.NullString
+		var sianStatusNull sql.NullString
+		var sianLastSyncNull sql.NullTime
+		var pacIbanNull sql.NullString
+		var legalRepNull sql.NullString
+		var reaNumNull sql.NullString
+
 		err = db.QueryRow(`
-			SELECT id, company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, created_at 
+			SELECT id, company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, created_at, sian_status, sian_last_sync, pac_iban, legal_representative, rea_number 
 			FROM farms 
 			WHERE id = $1
-		`, farmID).Scan(&updatedFarm.ID, &updatedFarm.CompanyName, &updatedFarm.VatNumber, &taxCodeNull, &updatedFarm.OwnerName, &addressNull, &updatedFarm.Municipality, &updatedFarm.PostalCode, &updatedFarm.Province, &updatedFarm.CreatedAt)
+		`, farmID).Scan(&updatedFarm.ID, &updatedFarm.CompanyName, &updatedFarm.VatNumber, &taxCodeNull, &updatedFarm.OwnerName, &addressNull, &updatedFarm.Municipality, &updatedFarm.PostalCode, &updatedFarm.Province, &updatedFarm.CreatedAt,
+			&sianStatusNull, &sianLastSyncNull, &pacIbanNull, &legalRepNull, &reaNumNull)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -1868,6 +3089,21 @@ func HandleFarmByID(w http.ResponseWriter, r *http.Request) {
 		if addressNull.Valid {
 			updatedFarm.Address = addressNull.String
 		}
+		if sianStatusNull.Valid {
+			updatedFarm.SianStatus = sianStatusNull.String
+		}
+		if sianLastSyncNull.Valid {
+			updatedFarm.SianLastSync = sianLastSyncNull.Time.Format("2006-01-02 15:04:05")
+		}
+		if pacIbanNull.Valid {
+			updatedFarm.PacIban = pacIbanNull.String
+		}
+		if legalRepNull.Valid {
+			updatedFarm.LegalRepresentative = legalRepNull.String
+		}
+		if reaNumNull.Valid {
+			updatedFarm.ReaNumber = reaNumNull.String
+		}
 
 		writeJSON(w, http.StatusOK, updatedFarm)
 
@@ -1875,4 +3111,160 @@ func HandleFarmByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 	}
 }
+
+// WasteDisposals Handler - RBAC Protected
+func HandleWasteDisposals(w http.ResponseWriter, r *http.Request) {
+	db := database.DB
+	switch r.Method {
+	case http.MethodGet:
+		farmID := r.URL.Query().Get("farm_id")
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator", "read_only"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		var rows *sql.Rows
+		if farmID != "" {
+			rows, err = db.Query("SELECT id, farm_id, disposal_date, cer_code, waste_description, quantity, unit_of_measure, fir_number, carrier_name, disposal_site, notes, created_at FROM waste_disposals WHERE farm_id = $1 ORDER BY disposal_date DESC", farmID)
+		} else {
+			rows, err = db.Query("SELECT id, farm_id, disposal_date, cer_code, waste_description, quantity, unit_of_measure, fir_number, carrier_name, disposal_site, notes, created_at FROM waste_disposals ORDER BY disposal_date DESC")
+		}
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		defer rows.Close()
+
+		disposals := []models.WasteDisposal{}
+		for rows.Next() {
+			var wd models.WasteDisposal
+			var dispDate time.Time
+			var notes sql.NullString
+			err := rows.Scan(&wd.ID, &wd.FarmID, &dispDate, &wd.CerCode, &wd.WasteDescription, &wd.Quantity, &wd.UnitOfMeasure, &wd.FirNumber, &wd.CarrierName, &wd.DisposalSite, &notes, &wd.CreatedAt)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			wd.DisposalDate = dispDate.Format("2006-01-02")
+			wd.Notes = notes.String
+			disposals = append(disposals, wd)
+		}
+		writeJSON(w, http.StatusOK, disposals)
+
+	case http.MethodPost:
+		var wd models.WasteDisposal
+		if err := json.NewDecoder(r.Body).Decode(&wd); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+
+		if wd.FarmID == "" || wd.DisposalDate == "" || wd.CerCode == "" || wd.WasteDescription == "" || wd.Quantity <= 0 || wd.FirNumber == "" || wd.CarrierName == "" || wd.DisposalSite == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory waste disposal fields")
+			return
+		}
+
+		_, err := checkFarmAccess(r, wd.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		dispDate, err := time.Parse("2006-01-02", wd.DisposalDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid disposal date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		err = db.QueryRow(`
+			INSERT INTO waste_disposals (farm_id, disposal_date, cer_code, waste_description, quantity, unit_of_measure, fir_number, carrier_name, disposal_site, notes)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			RETURNING id, created_at
+		`, wd.FarmID, dispDate, wd.CerCode, wd.WasteDescription, wd.Quantity, wd.UnitOfMeasure, wd.FirNumber, wd.CarrierName, wd.DisposalSite, wd.Notes).Scan(&wd.ID, &wd.CreatedAt)
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, wd)
+
+	case http.MethodPut:
+		var wd models.WasteDisposal
+		if err := json.NewDecoder(r.Body).Decode(&wd); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+
+		if wd.ID == "" || wd.FarmID == "" || wd.DisposalDate == "" || wd.CerCode == "" || wd.WasteDescription == "" || wd.Quantity <= 0 || wd.FirNumber == "" || wd.CarrierName == "" || wd.DisposalSite == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory waste disposal fields")
+			return
+		}
+
+		_, err := checkFarmAccess(r, wd.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		dispDate, err := time.Parse("2006-01-02", wd.DisposalDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid disposal date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		_, err = db.Exec(`
+			UPDATE waste_disposals 
+			SET disposal_date = $1, cer_code = $2, waste_description = $3, quantity = $4, unit_of_measure = $5, fir_number = $6, carrier_name = $7, disposal_site = $8, notes = $9
+			WHERE id = $10 AND farm_id = $11
+		`, dispDate, wd.CerCode, wd.WasteDescription, wd.Quantity, wd.UnitOfMeasure, wd.FirNumber, wd.CarrierName, wd.DisposalSite, wd.Notes, wd.ID, wd.FarmID)
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, wd)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		farmID := r.URL.Query().Get("farm_id")
+		if id == "" || farmID == "" {
+			writeError(w, http.StatusBadRequest, "Missing id or farm_id parameter")
+			return
+		}
+
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		_, err = db.Exec("DELETE FROM waste_disposals WHERE id = $1 AND farm_id = $2", id, farmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
 

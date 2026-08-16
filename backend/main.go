@@ -7,6 +7,7 @@ import (
 
 	"agrireg/backend/database"
 	"agrireg/backend/handlers"
+	"agrireg/backend/storage"
 )
 
 func main() {
@@ -18,6 +19,11 @@ func main() {
 		log.Fatalf("Database initialization failed: %v", err)
 	}
 	defer db.Close()
+
+	// 1b. Initialize File Storage
+	if err := storage.InitStorage(); err != nil {
+		log.Fatalf("Storage initialization failed: %v", err)
+	}
 
 	// 2. Setup router (using Go 1.22+ enhanced ServeMux router syntax)
 	mux := http.NewServeMux()
@@ -56,14 +62,28 @@ func main() {
 	
 	mux.HandleFunc("GET /api/v1/operators", protect(handlers.HandleOperators))
 	mux.HandleFunc("POST /api/v1/operators", protect(handlers.HandleOperators))
+	mux.HandleFunc("PUT /api/v1/operators", protect(handlers.HandleOperators))
+	mux.HandleFunc("DELETE /api/v1/operators", protect(handlers.HandleOperators))
 	
 	mux.HandleFunc("GET /api/v1/sprayers", protect(handlers.HandleSprayers))
 	mux.HandleFunc("POST /api/v1/sprayers", protect(handlers.HandleSprayers))
+	mux.HandleFunc("PUT /api/v1/sprayers", protect(handlers.HandleSprayers))
+	mux.HandleFunc("DELETE /api/v1/sprayers", protect(handlers.HandleSprayers))
+
+	mux.HandleFunc("GET /api/v1/tractors", protect(handlers.HandleTractors))
+	mux.HandleFunc("POST /api/v1/tractors", protect(handlers.HandleTractors))
+	mux.HandleFunc("PUT /api/v1/tractors", protect(handlers.HandleTractors))
+	mux.HandleFunc("DELETE /api/v1/tractors", protect(handlers.HandleTractors))
 	
 	mux.HandleFunc("GET /api/v1/plots", protect(handlers.HandlePlots))
 	mux.HandleFunc("POST /api/v1/plots", protect(handlers.HandlePlots))
 	mux.HandleFunc("PUT /api/v1/plots", protect(handlers.HandlePlots))
 	mux.HandleFunc("DELETE /api/v1/plots", protect(handlers.HandlePlots))
+	
+	mux.HandleFunc("GET /api/v1/plots/crops", protect(handlers.HandlePlotCrops))
+	mux.HandleFunc("POST /api/v1/plots/crops", protect(handlers.HandlePlotCrops))
+	mux.HandleFunc("PUT /api/v1/plots/crops", protect(handlers.HandlePlotCrops))
+	mux.HandleFunc("DELETE /api/v1/plots/crops", protect(handlers.HandlePlotCrops))
 
 	// Pesticides and Barcodes Lookup (Protected & Licensed)
 	mux.HandleFunc("GET /api/v1/pesticides", protect(handlers.HandlePesticides))
@@ -78,6 +98,20 @@ func main() {
 	// Purchase Invoices (Protected & Licensed)
 	mux.HandleFunc("GET /api/v1/purchases", protect(handlers.HandlePurchases))
 	mux.HandleFunc("POST /api/v1/purchases", protect(handlers.HandlePurchases))
+	mux.HandleFunc("PUT /api/v1/purchases", protect(handlers.HandlePurchases))
+	mux.HandleFunc("DELETE /api/v1/purchases", protect(handlers.HandlePurchases))
+
+	// Waste Disposals Register (FIR) (Protected & Licensed)
+	mux.HandleFunc("GET /api/v1/waste-disposals", protect(handlers.HandleWasteDisposals))
+	mux.HandleFunc("POST /api/v1/waste-disposals", protect(handlers.HandleWasteDisposals))
+	mux.HandleFunc("PUT /api/v1/waste-disposals", protect(handlers.HandleWasteDisposals))
+	mux.HandleFunc("DELETE /api/v1/waste-disposals", protect(handlers.HandleWasteDisposals))
+
+	// SIAN/Fascicolo Aziendale Integration (Protected & Licensed)
+	mux.HandleFunc("POST /api/v1/sian/import-pdf", protect(handlers.HandleSIANImportPDF))
+	mux.HandleFunc("POST /api/v1/sian/confirm-sync", protect(handlers.HandleSIANConfirmSync))
+	mux.HandleFunc("GET /api/v1/sian/imports", protect(handlers.HandleSIANListImports))
+	mux.HandleFunc("GET /api/v1/sian/export/gsaa", protect(handlers.HandleSIANExportGSAA))
 
 	// Pesticide Treatment Log (Campania Journal) (Protected & Licensed)
 	mux.HandleFunc("GET /api/v1/treatments", protect(handlers.HandleTreatments))
@@ -89,6 +123,10 @@ func main() {
 	mux.HandleFunc("GET /api/v1/eppo/count", protect(handlers.HandleEPPOCount))
 	mux.HandleFunc("POST /api/v1/eppo/import", protect(handlers.HandleEPPOImport))
 	mux.HandleFunc("GET /api/v1/eppo/metadata", protect(handlers.HandleEPPOMetadata))
+
+	// --- File Storage Endpoints (Protected & Licensed) ---
+	mux.HandleFunc("POST /api/v1/storage/upload", protect(handlers.HandleStorageUpload))
+	mux.HandleFunc("GET /api/v1/storage/url", protect(handlers.HandleGetStorageURL))
 
 
 

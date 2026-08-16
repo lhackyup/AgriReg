@@ -5,25 +5,39 @@ import (
 )
 
 type Farm struct {
-	ID           string    `json:"id"`
-	CompanyName  string    `json:"company_name"`
-	VatNumber    string    `json:"vat_number"`
-	TaxCode      string    `json:"tax_code"`
-	OwnerName    string    `json:"owner_name"`
-	Address      string    `json:"address"`
-	Municipality string    `json:"municipality"`
-	PostalCode   string    `json:"postal_code"`
-	Province     string    `json:"province"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID                  string    `json:"id"`
+	CompanyName         string    `json:"company_name"`
+	VatNumber           string    `json:"vat_number"`
+	TaxCode             string    `json:"tax_code"`
+	OwnerName           string    `json:"owner_name"`
+	Address             string    `json:"address"`
+	Municipality        string    `json:"municipality"`
+	PostalCode          string    `json:"postal_code"`
+	Province            string    `json:"province"`
+	SianStatus          string    `json:"sian_status,omitempty"`
+	SianLastSync        string    `json:"sian_last_sync,omitempty"`
+	PacIban             string    `json:"pac_iban,omitempty"`
+	LegalRepresentative string    `json:"legal_representative,omitempty"`
+	ReaNumber           string    `json:"rea_number,omitempty"`
+	CreatedAt           time.Time `json:"created_at"`
 }
 
 type Operator struct {
-	ID                     string    `json:"id"`
-	FarmID                 string    `json:"farm_id"`
-	Name                   string    `json:"name"`
-	LicenseNumber          string    `json:"license_number"`
-	LicenseExpirationDate  string    `json:"license_expiration_date"` // YYYY-MM-DD
-	CreatedAt              time.Time `json:"created_at"`
+	ID                         string    `json:"id"`
+	FarmID                     string    `json:"farm_id"`
+	Name                       string    `json:"name"`
+	LicenseNumber              string    `json:"license_number"`
+	LicenseExpirationDate      string    `json:"license_expiration_date"` // YYYY-MM-DD
+	FiscalCode                 string    `json:"fiscal_code"`
+	PhoneNumber                string    `json:"phone_number"`
+	Email                      string    `json:"email"`
+	OperatorType               string    `json:"operator_type"` // titolare, dipendente, collaboratore, contoterzista
+	LicenseIssuanceDate        string    `json:"license_issuance_date,omitempty"` // YYYY-MM-DD
+	LicenseAttachmentPath      string    `json:"license_attachment_path,omitempty"`
+	MedicalExpirationDate      string    `json:"medical_expiration_date,omitempty"` // YYYY-MM-DD
+	SafetyCourseExpirationDate string    `json:"safety_course_expiration_date,omitempty"` // YYYY-MM-DD
+	IsActive                   bool      `json:"is_active"`
+	CreatedAt                  time.Time `json:"created_at"`
 }
 
 type Sprayer struct {
@@ -33,20 +47,69 @@ type Sprayer struct {
 	Model               string    `json:"model"`
 	LastCalibrationDate string    `json:"last_calibration_date"` // YYYY-MM-DD
 	AverageWaterVolume  float64   `json:"average_water_volume"`  // liters/ha
+	SprayerType         string    `json:"sprayer_type"`
+	TankCapacityLiters  float64   `json:"tank_capacity_liters"`
+	SerialNumber        string    `json:"serial_number"`
+	CalibrationCertificateNum string `json:"calibration_certificate_num"`
+	NextCalibrationDate string    `json:"next_calibration_date"` // YYYY-MM-DD
 	CreatedAt           time.Time `json:"created_at"`
 }
 
+type Tractor struct {
+	ID                       string    `json:"id"`
+	FarmID                   string    `json:"farm_id"`
+	Brand                    string    `json:"brand"`
+	Model                    string    `json:"model"`
+	LicensePlate             string    `json:"license_plate"`
+	SerialNumber             string    `json:"serial_number"`
+	Year                     int       `json:"year"`
+	PowerHP                  float64   `json:"power_hp"`
+	TractionType             string    `json:"traction_type"`
+	FuelType                 string    `json:"fuel_type"`
+	HourlyConsumption        float64   `json:"hourly_consumption"`
+	InsuranceExpirationDate  string    `json:"insurance_expiration_date"` // YYYY-MM-DD
+	LastRevisionDate         string    `json:"last_revision_date"`        // YYYY-MM-DD
+	NextRevisionDate         string    `json:"next_revision_date"`        // YYYY-MM-DD
+	UmaCode                  string    `json:"uma_code"`
+	WorkingHours             float64   `json:"working_hours"`
+	LastServiceHours         float64   `json:"last_service_hours"`
+	NextServiceHours         float64   `json:"next_service_hours"`
+	Status                   string    `json:"status"`
+	CreatedAt                time.Time `json:"created_at"`
+}
+
 type Plot struct {
-	ID              string    `json:"id"`
-	FarmID          string    `json:"farm_id"`
-	GsaaCode        string    `json:"gsaa_code"`
-	Name            string    `json:"name"`
-	Municipality    string    `json:"municipality"`
-	CadastralSheet  string    `json:"cadastral_sheet"`
-	CadastralParcel string    `json:"cadastral_parcel"`
-	AreaHectares    float64   `json:"area_hectares"`
-	WKTGeom         string    `json:"wkt_geom,omitempty"` // Well-Known Text representation of the polygon (e.g. POLYGON((...)))
-	CreatedAt       time.Time `json:"created_at"`
+	ID                         string    `json:"id"`
+	FarmID                     string    `json:"farm_id"`
+	GsaaCode                   string    `json:"gsaa_code"`
+	Name                       string    `json:"name"`
+	Municipality               string    `json:"municipality"`
+	CadastralSheet             string    `json:"cadastral_sheet"`
+	CadastralParcel            string    `json:"cadastral_parcel"`
+	AreaHectares               float64   `json:"area_hectares"`
+	SoilType                   string    `json:"soil_type"`
+	IrrigationType             string    `json:"irrigation_type"`
+	CultivationRegime          string    `json:"cultivation_regime"`
+	IsNitrateVulnerable        bool      `json:"is_nitrate_vulnerable"`
+	PossessionType             string    `json:"possession_type,omitempty"`
+	ContractRegistrationNumber string    `json:"contract_registration_number,omitempty"`
+	ContractStartDate          string    `json:"contract_start_date,omitempty"`
+	ContractEndDate            string    `json:"contract_end_date,omitempty"`
+	WKTGeom                    string    `json:"wkt_geom,omitempty"` // Well-Known Text representation of the polygon (e.g. POLYGON((...)))
+	CreatedAt                  time.Time `json:"created_at"`
+}
+
+type PlotCrop struct {
+	ID           string    `json:"id"`
+	PlotID       string    `json:"plot_id"`
+	CropName     string    `json:"crop_name"`
+	CropEPPOCode string    `json:"crop_eppo_code"`
+	AreaHectares float64   `json:"area_hectares"`
+	SowingDate   string    `json:"sowing_date"`            // YYYY-MM-DD
+	HarvestDate  string    `json:"harvest_date,omitempty"` // YYYY-MM-DD
+	Status       string    `json:"status"`                 // active, harvested
+	WKTGeom      string    `json:"wkt_geom,omitempty"`     // Well-Known Text representation of the polygon (e.g. POLYGON((...)))
+	CreatedAt    time.Time `json:"created_at"`
 }
 
 type Pesticide struct {
@@ -75,6 +138,9 @@ type Purchase struct {
 	PurchasedQuantity  float64   `json:"purchased_quantity"`
 	InvoiceNumber      string    `json:"invoice_number"`
 	InvoiceAttachment  string    `json:"invoice_attachment_path"`
+	Status             string    `json:"status"` // 'in_stock', 'removed', 'disposed'
+	ExpirationDate     string    `json:"expiration_date"` // YYYY-MM-DD
+	DischargeDate      string    `json:"discharge_date"`  // YYYY-MM-DD
 	CreatedAt          time.Time `json:"created_at"`
 }
 
@@ -84,6 +150,7 @@ type Treatment struct {
 	PlotID                   string    `json:"plot_id"`
 	OperatorID               string    `json:"operator_id"`
 	SprayerID                string    `json:"sprayer_id"`
+	TractorID                string    `json:"tractor_id"`
 	TreatmentDate            string    `json:"treatment_date"` // YYYY-MM-DD
 	StartTime                string    `json:"start_time"`     // HH:MM
 	RegistrationNumber       int       `json:"registration_number"`
@@ -99,9 +166,10 @@ type Treatment struct {
 	CreatedAt                time.Time `json:"created_at"`
 	
 	// Virtual fields for validation alerts
-	AlertLicenseExpired bool   `json:"alert_license_expired,omitempty"`
-	AlertLateRecording  bool   `json:"alert_late_recording,omitempty"`
-	SafeHarvestDate     string `json:"safe_harvest_date,omitempty"` // TreatmentDate + safety_interval_days
+	AlertLicenseExpired    bool   `json:"alert_license_expired,omitempty"`
+	AlertLateRecording     bool   `json:"alert_late_recording,omitempty"`
+	AlertInvalidPossession bool   `json:"alert_invalid_possession,omitempty"`
+	SafeHarvestDate        string `json:"safe_harvest_date,omitempty"` // TreatmentDate + safety_interval_days
 }
 
 type User struct {
@@ -147,4 +215,31 @@ type LicenseStatusResponse struct {
 	LicenseKey  string    `json:"license_key"`
 	Status      string    `json:"status"`
 	LastChecked time.Time `json:"last_checked"`
+}
+
+type WasteDisposal struct {
+	ID               string    `json:"id"`
+	FarmID           string    `json:"farm_id"`
+	DisposalDate     string    `json:"disposal_date"` // YYYY-MM-DD
+	CerCode          string    `json:"cer_code"`      // e.g. 15 01 10*
+	WasteDescription string    `json:"waste_description"`
+	Quantity         float64   `json:"quantity"`
+	UnitOfMeasure    string    `json:"unit_of_measure"` // kg, liters, etc.
+	FirNumber        string    `json:"fir_number"`
+	CarrierName      string    `json:"carrier_name"`
+	DisposalSite     string    `json:"disposal_site"`
+	Notes            string    `json:"notes"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
+type SianImport struct {
+	ID                  string    `json:"id"`
+	FarmID              string    `json:"farm_id"`
+	ImportedBy          string    `json:"imported_by"`
+	Filename            string    `json:"filename"`
+	FileSize            int64     `json:"file_size"`
+	ParsedPlotsCount    int       `json:"parsed_plots_count"`
+	ParsedTractorsCount int       `json:"parsed_tractors_count"`
+	PdfFilePath         string    `json:"pdf_file_path"`
+	CreatedAt           time.Time `json:"created_at"`
 }

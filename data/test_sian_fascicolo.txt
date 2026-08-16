@@ -1,0 +1,74 @@
+SISTEMA INFORMATIVO AGRICOLO NAZIONALE (SIAN)
+ORGANISMO PAGATORE NAZIONALE - AGEA
+VISURA DEL FASCICOLO AZIENDALE ELETTRONICO
+
+================================================================================
+1. DATI IDENTIFICATIVI DELL'AZIENDA
+================================================================================
+Denominazione Impresa: AZIENDA AGRICOLA BELLA VISTA DI MARIO ROSSI
+Codice Fiscale / CUAA: RSSMRA80A01H501U
+Partita IVA / P.IVA: 01234567890
+Legal Representative: ROSSI MARIO
+Sede Legale: VIA CHIANTIGIANA 42, 50022 GREVE IN CHIANTI (FI)
+IBAN di accredito PAC: IT99C1234567890123456789012
+Stato Fascicolo: VALIDATO
+
+================================================================================
+2. CONSISTENZA TERRITORIALE (PIANO COLTURALE GRAFICO - GSAA)
+================================================================================
+Di seguito sono elencate le particelle catastali condotte dall'azienda:
+
+- Terreno 1: Comune di Greve in Chianti (FI)
+  Foglio 12, Particella 456
+  Superficie catastale: 1,2345 ha
+  Titolo di Conduzione: PROPRIETA
+  Coltura: Vigneto DOCG Chianti Classico
+
+- Terreno 2: Comune di Greve in Chianti (FI)
+  Fg. 12, Particella 789
+  Superficie catastale: 0,8500 ha
+  Titolo di Conduzione: AFFITTO
+  Registrazione contratto Agenzia delle Entrate: N. 82736 Serie 3T del 10/01/2025
+  Coltura: Oliveto - Olio DOP
+
+- Terreno 3: Comune di Greve in Chianti (FI)
+  Fg 15, P.lla 112
+  Superficie catastale: 25000 mq
+  Titolo di Conduzione: COMODATO
+  Registrazione contratto Agenzia delle Entrate: N. 1129A Serie 4 del 15/02/2025
+  Coltura: Seminativo (Orzo)
+
+- Terreno 4: Comune di Greve in Chianti (FI)
+  Mappale 14/220
+  Superficie catastale: 0,4500 ha
+  Titolo di Conduzione: PROPRIETA
+  Coltura: Pascolo permanente
+
+================================================================================
+3. CONSISTENZA MACCHINE E ATTREZZATURE (UMA - UTENTI MOTORI AGRICOLI)
+================================================================================
+Macchinari iscritti all'UMA per il gasolio agricolo agevolato:
+
+1. Trattore Agricolo gommato
+   Marca: FIAT
+   Modello: 640
+   Targa: AA120B
+   N. Telaio: F640A87261
+   Alimentazione: Gasolio
+
+2. Trattore Agricolo gommato
+   Marca: JOHN DEERE
+   Modello: 6120
+   Targa: RO456AB
+   Telaio: JD6120X982736
+   Alimentazione: Gasolio
+
+3. Attrezzatura - Irroratrice a barra trainata
+   Marca: SAME
+   Modello: Barra 12m
+   Targa: VE112A
+   N. Ser: S332112
+
+================================================================================
+Fine del documento - Generato per test di importazione AgriReg.
+================================================================================

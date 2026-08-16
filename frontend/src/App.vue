@@ -22,9 +22,11 @@ const translations = {
     tabDashboard: 'Dashboard',
     tabTreatments: 'Treatment Log',
     tabInventory: 'Inventory & Stock',
+    tabWasteDisposals: 'Waste Disposal (FIR)',
     tabMasterData: 'Master Data',
     tabSettings: 'Data Import',
     tabAdmin: 'Settings',
+    tabSian: 'Fascicolo SIAN',
     adminTitle: 'Settings',
     adminSubtitle: 'Manage active farm profile and user permissions',
     usersTitle: 'User & Permissions Management',
@@ -93,7 +95,7 @@ const translations = {
     inventorySubtitle: 'Track purchases, invoices, and bind barcodes',
     btnScanBarcode: 'Scan Bottle Barcode',
     btnLogPurchase: 'Log Purchase',
-    recentPurchases: 'Recent Purchases',
+    recentPurchases: 'Warehouse Stock',
     colInvoiceNum: 'Invoice Number',
     noPurchasesYet: 'No purchases logged yet.',
     mapBarcodeManually: 'Map Barcode',
@@ -102,6 +104,18 @@ const translations = {
     typeBrandPlaceholder: 'Type commercial name...',
     selectedLabel: 'Selected:',
     btnSaveAssociation: 'Save Association',
+    statusInStock: 'In Stock',
+    statusRemoved: 'Discharged',
+    statusDisposed: 'Empty for disposal',
+    colStatus: 'Status',
+    colExpiration: 'Expiration Date',
+    colEarliestExpiration: 'Earliest Expiry',
+    statusExpired: 'Expired',
+    statusExpiringSoon: 'Expiring Soon',
+    activeStockTitle: 'Active Stock in Warehouse',
+    activeStockSubtitle: 'Total quantities currently available in storage',
+    colBatches: 'Active Batches',
+    noActiveStock: 'No pesticide products currently in stock.',
 
     // Master Data
     masterDataTitle: 'Master Data Management',
@@ -117,6 +131,23 @@ const translations = {
     sprayersLabel: 'Sprayers',
     lastCalibrationLabel: 'Last calibration:',
     avgVolumeLabel: 'Avg Volume:',
+    fieldFiscalCode: 'Fiscal Code',
+    fieldPhoneNumber: 'Phone Number',
+    fieldEmail: 'Email Address',
+    fieldOperatorType: 'Operator Type',
+    fieldLicenseIssuance: 'License Issuance Date',
+    fieldLicenseAttachment: 'License File/URL',
+    fieldMedicalExp: 'Medical Exam Expiry',
+    fieldSafetyCourseExp: 'Safety Course Expiry',
+    fieldIsActive: 'Active Status',
+    statusActive: 'Active',
+    statusInactive: 'Inactive',
+    typeTitolare: 'Owner',
+    typeDipendente: 'Employee',
+    typeCollaboratore: 'Family Collaborator',
+    typeContoterzista: 'External Contractor',
+    searchOperatorPlaceholder: 'Search operators by name, license, tax code...',
+    searchPlotPlaceholder: 'Search land plots by name, sheet, parcel, GSAA...',
 
     // Settings
     settingsTitle: 'Data Imports',
@@ -190,6 +221,11 @@ const translations = {
     modalPurchaseTitle: 'Record Pesticide Purchase',
     modalTreatmentTitle: 'Log Pesticide Treatment',
     modalBarcodeTitle: 'Scan Pesticide Barcode',
+    btnDrawOnMap: 'Draw on Map',
+    modalDrawTitle: 'Draw Boundaries',
+    btnApply: 'Apply',
+    drawInstruction: 'Click on the map to place polygon vertices. Click the first vertex to close it.',
+    drawCropInstruction: 'Draw the crop boundaries keeping inside the dashed gray plot boundaries.',
     
     // Buttons
     btnCancel: 'Cancel',
@@ -201,6 +237,60 @@ const translations = {
     btnCheckBarcode: 'Check Barcode',
     btnDelete: 'Delete',
     confirmDeleteTreatment: 'Are you sure you want to delete this treatment?',
+    confirmDeleteOperator: 'Are you sure you want to delete this operator?',
+    confirmDeleteSprayer: 'Are you sure you want to delete this sprayer?',
+    confirmDeleteTractor: 'Are you sure you want to delete this tractor?',
+    modalOperatorEditTitle: 'Edit Operator',
+    modalSprayerEditTitle: 'Edit Sprayer',
+    modalTractorTitle: 'Add Tractor',
+    modalTractorEditTitle: 'Edit Tractor',
+    tractorsLabel: 'Tractors',
+    fieldTractorEquip: 'Tractor',
+    fieldTractorNone: 'None / Hand pushed',
+    formAlertTractorInsurance: '🚨 CRITICAL WARNING: Selected tractor insurance expired on {date}!',
+    formAlertTractorRevision: '🚨 CRITICAL WARNING: Selected tractor revision expired on {date}!',
+    fieldTractorBrand: 'Brand *',
+    fieldTractorModel: 'Model *',
+    fieldTractorLicensePlate: 'License Plate',
+    fieldTractorSerialNumber: 'Serial Number',
+    fieldTractorYear: 'Year',
+    fieldTractorPowerHP: 'Power (HP)',
+    fieldTractorTractionType: 'Traction Type',
+    fieldTractorFuelType: 'Fuel Type',
+    fieldTractorHourlyConsumption: 'Hourly Consumption (l/h)',
+    fieldTractorUmaCode: 'UMA Code',
+    fieldTractorWorkingHours: 'Working Hours',
+    fieldTractorLastServiceHours: 'Last Service Hours',
+    fieldTractorNextServiceHours: 'Next Service Hours',
+    fieldTractorStatus: 'Status',
+    fieldTractorInsuranceDate: 'Insurance Expiration Date',
+    fieldTractorRevisionDate: 'Next Revision Date',
+    fieldTractorLastRevisionDate: 'Last Revision Date',
+    colSoilType: 'Soil Type',
+    colIrrigationType: 'Irrigation',
+    colCultivationRegime: 'Cultivation Regime',
+    colNitrateVulnerable: 'Nitrate Vulnerable (ZVN)',
+    labelZvnYes: 'Vulnerable (ZVN)',
+    labelZvnNo: 'Not Vulnerable',
+    labelSoilType: 'Soil Type',
+    labelIrrigationType: 'Irrigation Type',
+    labelCultivationRegime: 'Cultivation Regime',
+    labelNitrateVulnerable: 'Nitrate Vulnerable Zone',
+    plotsFreeArea: 'Free Area',
+    tabCrops: 'Crops / Cultivations',
+    btnCropsManage: 'Manage Crops',
+    modalCropTitle: 'Add Crop',
+    modalCropEditTitle: 'Edit Crop',
+    fieldCropName: 'Crop Name',
+    fieldCropEPPO: 'EPPO Code',
+    fieldCropArea: 'Area (hectares)',
+    fieldSowingDate: 'Sowing/Planting Date (Optional)',
+    fieldHarvestDate: 'Harvest Date',
+    fieldCropStatus: 'Status',
+    statusActive: 'Active',
+    statusHarvested: 'Harvested',
+    confirmDeleteCrop: 'Are you sure you want to delete this crop cycle?',
+    errPlotAreaExceeded: 'Insufficient free area on this plot!',
     successTreatmentDeleted: 'Treatment deleted successfully!',
     successTreatmentUpdated: 'Treatment updated successfully!',
 
@@ -219,6 +309,7 @@ const translations = {
     errPesticideNotFound: 'Pesticide not found in reference database',
     errRevokedBlocked: 'CRITICAL: Revoked pesticides cannot be applied!',
     errLicenseExpired: 'CRITICAL: Operators with expired license cannot perform treatments!',
+    errSprayerCalibrationExpired: 'COMPLIANCE ERROR: Sprayers with expired calibration cannot be used for treatments!',
     errGenericApi: 'API Request failed',
     warnLateRecord: 'Warning: Treatment recorded late. Delay: {days} days (> 30 days limit)',
     successImport: 'Successfully imported {count} pesticides from Open Data!',
@@ -230,6 +321,8 @@ const translations = {
     // Warnings in treatment form
     formAlertRevoked: '🚨 CRITICAL WARNING: The selected pesticide was revoked on {date}. You cannot record treatments with banned products.',
     formAlertLicense: '🚨 CRITICAL WARNING: Operator {name}\'s patentino expired on {date}. Cannot execute treatments.',
+    formAlertSprayerCalibration: '🚨 CRITICAL WARNING: The selected sprayer calibration expired on {date}. Cannot execute treatments.',
+    formAlertSprayerCalibrationWarning: '⚠️ WARNING: The selected sprayer calibration is expiring soon on {date}.',
     formAlertLate: '⚠️ Legal Alert: This treatment date is older than 30 days. Late recording will be flagged in the registry.',
     formAlertCarenza: 'ℹ️ PHI Safety: Product requires a safety waiting period of {days} days. Earliest safe harvest: {date}.',
 
@@ -249,6 +342,16 @@ const translations = {
     fieldModel: 'Model *',
     fieldLastCalibration: 'Last Calibration Date *',
     fieldAvgVolume: 'Avg Spraying Volume (liters/ha)',
+    fieldSprayerType: 'Sprayer Type *',
+    fieldTankCapacity: 'Tank Capacity (liters) *',
+    fieldSerialNumber: 'Serial Number / Registration Plate *',
+    fieldCalibrationCertificate: 'Calibration Certificate Number *',
+    fieldNextCalibration: 'Next Calibration Expiry Date *',
+    colSprayerType: 'Type',
+    colTankCapacity: 'Capacity',
+    colSerialNumber: 'Serial Num.',
+    colCalibrationCertificate: 'Certificate',
+    colNextCalibration: 'Next Calibration',
     fieldInternalName: 'Internal Name * (e.g. Vigna Nuova)',
     fieldPlotPlaceholder: 'Plot nickname...',
     fieldGsaaCode: 'GSAA Code (Geospatial Aid Application code)',
@@ -304,7 +407,19 @@ const translations = {
     barcodeImporterTitle: 'Barcode Mappings Importer (CSV)',
     barcodeImporterDesc: 'Upload a CSV file containing barcode (EAN-13) mappings to official registration numbers. The CSV file must contain at least "barcode" and "registration_number" headers.',
     btnUploadBarcodeCSV: 'Select Barcode CSV File',
-    btnDownloadExample: 'Download Example Template (CSV)'
+    btnDownloadExample: 'Download Example Template (CSV)',
+    complianceAlertsTitle: 'Compliance Calendar & Alerts',
+    complianceAlertsSubtitle: 'Pending compliance checks on operators, sprayers, tractors, and stock.',
+    noComplianceAlerts: 'All compliance checks passed. No alerts detected!',
+    categoryTractor: 'Tractor',
+    categoryOperator: 'Operator',
+    categorySprayer: 'Sprayer',
+    categoryStock: 'Inventory / Product',
+    actionResolve: 'Resolve ➔',
+    alertTypeExpired: 'EXPIRED',
+    alertTypeWarning: 'WARNING',
+    btnDisposeStock: 'Dispose stock',
+    btnDisposeStockTooltip: 'Log waste disposal for this empty container'
   },
   it: {
     appName: 'AgriReg',
@@ -317,9 +432,11 @@ const translations = {
     tabDashboard: 'Cruscotto',
     tabTreatments: 'Registro Trattamenti',
     tabInventory: 'Inventario e Scorte',
+    tabWasteDisposals: 'Registro Rifiuti (FIR)',
     tabMasterData: 'Anagrafiche',
     tabSettings: 'Importazione Dati',
     tabAdmin: 'Impostazioni',
+    tabSian: 'Fascicolo SIAN',
     adminTitle: 'Impostazioni',
     adminSubtitle: 'Gestisci il profilo dell\'azienda attiva e i permessi degli utenti',
     usersTitle: 'Gestione Utenti e Permessi',
@@ -388,7 +505,7 @@ const translations = {
     inventorySubtitle: 'Traccia gli acquisti, le fatture e associa i codici a barre',
     btnScanBarcode: 'Scansiona Barcode Flacone',
     btnLogPurchase: 'Registra Acquisto',
-    recentPurchases: 'Acquisti Recenti',
+    recentPurchases: 'Scorte in Magazzino',
     colInvoiceNum: 'Numero Fattura',
     noPurchasesYet: 'Nessun acquisto registrato.',
     mapBarcodeManually: 'Associa Barcode',
@@ -397,6 +514,18 @@ const translations = {
     typeBrandPlaceholder: 'Digita il nome commerciale...',
     selectedLabel: 'Selezionato:',
     btnSaveAssociation: 'Salva Associazione',
+    statusInStock: 'In magazzino',
+    statusRemoved: 'Uscito dal magazzino',
+    statusDisposed: 'Vuoto a smaltire',
+    colStatus: 'Stato',
+    colExpiration: 'Data di Scadenza',
+    colEarliestExpiration: 'Scadenza più vicina',
+    statusExpired: 'Scaduto',
+    statusExpiringSoon: 'In Scadenza',
+    activeStockTitle: 'Scorte Attive in Magazzino',
+    activeStockSubtitle: 'Quantità totali attualmente disponibili per i trattamenti',
+    colBatches: 'Lotti Attivi',
+    noActiveStock: 'Nessun fitofarmaco attualmente disponibile in magazzino.',
 
     // Master Data
     masterDataTitle: 'Gestione Anagrafiche di Base',
@@ -412,6 +541,23 @@ const translations = {
     sprayersLabel: 'Attrezzature (Irroratrici)',
     lastCalibrationLabel: 'Ultima Taratura:',
     avgVolumeLabel: 'Volume Medio:',
+    fieldFiscalCode: 'Codice Fiscale',
+    fieldPhoneNumber: 'Numero di Telefono',
+    fieldEmail: 'Indirizzo Email',
+    fieldOperatorType: 'Tipo Operatore',
+    fieldLicenseIssuance: 'Data Rilascio Patentino',
+    fieldLicenseAttachment: 'Allegato Patentino (File/URL)',
+    fieldMedicalExp: 'Scadenza Visita Medica',
+    fieldSafetyCourseExp: 'Scadenza Corso Sicurezza',
+    fieldIsActive: 'Operatore Attivo',
+    statusActive: 'Attivo',
+    statusInactive: 'Non Attivo',
+    typeTitolare: 'Titolare',
+    typeDipendente: 'Dipendente',
+    typeCollaboratore: 'Coadiuvante Familiare',
+    typeContoterzista: 'Contoterzista',
+    searchOperatorPlaceholder: 'Cerca operatori per nome, patentino, codice fiscale...',
+    searchPlotPlaceholder: 'Cerca lotti di terreno per nome, foglio, mappale, GSAA...',
 
     // Settings
     settingsTitle: 'Importazione Dati',
@@ -485,6 +631,11 @@ const translations = {
     modalPurchaseTitle: 'Registra Acquisto Fitosanitario',
     modalTreatmentTitle: 'Registra Trattamento Fitosanitario',
     modalBarcodeTitle: 'Scansiona Codice a Barre',
+    btnDrawOnMap: 'Disegna su Mappa',
+    modalDrawTitle: 'Disegna Confini',
+    btnApply: 'Applica',
+    drawInstruction: 'Fai clic sulla mappa per posizionare i vertici del poligono. Fai clic sul primo vertice per chiuderlo.',
+    drawCropInstruction: 'Disegna i confini della coltura rimanendo all\'interno dei confini tratteggiati in grigio del lotto.',
     
     // Buttons
     btnCancel: 'Annulla',
@@ -496,6 +647,60 @@ const translations = {
     btnCheckBarcode: 'Verifica Codice',
     btnDelete: 'Elimina',
     confirmDeleteTreatment: 'Sei sicuro di voler eliminare questo trattamento?',
+    confirmDeleteOperator: 'Sei sicuro di voler eliminare questo operatore?',
+    confirmDeleteSprayer: 'Sei sicuro di voler eliminare questa attrezzatura?',
+    confirmDeleteTractor: 'Sei sicuro di voler eliminare questo trattore?',
+    modalOperatorEditTitle: 'Modifica Operatore',
+    modalSprayerEditTitle: 'Modifica Attrezzatura',
+    modalTractorTitle: 'Aggiungi Trattore',
+    modalTractorEditTitle: 'Modifica Trattore',
+    tractorsLabel: 'Trattori',
+    fieldTractorEquip: 'Trattore',
+    fieldTractorNone: 'Nessuno / Manuale',
+    formAlertTractorInsurance: '🚨 VIOLAZIONE NORMATIVA: L\'assicurazione del trattore selezionato è scaduta in data {date}!',
+    formAlertTractorRevision: '🚨 VIOLAZIONE NORMATIVA: La revisione del trattore selezionato è scaduta in data {date}!',
+    fieldTractorBrand: 'Marca *',
+    fieldTractorModel: 'Modello *',
+    fieldTractorLicensePlate: 'Targa',
+    fieldTractorSerialNumber: 'N. Telaio / Serie',
+    fieldTractorYear: 'Anno',
+    fieldTractorPowerHP: 'Potenza (CV)',
+    fieldTractorTractionType: 'Tipo Trazione',
+    fieldTractorFuelType: 'Alimentazione',
+    fieldTractorHourlyConsumption: 'Consumo Orario (l/h)',
+    fieldTractorUmaCode: 'Codice UMA',
+    fieldTractorWorkingHours: 'Ore Lavoro Attuali',
+    fieldTractorLastServiceHours: 'Ore Ultimo Tagliando',
+    fieldTractorNextServiceHours: 'Ore Prossimo Tagliando',
+    fieldTractorStatus: 'Stato',
+    fieldTractorInsuranceDate: 'Scadenza Assicurazione',
+    fieldTractorRevisionDate: 'Prossima Revisione',
+    fieldTractorLastRevisionDate: 'Ultima Revisione',
+    colSoilType: 'Tipo Terreno',
+    colIrrigationType: 'Irrigazione',
+    colCultivationRegime: 'Regime Coltivazione',
+    colNitrateVulnerable: 'Vulnerabile Nitrati (ZVN)',
+    labelZvnYes: 'Vulnerabile (ZVN)',
+    labelZvnNo: 'Non Vulnerabile',
+    labelSoilType: 'Tipo Terreno',
+    labelIrrigationType: 'Tipo Irrigazione',
+    labelCultivationRegime: 'Regime di Coltivazione',
+    labelNitrateVulnerable: 'Zona Vulnerabile Nitrati (ZVN)',
+    plotsFreeArea: 'Superficie Libera',
+    tabCrops: 'Colture / Coltivazioni',
+    btnCropsManage: 'Gestisci Coltivazioni',
+    modalCropTitle: 'Aggiungi Coltivazione',
+    modalCropEditTitle: 'Modifica Coltivazione',
+    fieldCropName: 'Nome Coltura',
+    fieldCropEPPO: 'Codice EPPO',
+    fieldCropArea: 'Superficie (ettari)',
+    fieldSowingDate: 'Data di Semina/Impianto (Opzionale)',
+    fieldHarvestDate: 'Data di Raccolta',
+    fieldCropStatus: 'Stato',
+    statusActive: 'Attiva',
+    statusHarvested: 'Raccolta',
+    confirmDeleteCrop: 'Sei sicuro di voler eliminare questo ciclo colturale?',
+    errPlotAreaExceeded: 'Superficie libera insufficiente su questo lotto!',
     successTreatmentDeleted: 'Trattamento eliminato con successo!',
     successTreatmentUpdated: 'Trattamento aggiornato con successo!',
 
@@ -514,6 +719,7 @@ const translations = {
     errPesticideNotFound: 'Fitofarmaco non trovato nella banca dati locale',
     errRevokedBlocked: 'ERRORE DI COMPLIANCE: I fitofarmaci revocati/vietati non possono essere applicati!',
     errLicenseExpired: 'ERRORE DI COMPLIANCE: Gli operatori con patentino scaduto non possono eseguire trattamenti!',
+    errSprayerCalibrationExpired: 'ERRORE DI COMPLIANCE: Le irroratrici con taratura scaduta non possono essere impiegate per i trattamenti!',
     errGenericApi: 'Richiesta API fallita',
     warnLateRecord: 'Allerta Legale: Trattamento inserito con oltre 30 giorni di ritardo ({days} giorni trascorsi)',
     successImport: 'Importazione completata con successo! Inseriti {count} fitofarmaci Open Data!',
@@ -525,6 +731,8 @@ const translations = {
     // Warnings in treatment form
     formAlertRevoked: '🚨 VIOLAZIONE NORMATIVA: Il fitofarmaco selezionato è stato revocato in data {date}. Non è consentito l\'uso di prodotti revocati.',
     formAlertLicense: '🚨 VIOLAZIONE NORMATIVA: L\'abilitazione (patentino) dell\'operatore {name} è scaduta in data {date}. Non può eseguire il trattamento.',
+    formAlertSprayerCalibration: '🚨 VIOLAZIONE NORMATIVA: La taratura dell\'irroratrice selezionata è scaduta in data {date}. Non può essere impiegata per il trattamento.',
+    formAlertSprayerCalibrationWarning: '⚠️ ATTENZIONE: La taratura dell\'irroratrice selezionata scadrà a breve in data {date}.',
     formAlertLate: '⚠️ Allerta Legale: La data di questo trattamento è antecedente di oltre 30 giorni. Il ritardo verrà segnalato a registro.',
     formAlertCarenza: 'ℹ️ Tempo di Carenza: Il prodotto richiede un periodo di sicurezza di {days} giorni. Raccolta sicura a partire dal: {date}.',
 
@@ -544,6 +752,16 @@ const translations = {
     fieldModel: 'Modello *',
     fieldLastCalibration: 'Data Ultima Taratura *',
     fieldAvgVolume: 'Volume di Distribuzione Medio (litri/ha)',
+    fieldSprayerType: 'Tipologia Irroratrice *',
+    fieldTankCapacity: 'Capacità Cisterna (litri) *',
+    fieldSerialNumber: 'Numero di Serie / Matricola *',
+    fieldCalibrationCertificate: 'Numero Certificato Taratura *',
+    fieldNextCalibration: 'Data Prossima Taratura *',
+    colSprayerType: 'Tipo',
+    colTankCapacity: 'Capacità',
+    colSerialNumber: 'Matricola',
+    colCalibrationCertificate: 'Certificato',
+    colNextCalibration: 'Scadenza Taratura',
     fieldInternalName: 'Denominazione Interna * (es. Vigna Nuova)',
     fieldPlotPlaceholder: 'Nome lotto o campo...',
     fieldGsaaCode: 'Codice Unità GSAA (Domanda Geospaziale)',
@@ -599,7 +817,19 @@ const translations = {
     barcodeImporterTitle: 'Importatore Codici a Barre (CSV)',
     barcodeImporterDesc: 'Carica un file CSV contenente l\'associazione dei codici a barre (EAN-13) ai numeri di registrazione ministeriali. Il file deve contenere almeno le intestazioni "barcode" e "registration_number".',
     btnUploadBarcodeCSV: 'Seleziona CSV Codici a Barre',
-    btnDownloadExample: 'Scarica Modello di Esempio (CSV)'
+    btnDownloadExample: 'Scarica Modello di Esempio (CSV)',
+    complianceAlertsTitle: 'Scadenzario e Allarmi di Compliance',
+    complianceAlertsSubtitle: 'Controlli pendenti su operatori, attrezzature, trattori e magazzino.',
+    noComplianceAlerts: 'Tutti i controlli di compliance superati. Nessuna anomalia!',
+    categoryTractor: 'Trattore',
+    categoryOperator: 'Operatore',
+    categorySprayer: 'Irroratrice',
+    categoryStock: 'Scorte / Fitosanitario',
+    actionResolve: 'Risolvi ➔',
+    alertTypeExpired: 'SCADUTO',
+    alertTypeWarning: 'IN SCADENZA',
+    btnDisposeStock: 'Smaltisci da magazzino',
+    btnDisposeStockTooltip: 'Registra smaltimento per questo flacone vuoto'
   }
 }
 
@@ -706,11 +936,444 @@ window.fetch = async function (url, options = {}) {
 const farms = ref([])
 const selectedFarmId = ref('')
 const operators = ref([])
+const operatorSearch = ref('')
+const filteredOperators = computed(() => {
+  const query = operatorSearch.value.trim().toLowerCase()
+  if (!query) return operators.value
+  return operators.value.filter(o => {
+    return (
+      (o.name && o.name.toLowerCase().includes(query)) ||
+      (o.license_number && o.license_number.toLowerCase().includes(query)) ||
+      (o.fiscal_code && o.fiscal_code.toLowerCase().includes(query)) ||
+      (o.phone_number && o.phone_number.toLowerCase().includes(query)) ||
+      (o.email && o.email.toLowerCase().includes(query)) ||
+      (o.operator_type && o.operator_type.toLowerCase().includes(query))
+    )
+  })
+})
 const sprayers = ref([])
+const tractors = ref([])
+
+const wasteDisposals = ref([])
+const wasteDisposalSearch = ref('')
+const filteredWasteDisposals = computed(() => {
+  const query = wasteDisposalSearch.value.trim().toLowerCase()
+  if (!query) return wasteDisposals.value
+  return wasteDisposals.value.filter(wd => {
+    return (
+      (wd.cer_code && wd.cer_code.toLowerCase().includes(query)) ||
+      (wd.waste_description && wd.waste_description.toLowerCase().includes(query)) ||
+      (wd.fir_number && wd.fir_number.toLowerCase().includes(query)) ||
+      (wd.carrier_name && wd.carrier_name.toLowerCase().includes(query)) ||
+      (wd.disposal_site && wd.disposal_site.toLowerCase().includes(query))
+    )
+  })
+})
+
+const showWasteDisposalModal = ref(false)
+const editingWasteDisposalId = ref('')
+const wasteDisposalForm = ref({
+  disposal_date: '',
+  cer_code: '',
+  waste_description: '',
+  quantity: null,
+  unit_of_measure: 'kg',
+  fir_number: '',
+  carrier_name: '',
+  disposal_site: '',
+  notes: ''
+})
+const tractorSearch = ref('')
+const filteredTractors = computed(() => {
+  const query = tractorSearch.value.trim().toLowerCase()
+  if (!query) return tractors.value
+  return tractors.value.filter(t => {
+    return (
+      (t.brand && t.brand.toLowerCase().includes(query)) ||
+      (t.model && t.model.toLowerCase().includes(query)) ||
+      (t.license_plate && t.license_plate.toLowerCase().includes(query)) ||
+      (t.serial_number && t.serial_number.toLowerCase().includes(query)) ||
+      (t.uma_code && t.uma_code.toLowerCase().includes(query))
+    )
+  })
+})
 const plots = ref([])
+const plotSearch = ref('')
+const filteredPlots = computed(() => {
+  const query = plotSearch.value.trim().toLowerCase()
+  if (!query) return plots.value
+  return plots.value.filter(p => {
+    return (
+      (p.name && p.name.toLowerCase().includes(query)) ||
+      (p.gsaa_code && p.gsaa_code.toLowerCase().includes(query)) ||
+      (p.municipality && p.municipality.toLowerCase().includes(query)) ||
+      (p.cadastral_sheet && p.cadastral_sheet.toLowerCase().includes(query)) ||
+      (p.cadastral_parcel && p.cadastral_parcel.toLowerCase().includes(query)) ||
+      (p.soil_type && p.soil_type.toLowerCase().includes(query)) ||
+      (p.irrigation_type && p.irrigation_type.toLowerCase().includes(query)) ||
+      (p.cultivation_regime && p.cultivation_regime.toLowerCase().includes(query))
+    )
+  })
+})
 const pesticides = ref([])
 const purchases = ref([])
+const showRemovedPurchases = ref(false)
+const associatedPurchaseId = ref(null)
+const showEmptyDisposalDropdown = ref(false)
+
+const emptyPesticides = computed(() => {
+  return purchases.value.filter(p => p.status === 'disposed')
+})
+const filteredPurchases = computed(() => {
+  return purchases.value.filter(p => {
+    if (showRemovedPurchases.value) {
+      return true
+    }
+    return p.status !== 'removed'
+  })
+})
 const treatments = ref([])
+
+const complianceAlerts = computed(() => {
+  const list = [];
+  const today = new Date();
+  today.setHours(0,0,0,0);
+
+  // 1. Tractors
+  const trList = tractors.value || [];
+  trList.forEach(t => {
+    // Insurance
+    if (t.insurance_expiration_date) {
+      const exp = new Date(t.insurance_expiration_date);
+      exp.setHours(0,0,0,0);
+      const diffTime = exp - today;
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      if (diffDays <= 0) {
+        list.push({
+          id: `tractor-ins-${t.id}`,
+          severity: 'danger',
+          category: 'tractor',
+          itemName: `${t.brand} ${t.model}`,
+          message: currentLang.value === 'it' ? 'Assicurazione scaduta' : 'Insurance expired',
+          date: t.insurance_expiration_date,
+          action: () => editTractor(t)
+        });
+      } else if (diffDays <= 30) {
+        list.push({
+          id: `tractor-ins-${t.id}`,
+          severity: 'warning',
+          category: 'tractor',
+          itemName: `${t.brand} ${t.model}`,
+          message: currentLang.value === 'it' ? `Assicurazione in scadenza (${diffDays} gg)` : `Insurance expiring soon (${diffDays} days)`,
+          date: t.insurance_expiration_date,
+          action: () => editTractor(t)
+        });
+      }
+    }
+
+    // Revision
+    if (t.next_revision_date) {
+      const exp = new Date(t.next_revision_date);
+      exp.setHours(0,0,0,0);
+      const diffTime = exp - today;
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      if (diffDays <= 0) {
+        list.push({
+          id: `tractor-rev-${t.id}`,
+          severity: 'danger',
+          category: 'tractor',
+          itemName: `${t.brand} ${t.model}`,
+          message: currentLang.value === 'it' ? 'Revisione scaduta' : 'Revision expired',
+          date: t.next_revision_date,
+          action: () => editTractor(t)
+        });
+      } else if (diffDays <= 60) {
+        list.push({
+          id: `tractor-rev-${t.id}`,
+          severity: 'warning',
+          category: 'tractor',
+          itemName: `${t.brand} ${t.model}`,
+          message: currentLang.value === 'it' ? `Revisione in scadenza (${diffDays} gg)` : `Revision expiring soon (${diffDays} days)`,
+          date: t.next_revision_date,
+          action: () => editTractor(t)
+        });
+      }
+    }
+  });
+
+  // 2. Operators
+  const opList = operators.value || [];
+  opList.forEach(o => {
+    // License
+    if (o.license_expiration_date) {
+      const exp = new Date(o.license_expiration_date);
+      exp.setHours(0,0,0,0);
+      const diffTime = exp - today;
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      if (diffDays <= 0) {
+        list.push({
+          id: `operator-lic-${o.id}`,
+          severity: 'danger',
+          category: 'operator',
+          itemName: o.name,
+          message: currentLang.value === 'it' ? 'Patentino scaduto' : 'License expired',
+          date: o.license_expiration_date,
+          action: () => editOperator(o)
+        });
+      } else if (diffDays <= 60) {
+        list.push({
+          id: `operator-lic-${o.id}`,
+          severity: 'warning',
+          category: 'operator',
+          itemName: o.name,
+          message: currentLang.value === 'it' ? `Patentino in scadenza (${diffDays} gg)` : `License expiring soon (${diffDays} days)`,
+          date: o.license_expiration_date,
+          action: () => editOperator(o)
+        });
+      }
+    }
+
+    // Medical Check
+    if (o.medical_expiration_date) {
+      const exp = new Date(o.medical_expiration_date);
+      exp.setHours(0,0,0,0);
+      const diffTime = exp - today;
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      if (diffDays <= 0) {
+        list.push({
+          id: `operator-med-${o.id}`,
+          severity: 'danger',
+          category: 'operator',
+          itemName: o.name,
+          message: currentLang.value === 'it' ? 'Visita medica scaduta' : 'Medical exam expired',
+          date: o.medical_expiration_date,
+          action: () => editOperator(o)
+        });
+      } else if (diffDays <= 60) {
+        list.push({
+          id: `operator-med-${o.id}`,
+          severity: 'warning',
+          category: 'operator',
+          itemName: o.name,
+          message: currentLang.value === 'it' ? `Visita medica in scadenza (${diffDays} gg)` : `Medical exam expiring soon (${diffDays} days)`,
+          date: o.medical_expiration_date,
+          action: () => editOperator(o)
+        });
+      }
+    }
+
+    // Safety Course
+    if (o.safety_course_expiration_date) {
+      const exp = new Date(o.safety_course_expiration_date);
+      exp.setHours(0,0,0,0);
+      const diffTime = exp - today;
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      if (diffDays <= 0) {
+        list.push({
+          id: `operator-saf-${o.id}`,
+          severity: 'danger',
+          category: 'operator',
+          itemName: o.name,
+          message: currentLang.value === 'it' ? 'Corso sicurezza scaduto' : 'Safety course expired',
+          date: o.safety_course_expiration_date,
+          action: () => editOperator(o)
+        });
+      } else if (diffDays <= 60) {
+        list.push({
+          id: `operator-saf-${o.id}`,
+          severity: 'warning',
+          category: 'operator',
+          itemName: o.name,
+          message: currentLang.value === 'it' ? `Corso sicurezza in scadenza (${diffDays} gg)` : `Safety course expiring soon (${diffDays} days)`,
+          date: o.safety_course_expiration_date,
+          action: () => editOperator(o)
+        });
+      }
+    }
+  });
+
+  // 3. Sprayers
+  const spList = sprayers.value || [];
+  spList.forEach(s => {
+    if (s.next_calibration_date) {
+      const exp = new Date(s.next_calibration_date);
+      exp.setHours(0,0,0,0);
+      const diffTime = exp - today;
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      if (diffDays <= 0) {
+        list.push({
+          id: `sprayer-cal-${s.id}`,
+          severity: 'danger',
+          category: 'sprayer',
+          itemName: `${s.brand} ${s.model}`,
+          message: currentLang.value === 'it' ? 'Taratura scaduta' : 'Calibration expired',
+          date: s.next_calibration_date,
+          action: () => editSprayer(s)
+        });
+      } else if (diffDays <= 90) {
+        list.push({
+          id: `sprayer-cal-${s.id}`,
+          severity: 'warning',
+          category: 'sprayer',
+          itemName: `${s.brand} ${s.model}`,
+          message: currentLang.value === 'it' ? `Taratura in scadenza (${diffDays} gg)` : `Calibration expiring soon (${diffDays} days)`,
+          date: s.next_calibration_date,
+          action: () => editSprayer(s)
+        });
+      }
+    }
+  });
+
+  // 4. Pesticide Stock (Purchases)
+  const purList = purchases.value || [];
+  purList.forEach(p => {
+    if (p.status === 'in_stock' && p.expiration_date) {
+      const exp = new Date(p.expiration_date);
+      exp.setHours(0,0,0,0);
+      const diffTime = exp - today;
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      const pProd = pesticides.value.find(pest => pest.registration_number === p.registration_number);
+      const prodName = pProd ? pProd.commercial_name : `Prod. ${p.registration_number}`;
+      
+      if (diffDays <= 0) {
+        list.push({
+          id: `purchase-exp-${p.id}`,
+          severity: 'danger',
+          category: 'stock',
+          itemName: prodName,
+          message: currentLang.value === 'it' ? `Scorte scadute (Lotto/Fattura: ${p.invoice_number})` : `Stock expired (Lot/Inv: ${p.invoice_number})`,
+          date: p.expiration_date,
+          action: () => {
+            activeTab.value = 'pesticides';
+          }
+        });
+      } else if (diffDays <= 60) {
+        list.push({
+          id: `purchase-exp-${p.id}`,
+          severity: 'warning',
+          category: 'stock',
+          itemName: prodName,
+          message: currentLang.value === 'it' ? `Scorte in scadenza (${diffDays} gg) (Lotto/Fattura: ${p.invoice_number})` : `Stock expiring soon (${diffDays} days) (Lot/Inv: ${p.invoice_number})`,
+          date: p.expiration_date,
+          action: () => {
+            activeTab.value = 'pesticides';
+          }
+        });
+      }
+    }
+
+    if (p.status === 'in_stock') {
+      const pProd = pesticides.value.find(pest => pest.registration_number === p.registration_number);
+      if (pProd && pProd.revocation_date) {
+        const rev = new Date(pProd.revocation_date);
+        rev.setHours(0,0,0,0);
+        const diffTime = rev - today;
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        if (diffDays <= 0) {
+          list.push({
+            id: `purchase-rev-${p.id}`,
+            severity: 'danger',
+            category: 'stock',
+            itemName: pProd.commercial_name,
+            message: currentLang.value === 'it' ? 'Autorizzazione ministeriale revocata' : 'Ministerial authorization revoked',
+            date: pProd.revocation_date,
+            action: () => {
+              activeTab.value = 'pesticides';
+            }
+          });
+        } else if (diffDays <= 180) {
+          list.push({
+            id: `purchase-rev-${p.id}`,
+            severity: 'warning',
+            category: 'stock',
+            itemName: pProd.commercial_name,
+            message: currentLang.value === 'it' ? `Revoca ministeriale programmata (${diffDays} gg)` : `Ministerial revocation scheduled (${diffDays} days)`,
+            date: pProd.revocation_date,
+            action: () => {
+              activeTab.value = 'pesticides';
+            }
+          });
+        }
+      }
+    }
+  });
+
+  // 5. Waste Disposal compliance check
+  const wdList = wasteDisposals.value || [];
+  if (wdList.length === 0) {
+    list.push({
+      id: 'waste-disposal-none',
+      severity: 'warning',
+      category: 'waste',
+      itemName: currentLang.value === 'it' ? 'Smaltimento Rifiuti' : 'Waste Disposal',
+      message: currentLang.value === 'it' ? 'Nessuno smaltimento rifiuti registrato' : 'No waste disposal recorded',
+      date: today.toISOString().split('T')[0],
+      action: () => { activeTab.value = 'waste_disposals'; }
+    });
+  } else {
+    let latestDate = null;
+    wdList.forEach(wd => {
+      if (wd.disposal_date) {
+        const d = new Date(wd.disposal_date);
+        if (!latestDate || d > latestDate) {
+          latestDate = d;
+        }
+      }
+    });
+    if (latestDate) {
+      latestDate.setHours(0,0,0,0);
+      const diffTime = today - latestDate;
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      if (diffDays > 365) {
+        list.push({
+          id: 'waste-disposal-overdue',
+          severity: 'danger',
+          category: 'waste',
+          itemName: currentLang.value === 'it' ? 'Smaltimento Rifiuti' : 'Waste Disposal',
+          message: currentLang.value === 'it' ? `Ultimo smaltimento effettuato da oltre un anno (${diffDays} gg fa)` : `Last disposal over a year ago (${diffDays} days ago)`,
+          date: latestDate.toISOString().split('T')[0],
+          action: () => { activeTab.value = 'waste_disposals'; }
+        });
+      } else if (diffDays > 300) {
+        list.push({
+          id: 'waste-disposal-warning',
+          severity: 'warning',
+          category: 'waste',
+          itemName: currentLang.value === 'it' ? 'Smaltimento Rifiuti' : 'Waste Disposal',
+          message: currentLang.value === 'it' ? `Scadenza smaltimento annuale vicina (${365 - diffDays} gg rimanenti)` : `Annual disposal due soon (${365 - diffDays} days remaining)`,
+          date: latestDate.toISOString().split('T')[0],
+          action: () => { activeTab.value = 'waste_disposals'; }
+        });
+      }
+    }
+  }
+
+  return list.sort((a, b) => {
+    const da = new Date(a.date);
+    const db = new Date(b.date);
+    if (isNaN(da)) return 1;
+    if (isNaN(db)) return -1;
+    return da - db;
+  });
+})
+
+const handleResolveAlert = (alert) => {
+  if (alert.category === 'operator') {
+    activeTab.value = 'masterdata_operators'
+    alert.action()
+  } else if (alert.category === 'tractor') {
+    activeTab.value = 'masterdata_tractors'
+    alert.action()
+  } else if (alert.category === 'sprayer') {
+    activeTab.value = 'masterdata_sprayers'
+    alert.action()
+  } else if (alert.category === 'stock') {
+    activeTab.value = 'pesticides'
+  } else if (alert.category === 'waste') {
+    activeTab.value = 'waste_disposals'
+  }
+}
+
 const totalPesticidesCount = ref(0)
 const lastImportFilename = ref('')
 const lastImportDate = ref('')
@@ -741,6 +1404,7 @@ const showFarmModal = ref(false)
 const showEditFarmModal = ref(false)
 const showOperatorModal = ref(false)
 const showSprayerModal = ref(false)
+const showTractorModal = ref(false)
 const showPlotModal = ref(false)
 const showPurchaseModal = ref(false)
 const purchaseModalError = ref('')
@@ -751,8 +1415,38 @@ const barcodeScannerContext = ref('treatment') // 'treatment' or 'mapping'
 const showUserModal = ref(false)
 const editingTreatmentId = ref('')
 const editingPlotId = ref('')
+const editingOperatorId = ref('')
+const editingSprayerId = ref('')
+const editingTractorId = ref('')
+const editingPurchaseId = ref('')
+const isMasterDataMenuOpen = ref(false)
 const showMapModal = ref(false)
 const activeMapPlot = ref(null)
+
+const plotCrops = ref([])
+const showCropModal = ref(false)
+const editingCropId = ref('')
+const showDrawModal = ref(false)
+const drawingContext = ref('plot') // 'plot' or 'crop'
+const parentPlotGeometry = ref('')
+const eppoCodeSearchResults = ref([])
+const selectedPlotCropId = ref('')
+const activeCropsForSelectedPlot = computed(() => {
+  if (!treatmentForm.value.plot_id) return []
+  return plotCrops.value.filter(c => c.plot_id === treatmentForm.value.plot_id && c.status === 'active')
+})
+const selectedPlotForCrops = ref(null)
+const cropForm = ref({
+  plot_id: '',
+  crop_name: '',
+  crop_eppo_code: '',
+  area_hectares: 0,
+  sowing_date: '',
+  harvest_date: '',
+  status: 'active'
+})
+const cropSearchQuery = ref('')
+const cropSearchResults = ref([])
 
 // Email Verification Settings State
 const emailSettings = ref({
@@ -784,11 +1478,25 @@ const userForm = ref({
 // Forms data models
 const farmForm = ref({ company_name: '', vat_number: '', tax_code: '', owner_name: '', address: '', municipality: '', postal_code: '', province: '' })
 const editFarmForm = ref({ id: '', company_name: '', vat_number: '', tax_code: '', owner_name: '', address: '', municipality: '', postal_code: '', province: '' })
-const operatorForm = ref({ name: '', license_number: '', license_expiration_date: '' })
-const sprayerForm = ref({ brand: '', model: '', last_calibration_date: '', average_water_volume: 300 })
-const plotForm = ref({ name: '', gsaa_code: '', municipality: '', cadastral_sheet: '', cadastral_parcel: '', area_hectares: 0, wkt_geom: '' })
-const purchaseForm = ref({ purchase_date: new Date().toISOString().split('T')[0], registration_number: null, purchased_quantity: 0, invoice_number: '' })
-const treatmentForm = ref({ plot_id: '', operator_id: '', sprayer_id: '', treatment_date: new Date().toISOString().split('T')[0], start_time: '', registration_number: null, total_quantity_used: 0, dosage_per_hectare: 0, target_pest: '', eppo_crop_code: '', bbch_stage: '', is_contractor: false, contractor_name: '', notes: '' })
+const operatorForm = ref({
+  name: '',
+  license_number: '',
+  license_expiration_date: '',
+  fiscal_code: '',
+  phone_number: '',
+  email: '',
+  operator_type: 'dipendente',
+  license_issuance_date: '',
+  license_attachment_path: '',
+  medical_expiration_date: '',
+  safety_course_expiration_date: '',
+  is_active: true
+})
+const sprayerForm = ref({ brand: '', model: '', last_calibration_date: '', average_water_volume: 300, sprayer_type: '', tank_capacity_liters: null, serial_number: '', calibration_certificate_num: '', next_calibration_date: '' })
+const tractorForm = ref({ brand: '', model: '', license_plate: '', serial_number: '', year: null, power_hp: null, traction_type: '4WD', fuel_type: 'Gasolio', hourly_consumption: null, insurance_expiration_date: '', last_revision_date: '', next_revision_date: '', uma_code: '', working_hours: 0, last_service_hours: null, next_service_hours: null, status: 'Attivo' })
+const plotForm = ref({ name: '', gsaa_code: '', municipality: '', cadastral_sheet: '', cadastral_parcel: '', area_hectares: 0, soil_type: '', irrigation_type: '', cultivation_regime: '', is_nitrate_vulnerable: false, wkt_geom: '' })
+const purchaseForm = ref({ purchase_date: new Date().toISOString().split('T')[0], registration_number: null, purchased_quantity: 0, invoice_number: '', expiration_date: '', status: 'in_stock', discharge_date: '' })
+const treatmentForm = ref({ plot_id: '', operator_id: '', sprayer_id: '', tractor_id: '', treatment_date: new Date().toISOString().split('T')[0], start_time: '', registration_number: null, total_quantity_used: 0, dosage_per_hectare: 0, target_pest: '', eppo_crop_code: '', bbch_stage: '', is_contractor: false, contractor_name: '', notes: '' })
 
 // EPPO search state
 const eppoSearchQuery = ref('')
@@ -934,6 +1642,171 @@ const activeFarm = computed(() => {
   return farms.value.find(f => f.id === selectedFarmId.value) || null
 })
 
+const activeInventory = computed(() => {
+  const activeMap = {}
+  purchases.value.forEach(p => {
+    if (p.status === 'in_stock') {
+      const reg = p.registration_number
+      const pData = pesticides.value.find(pest => pest.registration_number === reg)
+      const name = pData ? pData.commercial_name : `Prodotto Reg. ${reg}`
+      const substance = pData ? pData.active_substances : ''
+      
+      const isRevoked = pData && pData.revocation_date && new Date(pData.revocation_date) < new Date()
+      const revocationDate = pData ? pData.revocation_date : null
+
+      if (!activeMap[reg]) {
+        activeMap[reg] = {
+          registration_number: reg,
+          commercial_name: name,
+          active_substances: substance,
+          batches_count: 0,
+          total_quantity: 0,
+          earliest_expiration: null,
+          is_revoked: isRevoked,
+          revocation_date: revocationDate
+        }
+      }
+      activeMap[reg].batches_count += 1
+      activeMap[reg].total_quantity += p.purchased_quantity
+      
+      if (p.expiration_date) {
+        if (!activeMap[reg].earliest_expiration || p.expiration_date < activeMap[reg].earliest_expiration) {
+          activeMap[reg].earliest_expiration = p.expiration_date
+        }
+      }
+    }
+  })
+  return Object.values(activeMap)
+})
+
+function getExpirationStatus(dateStr) {
+  if (!dateStr) return 'normal'
+  const expDate = new Date(dateStr)
+  const today = new Date()
+  
+  expDate.setHours(0,0,0,0)
+  today.setHours(0,0,0,0)
+  
+  if (expDate < today) {
+    return 'expired'
+  }
+  
+  const oneYearFromNow = new Date()
+  oneYearFromNow.setFullYear(today.getFullYear() + 1)
+  oneYearFromNow.setHours(0,0,0,0)
+  if (expDate <= oneYearFromNow) {
+    return 'warning'
+  }
+  
+  return 'normal'
+}
+
+function getRowStyleForPurchase(p) {
+  if (p.status !== 'in_stock') return {}
+  
+  // Check if pesticide is revoked
+  const pest = pesticides.value.find(pest => pest.registration_number === p.registration_number)
+  const isRevoked = pest && pest.revocation_date && new Date(pest.revocation_date) < new Date()
+  if (isRevoked) {
+    return { backgroundColor: '#fce8e6', borderLeft: '4px solid #c5221f' }
+  }
+  
+  const status = getExpirationStatus(p.expiration_date)
+  if (status === 'expired') {
+    return { backgroundColor: '#fce8e6', borderLeft: '4px solid #c5221f' }
+  } else if (status === 'warning') {
+    return { backgroundColor: '#fef7e0', borderLeft: '4px solid #f29900' }
+  }
+  return {}
+}
+
+function getRowStyleForActiveStock(item) {
+  if (item.is_revoked) {
+    return { backgroundColor: '#fce8e6', borderLeft: '4px solid #c5221f' }
+  }
+  const status = getExpirationStatus(item.earliest_expiration)
+  if (status === 'expired') {
+    return { backgroundColor: '#fce8e6', borderLeft: '4px solid #c5221f' }
+  } else if (status === 'warning') {
+    return { backgroundColor: '#fef7e0', borderLeft: '4px solid #f29900' }
+  }
+  return {}
+}
+
+function getSprayerCalibrationStatus(dateStr) {
+  if (!dateStr) return 'normal'
+  const expDate = new Date(dateStr)
+  const today = new Date()
+  
+  expDate.setHours(0,0,0,0)
+  today.setHours(0,0,0,0)
+  
+  if (expDate < today) {
+    return 'expired'
+  }
+  
+  const sixMonthsFromNow = new Date()
+  sixMonthsFromNow.setMonth(today.getMonth() + 6)
+  sixMonthsFromNow.setHours(0,0,0,0)
+  if (expDate <= sixMonthsFromNow) {
+    return 'warning'
+  }
+  
+  return 'normal'
+}
+
+function getCardStyleForSprayer(s) {
+  const status = getSprayerCalibrationStatus(s.next_calibration_date)
+  if (status === 'expired') {
+    return { backgroundColor: '#fce8e6', borderLeft: '4px solid #c5221f' }
+  } else if (status === 'warning') {
+    return { backgroundColor: '#fef7e0', borderLeft: '4px solid #f29900' }
+  }
+  return {}
+}
+
+function getStatusInlineStyle(status) {
+  switch (status) {
+    case 'in_stock':
+      return { color: '#137333', backgroundColor: '#e6f4ea', borderColor: '#ceead6' }
+    case 'removed':
+      return { color: '#5f6368', backgroundColor: '#f1f3f4', borderColor: '#dadce0' }
+    case 'disposed':
+      return { color: '#1a73e8', backgroundColor: '#e8f0fe', borderColor: '#d2e3fc' }
+    default:
+      return {}
+  }
+}
+
+async function updatePurchaseStatus(purchase, newStatus, customDischargeDate = null) {
+  try {
+    const updated = { ...purchase, status: newStatus }
+    if (newStatus === 'removed') {
+      updated.discharge_date = customDischargeDate || new Date().toISOString().split('T')[0]
+    } else {
+      updated.discharge_date = ''
+    }
+    const res = await fetch(`${API_URL}/purchases`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated)
+    })
+    if (res.ok) {
+      purchase.status = newStatus
+      purchase.discharge_date = updated.discharge_date
+      apiSuccess.value = currentLang.value === 'it' 
+        ? 'Stato inventario aggiornato con successo!' 
+        : 'Inventory status updated successfully!'
+      setTimeout(() => apiSuccess.value = '', 3000)
+    } else {
+      const errData = await res.json()
+      apiError.value = errData.error || t('errGenericApi')
+    }
+  } catch (err) {
+    apiError.value = err.message
+  }
+}
+
 // Compliance checks on current treatment form
 const selectedPesticide = computed(() => {
   if (!treatmentForm.value.registration_number) return null
@@ -956,6 +1829,95 @@ const isOperatorLicenseExpired = computed(() => {
   if (!selectedOperator.value || !treatmentForm.value.treatment_date) return false
   const expDate = new Date(selectedOperator.value.license_expiration_date)
   const treatDate = new Date(treatmentForm.value.treatment_date)
+  return treatDate > expDate
+})
+
+const selectedPlot = computed(() => {
+  if (!treatmentForm.value.plot_id) return null
+  return plots.value.find(p => p.id === treatmentForm.value.plot_id)
+})
+
+const isPlotLeaseExpired = computed(() => {
+  if (!selectedPlot.value || !treatmentForm.value.treatment_date) return false
+  const p = selectedPlot.value
+  if (!p.possession_type || p.possession_type === 'Proprietà' || p.possession_type === 'Usufrutto') return false
+  if (!p.contract_end_date) return false
+  
+  const expDate = new Date(p.contract_end_date)
+  const treatDate = new Date(treatmentForm.value.treatment_date)
+  expDate.setHours(0,0,0,0)
+  treatDate.setHours(0,0,0,0)
+  
+  return treatDate > expDate
+})
+
+const isPlotLeaseNotStarted = computed(() => {
+  if (!selectedPlot.value || !treatmentForm.value.treatment_date) return false
+  const p = selectedPlot.value
+  if (!p.possession_type || p.possession_type === 'Proprietà' || p.possession_type === 'Usufrutto') return false
+  if (!p.contract_start_date) return false
+  
+  const startDate = new Date(p.contract_start_date)
+  const treatDate = new Date(treatmentForm.value.treatment_date)
+  startDate.setHours(0,0,0,0)
+  treatDate.setHours(0,0,0,0)
+  
+  return treatDate < startDate
+})
+
+const selectedSprayer = computed(() => {
+  if (!treatmentForm.value.sprayer_id) return null
+  return sprayers.value.find(s => s.id === treatmentForm.value.sprayer_id)
+})
+
+const isSprayerCalibrationExpired = computed(() => {
+  if (!selectedSprayer.value || !selectedSprayer.value.next_calibration_date || !treatmentForm.value.treatment_date) return false
+  const expDate = new Date(selectedSprayer.value.next_calibration_date)
+  const treatDate = new Date(treatmentForm.value.treatment_date)
+  
+  expDate.setHours(0,0,0,0)
+  treatDate.setHours(0,0,0,0)
+  
+  return treatDate > expDate
+})
+
+const isSprayerCalibrationExpiringSoon = computed(() => {
+  if (!selectedSprayer.value || !selectedSprayer.value.next_calibration_date || !treatmentForm.value.treatment_date) return false
+  const expDate = new Date(selectedSprayer.value.next_calibration_date)
+  const treatDate = new Date(treatmentForm.value.treatment_date)
+  
+  expDate.setHours(0,0,0,0)
+  treatDate.setHours(0,0,0,0)
+  
+  if (treatDate > expDate) return false
+  
+  const sixMonthsFromDate = new Date(treatDate)
+  sixMonthsFromDate.setMonth(treatDate.getMonth() + 6)
+  sixMonthsFromDate.setHours(0,0,0,0)
+  
+  return expDate <= sixMonthsFromDate
+})
+
+const selectedTractor = computed(() => {
+  if (!treatmentForm.value.tractor_id) return null
+  return tractors.value.find(t => t.id === treatmentForm.value.tractor_id)
+})
+
+const isTractorInsuranceExpired = computed(() => {
+  if (!selectedTractor.value || !selectedTractor.value.insurance_expiration_date || !treatmentForm.value.treatment_date) return false
+  const expDate = new Date(selectedTractor.value.insurance_expiration_date)
+  const treatDate = new Date(treatmentForm.value.treatment_date)
+  expDate.setHours(0,0,0,0)
+  treatDate.setHours(0,0,0,0)
+  return treatDate > expDate
+})
+
+const isTractorRevisionExpired = computed(() => {
+  if (!selectedTractor.value || !selectedTractor.value.next_revision_date || !treatmentForm.value.treatment_date) return false
+  const expDate = new Date(selectedTractor.value.next_revision_date)
+  const treatDate = new Date(treatmentForm.value.treatment_date)
+  expDate.setHours(0,0,0,0)
+  treatDate.setHours(0,0,0,0)
   return treatDate > expDate
 })
 
@@ -1002,9 +1964,34 @@ watch(() => treatmentForm.value.eppo_crop_code, (newVal) => {
   }
 })
 
+watch(() => treatmentForm.value.plot_id, (newVal) => {
+  selectedPlotCropId.value = ''
+})
+
+watch(selectedPlotCropId, (newVal) => {
+  if (newVal) {
+    const crop = plotCrops.value.find(c => c.id === newVal)
+    if (crop) {
+      if (crop.crop_eppo_code) {
+        treatmentForm.value.eppo_crop_code = crop.crop_eppo_code
+        selectedEppoCropName.value = `${crop.crop_name} (${crop.crop_eppo_code})`
+      } else {
+        treatmentForm.value.eppo_crop_code = ''
+        selectedEppoCropName.value = ''
+      }
+    }
+  }
+})
+
 watch(() => treatmentForm.value.target_pest, (newVal) => {
   if (!newVal) {
     selectedPestName.value = ''
+  }
+})
+
+watch(showWasteDisposalModal, (newVal) => {
+  if (!newVal) {
+    associatedPurchaseId.value = null
   }
 })
 
@@ -1225,19 +2212,25 @@ async function fetchData() {
 
     if (selectedFarmId.value) {
       const farmParam = `?farm_id=${selectedFarmId.value}`
-      const [resOps, resSprayers, resPlots, resPurchases, resTreatments] = await Promise.all([
+      const [resOps, resSprayers, resTractors, resPlots, resPurchases, resTreatments, resWastes] = await Promise.all([
         fetch(`${API_URL}/operators${farmParam}`),
         fetch(`${API_URL}/sprayers${farmParam}`),
+        fetch(`${API_URL}/tractors${farmParam}`),
         fetch(`${API_URL}/plots${farmParam}`),
         fetch(`${API_URL}/purchases${farmParam}`),
-        fetch(`${API_URL}/treatments${farmParam}`)
+        fetch(`${API_URL}/treatments${farmParam}`),
+        fetch(`${API_URL}/waste-disposals${farmParam}`)
       ])
 
       if (resOps.ok) operators.value = (await resOps.json()) || []
       if (resSprayers.ok) sprayers.value = (await resSprayers.json()) || []
+      if (resTractors.ok) tractors.value = (await resTractors.json()) || []
       if (resPlots.ok) plots.value = (await resPlots.json()) || []
+      await fetchPlotCrops()
       if (resPurchases.ok) purchases.value = (await resPurchases.json()) || []
       if (resTreatments.ok) treatments.value = (await resTreatments.json()) || []
+      if (resWastes.ok) wasteDisposals.value = (await resWastes.json()) || []
+      await fetchSianHistory()
     }
 
     if (currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'owner')) {
@@ -1543,10 +2536,13 @@ watch(masterdataEppoType, () => {
 })
 
 watch(activeTab, (newTab) => {
-  if (newTab === 'masterdata' && masterdataEppoResults.value.length === 0) {
+  if (newTab === 'masterdata_eppo' && masterdataEppoResults.value.length === 0) {
     fetchMasterdataEPPOCodes()
   }
-})
+  if (newTab.startsWith('masterdata_') && newTab !== 'masterdata_sian') {
+    isMasterDataMenuOpen.value = true
+  }
+}, { immediate: true })
 
 async function fetchEPPOCount() {
   try {
@@ -1646,20 +2642,45 @@ async function searchPesticides(query) {
   try {
     const res = await fetch(`${API_URL}/pesticides?search=${encodeURIComponent(query)}`)
     if (res.ok) {
-      pesticideSearchResults.value = await res.json()
+      let results = await res.json()
+      const inventoryRegNums = new Set(activeInventory.value.map(item => item.registration_number))
+      results.sort((a, b) => {
+        const aInInventory = inventoryRegNums.has(a.registration_number) ? 1 : 0
+        const bInInventory = inventoryRegNums.has(b.registration_number) ? 1 : 0
+        return bInInventory - aInInventory
+      })
+      pesticideSearchResults.value = results
     }
   } catch (err) {
     console.error(err)
   }
 }
 
-// Search EPPO Crop Codes (Plants)
-async function searchEPPOCodes(query) {
-  if (!query || query.trim().length < 2) {
-    eppoSearchResults.value = []
-    showEppoDropdown.value = false
-    return
+function showInventoryPesticidesOnFocus() {
+  if (!pesticideSearch.value || pesticideSearch.value.trim() === '') {
+    pesticideSearchResults.value = activeInventory.value.map(item => {
+      const p = pesticides.value.find(pest => pest.registration_number === item.registration_number)
+      return p || {
+        registration_number: item.registration_number,
+        commercial_name: item.commercial_name,
+        active_substances: item.active_substances
+      }
+    })
   }
+}
+
+function closePesticideDropdown() {
+  setTimeout(() => {
+    pesticideSearchResults.value = []
+  }, 250)
+}
+
+const isLocalEppoSearch = ref(false)
+
+async function triggerGlobalEPPOSearch() {
+  const query = treatmentForm.value.eppo_crop_code
+  if (!query || query.trim().length < 2) return
+  isLocalEppoSearch.value = false
   try {
     const res = await fetch(`${API_URL}/eppo?q=${encodeURIComponent(query)}&type=crop`, {
       headers: { 'Authorization': `Bearer ${token.value}` }
@@ -1673,10 +2694,79 @@ async function searchEPPOCodes(query) {
   }
 }
 
+// Search EPPO Crop Codes (Plants)
+async function searchEPPOCodes(query) {
+  const q = (query || '').toLowerCase().trim()
+  
+  if (!selectedPlotCropId.value) {
+    isLocalEppoSearch.value = true
+    const activeCrops = plotCrops.value.filter(c => c.status === 'active' && c.crop_eppo_code)
+    const matchedCrops = q.length >= 1 
+      ? activeCrops.filter(c => 
+          c.crop_eppo_code.toLowerCase().includes(q) || 
+          c.crop_name.toLowerCase().includes(q)
+        )
+      : activeCrops
+      
+    const uniqueMatches = []
+    const seenCodes = new Set()
+    for (const crop of matchedCrops) {
+      if (!seenCodes.has(crop.crop_eppo_code)) {
+        seenCodes.add(crop.crop_eppo_code)
+        uniqueMatches.push({
+          code: crop.crop_eppo_code,
+          scientific_name: crop.crop_name,
+          italian_name: '',
+          english_name: ''
+        })
+      }
+    }
+    eppoSearchResults.value = uniqueMatches
+    showEppoDropdown.value = true
+  } else {
+    if (q.length < 2) {
+      eppoSearchResults.value = []
+      showEppoDropdown.value = false
+      isLocalEppoSearch.value = false
+      return
+    }
+    isLocalEppoSearch.value = false
+    try {
+      const res = await fetch(`${API_URL}/eppo?q=${encodeURIComponent(query)}&type=crop`, {
+        headers: { 'Authorization': `Bearer ${token.value}` }
+      })
+      if (res.ok) {
+        eppoSearchResults.value = await res.json()
+        showEppoDropdown.value = eppoSearchResults.value.length > 0
+      }
+    } catch (err) {
+      console.error(err)
+    }
+  }
+}
+
 function selectEPPOCode(item) {
   treatmentForm.value.eppo_crop_code = item.code
   selectedEppoCropName.value = `${item.italian_name || item.english_name || item.scientific_name} (${item.code})`
   showEppoDropdown.value = false
+}
+
+function closeCropEppoDropdown() {
+  setTimeout(() => {
+    eppoCodeSearchResults.value = []
+  }, 250)
+}
+
+function closeTreatmentEppoDropdown() {
+  setTimeout(() => {
+    showEppoDropdown.value = false
+  }, 250)
+}
+
+function closeTreatmentPestDropdown() {
+  setTimeout(() => {
+    showPestDropdown.value = false
+  }, 250)
 }
 
 // Search EPPO Pest Codes (Diseases / Pathogens)
@@ -1805,17 +2895,151 @@ async function submitEditFarm() {
   }
 }
 
+function openAddOperatorModal() {
+  editingOperatorId.value = ''
+  operatorForm.value = {
+    name: '',
+    license_number: '',
+    license_expiration_date: '',
+    fiscal_code: '',
+    phone_number: '',
+    email: '',
+    operator_type: 'dipendente',
+    license_issuance_date: '',
+    license_attachment_path: '',
+    medical_expiration_date: '',
+    safety_course_expiration_date: '',
+    is_active: true
+  }
+  isUploadingLicense.value = false
+  licenseUploadSuccess.value = false
+  showOperatorModal.value = true
+}
+
+function editOperator(o) {
+  editingOperatorId.value = o.id
+  operatorForm.value = {
+    name: o.name,
+    license_number: o.license_number,
+    license_expiration_date: o.license_expiration_date,
+    fiscal_code: o.fiscal_code || '',
+    phone_number: o.phone_number || '',
+    email: o.email || '',
+    operator_type: o.operator_type || 'dipendente',
+    license_issuance_date: o.license_issuance_date || '',
+    license_attachment_path: o.license_attachment_path || '',
+    medical_expiration_date: o.medical_expiration_date || '',
+    safety_course_expiration_date: o.safety_course_expiration_date || '',
+    is_active: o.is_active !== undefined ? o.is_active : true
+  }
+  isUploadingLicense.value = false
+  licenseUploadSuccess.value = o.license_attachment_path ? true : false
+  showOperatorModal.value = true
+}
+
+const isUploadingLicense = ref(false)
+const licenseUploadSuccess = ref(false)
+
+async function onLicenseFileChange(event) {
+  const file = event.target.files[0]
+  if (!file) return
+
+  isUploadingLicense.value = true
+  licenseUploadSuccess.value = false
+
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('farm_id', selectedFarmId.value)
+    formData.append('category', 'licenses')
+
+    const res = await fetch(`${API_URL}/storage/upload`, {
+      method: 'POST',
+      body: formData
+    })
+
+    if (res.ok) {
+      const data = await res.json()
+      operatorForm.value.license_attachment_path = data.file_path
+      licenseUploadSuccess.value = true
+    } else {
+      const err = await res.json()
+      alert(err.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  } finally {
+    isUploadingLicense.value = false
+  }
+}
+
+async function downloadLicense(path) {
+  try {
+    const res = await fetch(`${API_URL}/storage/url?path=${encodeURIComponent(path)}`)
+    if (res.ok) {
+      const data = await res.json()
+      window.open(data.url, '_blank')
+    } else {
+      const err = await res.json()
+      alert(err.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+async function deleteOperator(id) {
+  if (!confirm(t('confirmDeleteOperator'))) return
+  try {
+    const res = await fetch(`${API_URL}/operators?id=${id}&farm_id=${selectedFarmId.value}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
 async function submitOperator() {
   try {
     const data = { ...operatorForm.value, farm_id: selectedFarmId.value }
-    const res = await fetch(`${API_URL}/operators`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    })
+    let res
+    if (editingOperatorId.value) {
+      data.id = editingOperatorId.value
+      res = await fetch(`${API_URL}/operators`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    } else {
+      res = await fetch(`${API_URL}/operators`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    }
     if (res.ok) {
       showOperatorModal.value = false
-      operatorForm.value = { name: '', license_number: '', license_expiration_date: '' }
+      editingOperatorId.value = ''
+      operatorForm.value = {
+        name: '',
+        license_number: '',
+        license_expiration_date: '',
+        fiscal_code: '',
+        phone_number: '',
+        email: '',
+        operator_type: 'dipendente',
+        license_issuance_date: '',
+        license_attachment_path: '',
+        medical_expiration_date: '',
+        safety_course_expiration_date: '',
+        is_active: true
+      }
       await fetchData()
     } else {
       const errData = await res.json()
@@ -1826,17 +3050,67 @@ async function submitOperator() {
   }
 }
 
+function openAddSprayerModal() {
+  editingSprayerId.value = ''
+  sprayerForm.value = { brand: '', model: '', last_calibration_date: '', average_water_volume: 300, sprayer_type: '', tank_capacity_liters: null, serial_number: '', calibration_certificate_num: '', next_calibration_date: '' }
+  showSprayerModal.value = true
+}
+
+function editSprayer(s) {
+  editingSprayerId.value = s.id
+  sprayerForm.value = {
+    brand: s.brand,
+    model: s.model,
+    last_calibration_date: s.last_calibration_date,
+    average_water_volume: s.average_water_volume,
+    sprayer_type: s.sprayer_type || '',
+    tank_capacity_liters: s.tank_capacity_liters || null,
+    serial_number: s.serial_number || '',
+    calibration_certificate_num: s.calibration_certificate_num || '',
+    next_calibration_date: s.next_calibration_date || ''
+  }
+  showSprayerModal.value = true
+}
+
+async function deleteSprayer(id) {
+  if (!confirm(t('confirmDeleteSprayer'))) return
+  try {
+    const res = await fetch(`${API_URL}/sprayers?id=${id}&farm_id=${selectedFarmId.value}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
 async function submitSprayer() {
   try {
     const data = { ...sprayerForm.value, farm_id: selectedFarmId.value }
-    const res = await fetch(`${API_URL}/sprayers`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    })
+    let res
+    if (editingSprayerId.value) {
+      data.id = editingSprayerId.value
+      res = await fetch(`${API_URL}/sprayers`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    } else {
+      res = await fetch(`${API_URL}/sprayers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    }
     if (res.ok) {
       showSprayerModal.value = false
-      sprayerForm.value = { brand: '', model: '', last_calibration_date: '', average_water_volume: 300 }
+      editingSprayerId.value = ''
+      sprayerForm.value = { brand: '', model: '', last_calibration_date: '', average_water_volume: 300, sprayer_type: '', tank_capacity_liters: null, serial_number: '', calibration_certificate_num: '', next_calibration_date: '' }
       await fetchData()
     } else {
       const errData = await res.json()
@@ -1845,6 +3119,243 @@ async function submitSprayer() {
   } catch (err) {
     apiError.value = err.message
   }
+}
+
+function addWasteDisposal() {
+  associatedPurchaseId.value = null
+  editingWasteDisposalId.value = ''
+  wasteDisposalForm.value = {
+    disposal_date: new Date().toISOString().split('T')[0],
+    cer_code: '',
+    waste_description: '',
+    quantity: null,
+    unit_of_measure: 'kg',
+    fir_number: '',
+    carrier_name: '',
+    disposal_site: '',
+    notes: ''
+  }
+  showWasteDisposalModal.value = true
+}
+
+function registerDisposalForPurchase(p) {
+  associatedPurchaseId.value = p.id
+  const pestName = pesticides.value.find(pest => pest.registration_number === p.registration_number)?.commercial_name || `Pesticide ${p.registration_number}`
+  
+  wasteDisposalForm.value = {
+    disposal_date: new Date().toISOString().split('T')[0],
+    cer_code: '15 01 10*',
+    waste_description: pestName,
+    quantity: null,
+    unit_of_measure: 'kg',
+    fir_number: '',
+    carrier_name: '',
+    disposal_site: '',
+    notes: ''
+  }
+  editingWasteDisposalId.value = ''
+  showWasteDisposalModal.value = true
+}
+
+function editWasteDisposal(wd) {
+  associatedPurchaseId.value = null
+  editingWasteDisposalId.value = wd.id
+  wasteDisposalForm.value = {
+    disposal_date: wd.disposal_date,
+    cer_code: wd.cer_code,
+    waste_description: wd.waste_description,
+    quantity: wd.quantity,
+    unit_of_measure: wd.unit_of_measure || 'kg',
+    fir_number: wd.fir_number,
+    carrier_name: wd.carrier_name,
+    disposal_site: wd.disposal_site,
+    notes: wd.notes || ''
+  }
+  showWasteDisposalModal.value = true
+}
+
+async function deleteWasteDisposal(id) {
+  if (!confirm(currentLang.value === 'it' ? 'Sei sicuro di voler eliminare questo smaltimento?' : 'Are you sure you want to delete this waste disposal?')) return
+  try {
+    const res = await fetch(`${API_URL}/waste-disposals?id=${id}&farm_id=${selectedFarmId.value}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+async function submitWasteDisposal() {
+  try {
+    const data = { ...wasteDisposalForm.value, farm_id: selectedFarmId.value }
+    let res
+    if (editingWasteDisposalId.value) {
+      data.id = editingWasteDisposalId.value
+      res = await fetch(`${API_URL}/waste-disposals`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    } else {
+      res = await fetch(`${API_URL}/waste-disposals`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    }
+    if (res.ok) {
+      showWasteDisposalModal.value = false
+      editingWasteDisposalId.value = ''
+      
+      if (associatedPurchaseId.value) {
+        const purchase = purchases.value.find(pr => pr.id === associatedPurchaseId.value)
+        if (purchase) {
+          await updatePurchaseStatus(purchase, 'removed', wasteDisposalForm.value.disposal_date)
+        }
+        associatedPurchaseId.value = null
+      }
+      
+      wasteDisposalForm.value = { disposal_date: '', cer_code: '', waste_description: '', quantity: 0.0, unit_of_measure: 'kg', fir_number: '', carrier_name: '', disposal_site: '', notes: '' }
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+function openAddTractorModal() {
+  editingTractorId.value = ''
+  tractorForm.value = { brand: '', model: '', license_plate: '', serial_number: '', year: null, power_hp: null, traction_type: '4WD', fuel_type: 'Gasolio', hourly_consumption: null, insurance_expiration_date: '', last_revision_date: '', next_revision_date: '', uma_code: '', working_hours: 0, last_service_hours: null, next_service_hours: null, status: 'Attivo' }
+  showTractorModal.value = true
+}
+
+function editTractor(t) {
+  editingTractorId.value = t.id
+  tractorForm.value = {
+    brand: t.brand,
+    model: t.model,
+    license_plate: t.license_plate || '',
+    serial_number: t.serial_number || '',
+    year: t.year || null,
+    power_hp: t.power_hp || null,
+    traction_type: t.traction_type || '4WD',
+    fuel_type: t.fuel_type || 'Gasolio',
+    hourly_consumption: t.hourly_consumption || null,
+    insurance_expiration_date: t.insurance_expiration_date || '',
+    last_revision_date: t.last_revision_date || '',
+    next_revision_date: t.next_revision_date || '',
+    uma_code: t.uma_code || '',
+    working_hours: t.working_hours || 0,
+    last_service_hours: t.last_service_hours || null,
+    next_service_hours: t.next_service_hours || null,
+    status: t.status || 'Attivo'
+  }
+  showTractorModal.value = true
+}
+
+async function deleteTractor(id) {
+  if (!confirm(t('confirmDeleteTractor'))) return
+  try {
+    const res = await fetch(`${API_URL}/tractors?id=${id}&farm_id=${selectedFarmId.value}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+async function submitTractor() {
+  try {
+    const data = { ...tractorForm.value, farm_id: selectedFarmId.value }
+    data.year = data.year ? parseInt(data.year) : null
+    data.power_hp = data.power_hp ? parseFloat(data.power_hp) : null
+    data.hourly_consumption = data.hourly_consumption ? parseFloat(data.hourly_consumption) : null
+    data.working_hours = data.working_hours ? parseFloat(data.working_hours) : 0
+    data.last_service_hours = data.last_service_hours ? parseFloat(data.last_service_hours) : null
+    data.next_service_hours = data.next_service_hours ? parseFloat(data.next_service_hours) : null
+
+    let res
+    if (editingTractorId.value) {
+      data.id = editingTractorId.value
+      res = await fetch(`${API_URL}/tractors`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    } else {
+      res = await fetch(`${API_URL}/tractors`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    }
+    if (res.ok) {
+      showTractorModal.value = false
+      editingTractorId.value = ''
+      tractorForm.value = { brand: '', model: '', license_plate: '', serial_number: '', year: null, power_hp: null, traction_type: '4WD', fuel_type: 'Gasolio', hourly_consumption: null, insurance_expiration_date: '', last_revision_date: '', next_revision_date: '', uma_code: '', working_hours: 0, last_service_hours: null, next_service_hours: null, status: 'Attivo' }
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      apiError.value = errData.error || t('errGenericApi')
+    }
+  } catch (err) {
+    apiError.value = err.message
+  }
+}
+
+function getTractorStatus(t) {
+  if (!t) return 'ok'
+  const now = new Date()
+  let status = 'ok'
+  
+  if (t.insurance_expiration_date) {
+    const insExp = new Date(t.insurance_expiration_date)
+    const diffTime = insExp - now
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+    if (diffDays <= 0) {
+      return 'expired_insurance'
+    } else if (diffDays <= 30) {
+      status = 'warning_insurance'
+    }
+  }
+
+  if (t.next_revision_date) {
+    const revExp = new Date(t.next_revision_date)
+    const diffTime = revExp - now
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+    if (diffDays <= 0) {
+      return 'expired_revision'
+    } else if (diffDays <= 60 && status !== 'warning_insurance') {
+      status = 'warning_revision'
+    }
+  }
+
+  return status
+}
+
+function getCardStyleForTractor(t) {
+  const status = getTractorStatus(t)
+  if (status.startsWith('expired_')) {
+    return 'border-left: 5px solid #ef5350; background: #fffcfc;'
+  } else if (status.startsWith('warning_')) {
+    return 'border-left: 5px solid #ffb74d; background: #fffdfa;'
+  }
+  return 'border-left: 5px solid var(--primary);'
 }
 
 function getGoogleMapsLinkForWKT(wkt) {
@@ -1945,6 +3456,42 @@ function initLeafletMap(p) {
   
   leafletPolygon.bindPopup(`<strong>${p.name}</strong><br>${p.area_hectares} ha`).openPopup()
   
+  // Draw active crops inside this plot if they have geometry
+  const colors = ['#e65100', '#1565c0', '#6a1b9a', '#00838f', '#2e7d32', '#c62828']
+  let colorIdx = 0
+  
+  getPlotCrops(p.id).forEach(c => {
+    if (c.status === 'active' && c.wkt_geom) {
+      const match = c.wkt_geom.match(/POLYGON\s*\(\(([^)]+)\)\)/i)
+      if (match) {
+        const cropLatLngs = []
+        const pairs = match[1].split(',').map(pair => pair.trim().split(/\s+/))
+        pairs.forEach(pair => {
+          if (pair.length >= 2) {
+            const lon = parseFloat(pair[0])
+            const lat = parseFloat(pair[1])
+            if (!isNaN(lon) && !isNaN(lat)) {
+              cropLatLngs.push([lat, lon])
+            }
+          }
+        })
+        if (cropLatLngs.length > 0) {
+          const color = colors[colorIdx % colors.length]
+          colorIdx++
+          const cropPoly = L.polygon(cropLatLngs, {
+            color: color,
+            fillColor: color,
+            fillOpacity: 0.35,
+            weight: 2,
+            dashArray: '3, 3'
+          }).addTo(leafletMap)
+          
+          cropPoly.bindPopup(`<strong>${currentLang.value === 'it' ? 'Coltura' : 'Crop'}: ${c.crop_name}</strong><br>${c.area_hectares} ha`)
+        }
+      }
+    }
+  })
+
   leafletMap.fitBounds(leafletPolygon.getBounds())
 }
 
@@ -1956,9 +3503,267 @@ function closeMapModal() {
   }
 }
 
+
+let leafletDrawMap = null
+let drawFeatureGroup = null
+let drawControlInstance = null
+let drawnPolygonWkt = ref('')
+
+function openDrawModal(context, parentWkt) {
+  drawingContext.value = context
+  parentPlotGeometry.value = parentWkt || ''
+  drawnPolygonWkt.value = context === 'plot' ? plotForm.value.wkt_geom : cropForm.value.wkt_geom
+  showDrawModal.value = true
+  nextTick(() => {
+    initLeafletDrawMap()
+  })
+}
+
+function closeDrawModal() {
+  showDrawModal.value = false
+  if (leafletDrawMap) {
+    leafletDrawMap.remove()
+    leafletDrawMap = null
+  }
+  drawFeatureGroup = null
+  drawControlInstance = null
+}
+
+function calculatePolygonAreaHectares(latLngs) {
+  let area = 0
+  const numPoints = latLngs.length
+  if (numPoints < 3) return 0
+  const centerLat = latLngs.reduce((sum, ll) => sum + ll.lat, 0) / numPoints
+  const latToMeters = 111132.95
+  const lngToMeters = 111132.95 * Math.cos(centerLat * Math.PI / 180)
+  for (let i = 0; i < numPoints; i++) {
+    const j = (i + 1) % numPoints
+    const xi = latLngs[i].lng * lngToMeters
+    const yi = latLngs[i].lat * latToMeters
+    const xj = latLngs[j].lng * lngToMeters
+    const yj = latLngs[j].lat * latToMeters
+    area += xi * yj - xj * yi
+  }
+  return Math.abs(area / 2.0) / 10000.0
+}
+
+function initLeafletDrawMap() {
+  if (leafletDrawMap) {
+    leafletDrawMap.remove()
+    leafletDrawMap = null
+  }
+
+  let parentLatLngs = []
+  let center = [43.4720, 11.2918]
+  let centerCount = 0
+  let totalLat = 0
+  let totalLon = 0
+
+  if (parentPlotGeometry.value) {
+    const match = parentPlotGeometry.value.match(/POLYGON\s*\(\(([^)]+)\)\)/i)
+    if (match) {
+      const pairs = match[1].split(',').map(pair => pair.trim().split(/\s+/))
+      pairs.forEach(pair => {
+        if (pair.length >= 2) {
+          const lon = parseFloat(pair[0])
+          const lat = parseFloat(pair[1])
+          if (!isNaN(lon) && !isNaN(lat)) {
+            parentLatLngs.push([lat, lon])
+            totalLat += lat
+            totalLon += lon
+            centerCount++
+          }
+        }
+      })
+    }
+  }
+
+  if (centerCount > 0) {
+    center = [totalLat / centerCount, totalLon / centerCount]
+  } else {
+    if (plots.value.length > 0) {
+      const firstPlotWkt = plots.value[0].wkt_geom
+      if (firstPlotWkt) {
+        const match = firstPlotWkt.match(/POLYGON\s*\(\(([^)]+)\)\)/i)
+        if (match) {
+          const pairs = match[1].split(',').map(pair => pair.trim().split(/\s+/))
+          let plotLat = 0, plotLon = 0, plotCount = 0
+          pairs.forEach(pair => {
+            if (pair.length >= 2) {
+              const lon = parseFloat(pair[0])
+              const lat = parseFloat(pair[1])
+              if (!isNaN(lon) && !isNaN(lat)) {
+                plotLat += lat
+                plotLon += lon
+                plotCount++
+              }
+            }
+          })
+          if (plotCount > 0) {
+            center = [plotLat / plotCount, plotLon / plotCount]
+          }
+        }
+      }
+    }
+  }
+
+  leafletDrawMap = L.map('leaflet-draw-container').setView(center, centerCount > 0 ? 17 : 13)
+
+  L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+    maxZoom: 20,
+    attribution: '© Google Maps Satellite'
+  }).addTo(leafletDrawMap)
+
+  if (parentLatLngs.length > 0) {
+    const parentPolygon = L.polygon(parentLatLngs, {
+      color: '#ffffff',
+      dashArray: '5, 10',
+      fill: false,
+      weight: 3
+    }).addTo(leafletDrawMap)
+    
+    leafletDrawMap.fitBounds(parentPolygon.getBounds())
+  }
+
+  drawFeatureGroup = new L.FeatureGroup().addTo(leafletDrawMap)
+
+  const currentWkt = drawnPolygonWkt.value
+  if (currentWkt) {
+    const match = currentWkt.match(/POLYGON\s*\(\(([^)]+)\)\)/i)
+    if (match) {
+      const coords = []
+      const pairs = match[1].split(',').map(pair => pair.trim().split(/\s+/))
+      pairs.forEach(pair => {
+        if (pair.length >= 2) {
+          const lon = parseFloat(pair[0])
+          const lat = parseFloat(pair[1])
+          if (!isNaN(lon) && !isNaN(lat)) {
+            coords.push([lat, lon])
+          }
+        }
+      })
+      if (coords.length > 0) {
+        const existingPolygon = L.polygon(coords, {
+          color: '#2e7d32',
+          fillColor: '#81c784',
+          fillOpacity: 0.4,
+          weight: 3
+        })
+        drawFeatureGroup.addLayer(existingPolygon)
+        leafletDrawMap.fitBounds(existingPolygon.getBounds())
+      }
+    }
+  }
+
+  drawControlInstance = new L.Control.Draw({
+    edit: {
+      featureGroup: drawFeatureGroup,
+      remove: true
+    },
+    draw: {
+      polygon: {
+        allowIntersection: false,
+        showArea: true,
+        metric: true,
+        shapeOptions: {
+          color: '#2e7d32',
+          fillColor: '#81c784',
+          fillOpacity: 0.4,
+          weight: 3
+        }
+      },
+      polyline: false,
+      rectangle: false,
+      circle: false,
+      marker: false,
+      circlemarker: false
+    }
+  })
+  
+  leafletDrawMap.addControl(drawControlInstance)
+
+  leafletDrawMap.on(L.Draw.Event.CREATED, function(e) {
+    drawFeatureGroup.clearLayers()
+    const layer = e.layer
+    drawFeatureGroup.addLayer(layer)
+  })
+}
+
+function applyDrawnPolygon() {
+  const layers = drawFeatureGroup.getLayers()
+  if (layers.length === 0) {
+    alert(currentLang.value === 'it' ? 'Nessun poligono disegnato!' : 'No polygon drawn!')
+    return
+  }
+
+  const layer = layers[0]
+  const latLngsRaw = layer.getLatLngs()
+  const latLngs = Array.isArray(latLngsRaw[0]) ? latLngsRaw[0] : latLngsRaw
+
+  if (latLngs.length < 3) return
+
+  const wktCoords = latLngs.map(ll => `${ll.lng.toFixed(6)} ${ll.lat.toFixed(6)}`)
+  wktCoords.push(`${latLngs[0].lng.toFixed(6)} ${latLngs[0].lat.toFixed(6)}`)
+  const wkt = `POLYGON((${wktCoords.join(',')}))`
+
+  const area = calculatePolygonAreaHectares(latLngs)
+
+  if (drawingContext.value === 'plot') {
+    plotForm.value.wkt_geom = wkt
+    plotForm.value.area_hectares = parseFloat(area.toFixed(4))
+  } else if (drawingContext.value === 'crop') {
+    cropForm.value.wkt_geom = wkt
+    cropForm.value.area_hectares = parseFloat(area.toFixed(4))
+  }
+
+  closeDrawModal()
+}
+
+async function searchEppoByCode() {
+  const query = cropForm.value.crop_eppo_code.trim()
+  if (query.length < 2) {
+    eppoCodeSearchResults.value = []
+    return
+  }
+  try {
+    const res = await fetch(`${API_URL}/eppo?q=${encodeURIComponent(query)}&type=crop`, {
+      headers: { 'Authorization': `Bearer ${token.value}` }
+    })
+    if (res.ok) {
+      eppoCodeSearchResults.value = (await res.json()) || []
+    }
+  } catch (err) {
+    console.error('Failed to search EPPO by code:', err)
+  }
+}
+
+function selectEppoCropFromCodeSearch(item) {
+  cropForm.value.crop_eppo_code = item.code
+  if (!cropForm.value.crop_name) {
+    cropForm.value.crop_name = item.italian_name || item.english_name || item.scientific_name
+  }
+  eppoCodeSearchResults.value = []
+}
+
 function openAddPlotModal() {
   editingPlotId.value = ''
-  plotForm.value = { name: '', gsaa_code: '', municipality: '', cadastral_sheet: '', cadastral_parcel: '', area_hectares: 0, wkt_geom: '' }
+  plotForm.value = { 
+    name: '', 
+    gsaa_code: '', 
+    municipality: '', 
+    cadastral_sheet: '', 
+    cadastral_parcel: '', 
+    area_hectares: 0, 
+    soil_type: '', 
+    irrigation_type: '', 
+    cultivation_regime: '', 
+    is_nitrate_vulnerable: false, 
+    possession_type: 'Proprietà',
+    contract_registration_number: '',
+    contract_start_date: '',
+    contract_end_date: '',
+    wkt_geom: '' 
+  }
   showPlotModal.value = true
 }
 
@@ -1971,6 +3776,14 @@ function editPlot(p) {
     cadastral_sheet: p.cadastral_sheet,
     cadastral_parcel: p.cadastral_parcel,
     area_hectares: p.area_hectares,
+    soil_type: p.soil_type || '',
+    irrigation_type: p.irrigation_type || '',
+    cultivation_regime: p.cultivation_regime || '',
+    is_nitrate_vulnerable: !!p.is_nitrate_vulnerable,
+    possession_type: p.possession_type || 'Proprietà',
+    contract_registration_number: p.contract_registration_number || '',
+    contract_start_date: p.contract_start_date || '',
+    contract_end_date: p.contract_end_date || '',
     wkt_geom: p.wkt_geom || ''
   }
   showPlotModal.value = true
@@ -2017,7 +3830,23 @@ async function submitPlot() {
     if (res.ok) {
       showPlotModal.value = false
       editingPlotId.value = ''
-      plotForm.value = { name: '', gsaa_code: '', municipality: '', cadastral_sheet: '', cadastral_parcel: '', area_hectares: 0, wkt_geom: '' }
+      plotForm.value = { 
+        name: '', 
+        gsaa_code: '', 
+        municipality: '', 
+        cadastral_sheet: '', 
+        cadastral_parcel: '', 
+        area_hectares: 0, 
+        soil_type: '', 
+        irrigation_type: '', 
+        cultivation_regime: '', 
+        is_nitrate_vulnerable: false, 
+        possession_type: 'Proprietà',
+        contract_registration_number: '',
+        contract_start_date: '',
+        contract_end_date: '',
+        wkt_geom: '' 
+      }
       await fetchData()
     } else {
       const errData = await res.json()
@@ -2028,17 +3857,663 @@ async function submitPlot() {
   }
 }
 
+// --- STATI E METODI FASCICOLO SIAN ---
+const sianPreviewData = ref(null)
+const sianIsUploading = ref(false)
+const sianUploadError = ref('')
+const sianHistory = ref([])
+const sianSelectedPlots = ref([])
+const sianSelectedTractors = ref([])
+const sianSelectedFile = ref(null)
+
+function getPossessionLabel(p) {
+  if (!p.possession_type) return currentLang.value === 'it' ? 'Proprietà' : 'Property / Owned'
+  if (p.possession_type === 'Proprietà') {
+    return currentLang.value === 'it' ? 'Proprietà' : 'Property / Owned'
+  }
+  
+  let label = p.possession_type === 'Affitto' 
+    ? (currentLang.value === 'it' ? 'Affitto' : 'Lease') 
+    : (p.possession_type === 'Comodato' ? (currentLang.value === 'it' ? 'Comodato' : 'Free Loan') : p.possession_type)
+  if (p.contract_end_date) {
+    label += ` (Scad. ${p.contract_end_date})`
+  }
+  return label
+}
+
+function getPossessionBadgeStyle(p) {
+  const base = {
+    fontSize: '11px',
+    padding: '2px 6px',
+    borderRadius: '4px',
+    border: '1px solid #dadce0'
+  }
+  
+  if (!p.possession_type || p.possession_type === 'Proprietà' || p.possession_type === 'Usufrutto') {
+    return {
+      ...base,
+      backgroundColor: '#f1f3f4',
+      color: '#5f6368'
+    }
+  }
+  
+  if (!p.contract_end_date) {
+    return {
+      ...base,
+      backgroundColor: '#e8f0fe',
+      color: '#1a73e8',
+      borderColor: '#d2e3fc'
+    }
+  }
+  
+  const today = new Date()
+  today.setHours(0,0,0,0)
+  const expiry = new Date(p.contract_end_date)
+  expiry.setHours(0,0,0,0)
+  
+  const diffDays = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24))
+  
+  if (diffDays < 0) {
+    return {
+      ...base,
+      backgroundColor: '#fce8e6',
+      color: '#c5221f',
+      borderColor: '#fad2cf',
+      fontWeight: 'bold'
+    }
+  } else if (diffDays <= 30) {
+    return {
+      ...base,
+      backgroundColor: '#fef7e0',
+      color: '#b06000',
+      borderColor: '#fbe4a0',
+      fontWeight: 'bold'
+    }
+  } else {
+    return {
+      ...base,
+      backgroundColor: '#e6f4ea',
+      color: '#137333',
+      borderColor: '#ceead6'
+    }
+  }
+}
+
+async function fetchSianHistory() {
+  if (!selectedFarmId.value) return
+  try {
+    const res = await fetch(`${API_URL}/sian/imports?farm_id=${selectedFarmId.value}`)
+    if (res.ok) {
+      sianHistory.value = (await res.json()) || []
+    }
+  } catch (err) {
+    console.error("Failed to fetch SIAN history:", err)
+  }
+}
+
+async function handleSianFileUpload(event) {
+  const file = event.target.files[0]
+  if (!file) return
+  sianSelectedFile.value = file
+  sianIsUploading.value = true
+  sianUploadError.value = ''
+  sianPreviewData.value = null
+  
+  const formData = new FormData()
+  formData.append('file', file)
+  
+  try {
+    const token = localStorage.getItem('token')
+    const headers = {}
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+    
+    const res = await fetch(`${API_URL}/sian/import-pdf`, {
+      method: 'POST',
+      headers: headers,
+      body: formData
+    })
+    
+    if (!res.ok) {
+      const errData = await res.ok ? {} : await res.json()
+      throw new Error(errData.error || 'Errore nel parsing del PDF. Verifica che sia una Visura del Fascicolo Aziendale valida.')
+    }
+    
+    const data = await res.json()
+    sianPreviewData.value = data
+    
+    // Seleziona tutti di default
+    sianSelectedPlots.value = data.plots.map((_, idx) => idx)
+    sianSelectedTractors.value = data.tractors.map((_, idx) => idx)
+  } catch (err) {
+    sianUploadError.value = err.message
+  } finally {
+    sianIsUploading.value = false
+  }
+}
+
+async function confirmSianSync() {
+  if (!sianPreviewData.value) return
+  sianIsUploading.value = true
+  sianUploadError.value = ''
+  
+  // Filtra terreni e trattori selezionati
+  const plotsToSync = sianPreviewData.value.plots.filter((_, idx) => sianSelectedPlots.value.includes(idx))
+  const tractorsToSync = sianPreviewData.value.tractors.filter((_, idx) => sianSelectedTractors.value.includes(idx))
+  
+  try {
+    let pdfFilePath = ''
+    if (sianSelectedFile.value) {
+      const storageForm = new FormData()
+      storageForm.append('file', sianSelectedFile.value)
+      
+      const tokenVal = localStorage.getItem('token')
+      const storageHeaders = {}
+      if (tokenVal) {
+        storageHeaders['Authorization'] = `Bearer ${tokenVal}`
+      }
+      
+      const uploadRes = await fetch(`${API_URL}/storage/upload?farm_id=${selectedFarmId.value}&category=sian`, {
+        method: 'POST',
+        headers: storageHeaders,
+        body: storageForm
+      })
+      if (uploadRes.ok) {
+        const uploadData = await uploadRes.json()
+        pdfFilePath = uploadData.file_path
+      } else {
+        console.warn("Storage upload failed, proceeding without PDF file storage")
+      }
+    }
+
+    const payload = {
+      farm_id: selectedFarmId.value,
+      company_name: sianPreviewData.value.company_name,
+      vat_number: sianPreviewData.value.vat_number,
+      tax_code: sianPreviewData.value.tax_code,
+      legal_representative: sianPreviewData.value.legal_representative,
+      pac_iban: sianPreviewData.value.pac_iban,
+      plots: plotsToSync,
+      tractors: tractorsToSync,
+      filename: sianPreviewData.value.filename,
+      file_size: sianPreviewData.value.file_size,
+      pdf_file_path: pdfFilePath
+    }
+    
+    const token = localStorage.getItem('token')
+    const headers = { 'Content-Type': 'application/json' }
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+
+    const res = await fetch(`${API_URL}/sian/confirm-sync`, {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify(payload)
+    })
+    
+    if (!res.ok) {
+      const errData = await res.json()
+      throw new Error(errData.error || 'Sincronizzazione fallita')
+    }
+    
+    const result = await res.json()
+    
+    // Reset dello stato
+    sianPreviewData.value = null
+    sianSelectedPlots.value = []
+    sianSelectedTractors.value = []
+    sianSelectedFile.value = null
+    
+    // Notifica
+    alert(currentLang.value === 'it' 
+      ? `Sincronizzazione completata! Terreni allineati: ${result.plots_synced}, Macchinari allineati: ${result.tractors_synced}.`
+      : `Sync complete! Plots synced: ${result.plots_synced}, Tractors synced: ${result.tractors_synced}.`
+    )
+    
+    // Ricarica dati
+    await fetchSianHistory()
+    await fetchData()
+    
+    // Ritorna a plots
+    activeTab.value = 'masterdata_plots'
+  } catch (err) {
+    sianUploadError.value = err.message
+    alert(err.message)
+  } finally {
+    sianIsUploading.value = false
+  }
+}
+
+function exportSianPDF() {
+  if (!selectedFarmId.value) return
+  const farm = farms.value.find(f => f.id === selectedFarmId.value)
+  if (!farm) return
+
+  try {
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
+    })
+
+    const primaryColor = [46, 125, 50] // #2E7D32
+    const textColor = [51, 51, 51]
+
+    // Barra del Titolo principale
+    doc.setFillColor(...primaryColor)
+    doc.rect(15, 12, 180, 10, 'F')
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(13)
+    doc.setTextColor(255, 255, 255)
+    doc.text(currentLang.value === 'it' 
+      ? 'FASCICOLO AZIENDALE - REPORT DI ALLINEAMENTO INTERNO' 
+      : 'FARM FILE - INTERNAL SYNC REPORT', 20, 19)
+
+    // Sezione 1: Anagrafica Aziendale
+    doc.setFontSize(10)
+    doc.setTextColor(...textColor)
+    
+    doc.setFont('helvetica', 'bold')
+    doc.text(currentLang.value === 'it' ? 'DATI AZIENDALI:' : 'FARM DETAILS:', 15, 30)
+    doc.setFont('helvetica', 'normal')
+    doc.text(`${farm.company_name}`, 15, 35)
+    doc.text(`${currentLang.value === 'it' ? 'Rappresentante Legale' : 'Legal Representative'}: ${farm.legal_representative || '-'}`, 15, 40)
+    doc.text(`${farm.address || ''}`, 15, 45)
+    
+    doc.setFont('helvetica', 'bold')
+    doc.text(currentLang.value === 'it' ? 'IDENTIFICATIVI SIAN:' : 'SIAN IDENTIFIERS:', 110, 30)
+    doc.setFont('helvetica', 'normal')
+    doc.text(`P.IVA: ${farm.vat_number || '-'}`, 110, 35)
+    doc.text(`C.F. / CUAA: ${farm.tax_code || '-'}`, 110, 40)
+    doc.text(`IBAN PAC: ${farm.pac_iban || '-'}`, 110, 45)
+
+    // Linea divisoria
+    doc.setDrawColor(200, 200, 200)
+    doc.line(15, 50, 195, 50)
+
+    // Sezione Terreni
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(11)
+    doc.setTextColor(...primaryColor)
+    doc.text(currentLang.value === 'it' ? '1. Terreni e Titoli di Conduzione catastali' : '1. Land Plots and Cadastral Lease Details', 15, 56)
+
+    const plotColumns = currentLang.value === 'it' ? [
+      { header: 'Foglio', dataKey: 'sheet' },
+      { header: 'Particella', dataKey: 'parcel' },
+      { header: 'Comune', dataKey: 'municipality' },
+      { header: 'Superficie', dataKey: 'area' },
+      { header: 'Possesso', dataKey: 'possession' },
+      { header: 'Estremi Contratto / Scadenze', dataKey: 'contract' }
+    ] : [
+      { header: 'Sheet', dataKey: 'sheet' },
+      { header: 'Parcel', dataKey: 'parcel' },
+      { header: 'Municipality', dataKey: 'municipality' },
+      { header: 'Area', dataKey: 'area' },
+      { header: 'Possession', dataKey: 'possession' },
+      { header: 'Lease Contract Details / Expiry', dataKey: 'contract' }
+    ]
+
+    const plotRows = plots.value.map(p => {
+      let contractDetails = '-'
+      if (p.possession_type !== 'Proprietà') {
+        const start = p.contract_start_date || '?'
+        const end = p.contract_end_date || '?'
+        contractDetails = `${p.contract_registration_number || 'N/A'}\n(Val: ${start} / ${end})`
+      }
+      return {
+        sheet: p.cadastral_sheet,
+        parcel: p.cadastral_parcel,
+        municipality: p.municipality,
+        area: `${p.area_hectares.toFixed(4)} ha`,
+        possession: p.possession_type || 'Proprietà',
+        contract: contractDetails
+      }
+    })
+
+    autoTable(doc, {
+      startY: 59,
+      columns: plotColumns,
+      body: plotRows,
+      theme: 'striped',
+      headStyles: { fillColor: primaryColor, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9 },
+      bodyStyles: { fontSize: 8, textColor: textColor },
+      margin: { left: 15, right: 15 }
+    })
+
+    // Sezione Macchinari UMA
+    const finalY = doc.lastAutoTable.finalY + 10
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(11)
+    doc.setTextColor(...primaryColor)
+    doc.text(currentLang.value === 'it' ? '2. Parco Macchine Agricole (UMA)' : '2. Agricultural Machinery & Tractors (UMA)', 15, finalY)
+
+    const tractorColumns = currentLang.value === 'it' ? [
+      { header: 'Marca', dataKey: 'brand' },
+      { header: 'Modello', dataKey: 'model' },
+      { header: 'Targa UMA', dataKey: 'plate' },
+      { header: 'Telaio / Matricola', dataKey: 'serial' },
+      { header: 'Stato', dataKey: 'status' }
+    ] : [
+      { header: 'Brand', dataKey: 'brand' },
+      { header: 'Model', dataKey: 'model' },
+      { header: 'UMA Plate', dataKey: 'plate' },
+      { header: 'Serial Number / Chassis', dataKey: 'serial' },
+      { header: 'Status', dataKey: 'status' }
+    ]
+
+    const tractorRows = tractors.value.map(t => ({
+      brand: t.brand,
+      model: t.model,
+      plate: t.license_plate || '-',
+      serial: t.serial_number || '-',
+      status: t.status || 'Attivo'
+    }))
+
+    autoTable(doc, {
+      startY: finalY + 3,
+      columns: tractorColumns,
+      body: tractorRows,
+      theme: 'striped',
+      headStyles: { fillColor: primaryColor, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9 },
+      bodyStyles: { fontSize: 8, textColor: textColor },
+      margin: { left: 15, right: 15 }
+    })
+
+    // Footer con data di generazione
+    const finalPageY = doc.lastAutoTable.finalY + 12
+    doc.setFont('helvetica', 'italic')
+    doc.setFontSize(8)
+    doc.setTextColor(120, 120, 120)
+    doc.text(currentLang.value === 'it' 
+      ? `Report autogenerato da AgriReg in data ${new Date().toLocaleString()}. Questo documento ha scopi puramente informativi ed interni.`
+      : `Report autogenerated by AgriReg on ${new Date().toLocaleString()}. This document is for informational and internal use only.`, 15, finalPageY)
+
+    const fileDate = new Date().toISOString().split('T')[0].replace(/-/g, '')
+    doc.save(`AgriReg_Fascicolo_${farm.tax_code || 'export'}_${fileDate}.pdf`)
+  } catch (err) {
+    console.error("PDF generation failed:", err)
+    alert(currentLang.value === 'it' ? "Generazione PDF fallita: " + err.message : "PDF Generation failed: " + err.message)
+  }
+}
+
+function exportSianCSV() {
+  if (!selectedFarmId.value) return
+  const farm = farms.value.find(f => f.id === selectedFarmId.value)
+  if (!farm) return
+
+  try {
+    let csv = ""
+    
+    // Intestazione Azienda
+    csv += `FASCICOLO AZIENDALE (AgriReg Report);;;\n`
+    csv += `Ragione Sociale;${farm.company_name || '-'};;\n`
+    csv += `Codice Fiscale / CUAA;${farm.tax_code || '-'};;\n`
+    csv += `Partita IVA;${farm.vat_number || '-'};;\n`
+    csv += `Rappresentante Legale;${farm.legal_representative || '-'};;\n`
+    csv += `IBAN PAC;${farm.pac_iban || '-'};;\n`
+    csv += `Data Esportazione;${new Date().toLocaleString()};;\n\n`
+
+    // Tabella Terreni
+    csv += `1. TERRENI CATASTALI;;;;\n`
+    csv += `Comune;Foglio;Particella;Superficie (ha);Titolo Conduzione;Estremi Contratto;Data Inizio;Data Fine\n`
+    plots.value.forEach(p => {
+      csv += `"${p.municipality || ''}";"${p.cadastral_sheet || ''}";"${p.cadastral_parcel || ''}";${p.area_hectares.toFixed(4)};"${p.possession_type || 'Proprietà'}";"${p.contract_registration_number || ''}";"${p.contract_start_date || ''}";"${p.contract_end_date || ''}"\n`
+    })
+    csv += `\n\n`
+
+    // Tabella Macchinari UMA
+    csv += `2. PARCO MACCHINE (UMA);;;;\n`
+    csv += `Marca;Modello;Targa;Telaio / Matricola;Stato\n`
+    tractors.value.forEach(t => {
+      csv += `"${t.brand || ''}";"${t.model || ''}";"${t.license_plate || ''}";"${t.serial_number || ''}";"${t.status || 'Attivo'}"\n`
+    })
+
+    const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: 'text/csv;charset=utf-8;' })
+    const link = document.createElement("a")
+    const url = URL.createObjectURL(blob)
+    link.setAttribute("href", url)
+    
+    const fileDate = new Date().toISOString().split('T')[0].replace(/-/g, '')
+    link.setAttribute("download", `AgriReg_Fascicolo_${farm.tax_code || 'export'}_${fileDate}.csv`)
+    link.style.visibility = 'hidden'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  } catch (err) {
+    console.error("CSV generation failed:", err)
+    alert("Errore esportazione CSV: " + err.message)
+  }
+}
+
+async function exportSianGSAA() {
+  if (!selectedFarmId.value) return
+  const farm = farms.value.find(f => f.id === selectedFarmId.value)
+  if (!farm) return
+
+  try {
+    const tokenVal = localStorage.getItem('token')
+    const headers = {}
+    if (tokenVal) {
+      headers['Authorization'] = `Bearer ${tokenVal}`
+    }
+
+    const res = await fetch(`${API_URL}/sian/export/gsaa?farm_id=${selectedFarmId.value}`, {
+      headers: headers
+    })
+
+    if (!res.ok) {
+      throw new Error(currentLang.value === 'it' ? 'Generazione XML GSAA fallita' : 'GSAA XML Generation failed')
+    }
+
+    const blob = await res.blob()
+    const link = document.createElement("a")
+    const url = URL.createObjectURL(blob)
+    link.setAttribute("href", url)
+    
+    const fileDate = new Date().toISOString().split('T')[0].replace(/-/g, '')
+    link.setAttribute("download", `GSAA_Export_${farm.tax_code || 'export'}_${fileDate}.xml`)
+    link.style.visibility = 'hidden'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  } catch (err) {
+    console.error("GSAA XML export failed:", err)
+    alert(currentLang.value === 'it' ? "Errore esportazione XML GSAA: " + err.message : "GSAA XML Export failed: " + err.message)
+  }
+}
+
+async function downloadSianOriginalPDF(imp) {
+  if (!imp.pdf_file_path) return
+  
+  try {
+    const token = localStorage.getItem('token')
+    const headers = {}
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+    
+    const res = await fetch(`${API_URL}/storage/url?path=${encodeURIComponent(imp.pdf_file_path)}`, {
+      headers: headers
+    })
+    
+    if (!res.ok) {
+      throw new Error(currentLang.value === 'it' ? 'Impossibile ottenere l\'URL del file' : 'Failed to retrieve file URL')
+    }
+    
+    const data = await res.json()
+    if (data.url) {
+      window.open(data.url, '_blank')
+    }
+  } catch (err) {
+    console.error("Failed to download SIAN original PDF:", err)
+    alert(err.message)
+  }
+}
+
+async function fetchPlotCrops() {
+  try {
+    const res = await fetch(`${API_URL}/plots/crops?farm_id=${selectedFarmId.value}`)
+    if (res.ok) {
+      plotCrops.value = (await res.json()) || []
+    }
+  } catch (err) {
+    console.error('Failed to fetch plot crops:', err)
+  }
+}
+
+function openAddCropModal(plot) {
+  editingCropId.value = ''
+  selectedPlotForCrops.value = plot
+  cropForm.value = {
+    plot_id: plot.id,
+    crop_name: '',
+    crop_eppo_code: '',
+    area_hectares: 0,
+    sowing_date: new Date().toISOString().split('T')[0],
+    harvest_date: '',
+    status: 'active',
+    wkt_geom: ''
+  }
+  cropSearchQuery.value = ''
+  cropSearchResults.value = []
+  eppoCodeSearchResults.value = []
+  showCropModal.value = true
+}
+
+function editCrop(crop, plot) {
+  editingCropId.value = crop.id
+  selectedPlotForCrops.value = plot
+  cropForm.value = {
+    plot_id: crop.plot_id,
+    crop_name: crop.crop_name,
+    crop_eppo_code: crop.crop_eppo_code || '',
+    area_hectares: crop.area_hectares,
+    sowing_date: crop.sowing_date,
+    harvest_date: crop.harvest_date || '',
+    status: crop.status,
+    wkt_geom: crop.wkt_geom || ''
+  }
+  cropSearchQuery.value = crop.crop_name
+  cropSearchResults.value = []
+  eppoCodeSearchResults.value = []
+  showCropModal.value = true
+}
+
+async function deleteCrop(id) {
+  if (!confirm(t('confirmDeleteCrop'))) return
+  try {
+    const res = await fetch(`${API_URL}/plots/crops?id=${id}&farm_id=${selectedFarmId.value}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+async function submitCrop() {
+  try {
+    const data = { ...cropForm.value }
+    if (data.harvest_date === '') delete data.harvest_date
+    
+    let res
+    if (editingCropId.value) {
+      data.id = editingCropId.value
+      res = await fetch(`${API_URL}/plots/crops`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    } else {
+      res = await fetch(`${API_URL}/plots/crops`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    }
+    
+    if (res.ok) {
+      showCropModal.value = false
+      editingCropId.value = ''
+      selectedPlotForCrops.value = null
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+async function searchEppoCrops() {
+  const query = cropSearchQuery.value.trim()
+  if (query.length < 2) {
+    cropSearchResults.value = []
+    return
+  }
+  try {
+    const res = await fetch(`${API_URL}/eppo?q=${encodeURIComponent(query)}&type=crop`, {
+      headers: { 'Authorization': `Bearer ${token.value}` }
+    })
+    if (res.ok) {
+      cropSearchResults.value = (await res.json()) || []
+    }
+  } catch (err) {
+    console.error('Failed to search EPPO crops:', err)
+  }
+}
+
+function selectEppoCropForForm(item) {
+  cropForm.value.crop_name = item.scientific_name + (item.italian_name ? ` (${item.italian_name})` : '')
+  cropForm.value.crop_eppo_code = item.code
+  cropSearchResults.value = []
+  cropSearchQuery.value = cropForm.value.crop_name
+}
+
+function getPlotCrops(plotId) {
+  return plotCrops.value.filter(c => c.plot_id === plotId)
+}
+
+function getPlotFreeArea(plot) {
+  const activeArea = plotCrops.value
+    .filter(c => c.plot_id === plot.id && c.status === 'active')
+    .reduce((sum, c) => sum + c.area_hectares, 0)
+  return Math.max(0, plot.area_hectares - activeArea)
+}
+
 async function submitPurchase() {
   try {
     const data = { ...purchaseForm.value, farm_id: selectedFarmId.value }
-    const res = await fetch(`${API_URL}/purchases`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    })
+    let res
+    if (editingPurchaseId.value) {
+      data.id = editingPurchaseId.value
+      res = await fetch(`${API_URL}/purchases`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    } else {
+      res = await fetch(`${API_URL}/purchases`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    }
     if (res.ok) {
       showPurchaseModal.value = false
-      purchaseForm.value = { purchase_date: new Date().toISOString().split('T')[0], registration_number: null, purchased_quantity: 0, invoice_number: '' }
+      editingPurchaseId.value = ''
+      purchaseForm.value = { purchase_date: new Date().toISOString().split('T')[0], registration_number: null, purchased_quantity: 0, invoice_number: '', expiration_date: '', status: 'in_stock', discharge_date: '' }
+      pesticideSearch.value = ''
       await fetchData()
     } else {
       const errData = await res.json()
@@ -2046,6 +4521,48 @@ async function submitPurchase() {
     }
   } catch (err) {
     apiError.value = err.message
+  }
+}
+
+function editPurchase(p) {
+  editingPurchaseId.value = p.id
+  purchaseForm.value = {
+    purchase_date: p.purchase_date,
+    registration_number: p.registration_number,
+    purchased_quantity: p.purchased_quantity,
+    invoice_number: p.invoice_number,
+    expiration_date: p.expiration_date || '',
+    status: p.status || 'in_stock',
+    discharge_date: p.discharge_date || ''
+  }
+  pesticideSearch.value = pesticides.value.find(pest => pest.registration_number === p.registration_number)?.commercial_name || ''
+  showPurchaseModal.value = true
+}
+
+function onPurchaseStatusChange() {
+  if (purchaseForm.value.status === 'removed') {
+    if (!purchaseForm.value.discharge_date) {
+      purchaseForm.value.discharge_date = new Date().toISOString().split('T')[0]
+    }
+  } else {
+    purchaseForm.value.discharge_date = ''
+  }
+}
+
+async function deletePurchase(id) {
+  if (!confirm(currentLang.value === 'it' ? 'Sei sicuro di voler eliminare questo acquisto?' : 'Are you sure you want to delete this purchase?')) return
+  try {
+    const res = await fetch(`${API_URL}/purchases?id=${id}&farm_id=${selectedFarmId.value}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
   }
 }
 
@@ -2059,6 +4576,22 @@ async function submitTreatment() {
   }
   if (isOperatorLicenseExpired.value) {
     treatmentModalError.value = t('errLicenseExpired')
+    return
+  }
+  if (isPlotLeaseExpired.value) {
+    treatmentModalError.value = currentLang.value === 'it' 
+      ? 'CRITICAL COMPLIANCE VIOLATION: Il contratto di affitto/comodato del terreno risulta scaduto alla data del trattamento.' 
+      : 'CRITICAL COMPLIANCE VIOLATION: The lease contract for the selected plot has expired on the treatment date.'
+    return
+  }
+  if (isPlotLeaseNotStarted.value) {
+    treatmentModalError.value = currentLang.value === 'it' 
+      ? 'CRITICAL COMPLIANCE VIOLATION: Il contratto di affitto/comodato del terreno non è ancora iniziato alla data del trattamento.' 
+      : 'CRITICAL COMPLIANCE VIOLATION: The lease contract for the selected plot has not started on the treatment date.'
+    return
+  }
+  if (isSprayerCalibrationExpired.value) {
+    treatmentModalError.value = t('errSprayerCalibrationExpired')
     return
   }
 
@@ -2149,7 +4682,9 @@ async function submitTreatment() {
 }
 
 function resetTreatmentForm() {
-  treatmentForm.value = { plot_id: '', operator_id: '', sprayer_id: '', treatment_date: new Date().toISOString().split('T')[0], start_time: '', registration_number: null, total_quantity_used: 0, dosage_per_hectare: 0, target_pest: '', eppo_crop_code: '', bbch_stage: '', is_contractor: false, contractor_name: '', notes: '' }
+  treatmentForm.value = { plot_id: '', operator_id: '', sprayer_id: '', tractor_id: '', treatment_date: new Date().toISOString().split('T')[0], start_time: '', registration_number: null, total_quantity_used: 0, dosage_per_hectare: 0, target_pest: '', eppo_crop_code: '', bbch_stage: '', is_contractor: false, contractor_name: '', notes: '' }
+  selectedPlotCropId.value = ''
+  isLocalEppoSearch.value = false
   selectedPesticideForBarcode.value = null
   editingTreatmentId.value = ''
   selectedPesticide.value = null
@@ -2169,10 +4704,12 @@ function resetTreatmentForm() {
 
 function editTreatment(t) {
   editingTreatmentId.value = t.id
+  selectedPlotCropId.value = ''
   treatmentForm.value = {
     plot_id: t.plot_id,
     operator_id: t.operator_id,
     sprayer_id: t.sprayer_id || '',
+    tractor_id: t.tractor_id || '',
     treatment_date: t.treatment_date,
     start_time: t.start_time || '',
     registration_number: t.registration_number,
@@ -2414,6 +4951,7 @@ async function downloadTreatmentsPDF() {
       { header: 'Data', dataKey: 'date' },
       { header: 'Appezzamento', dataKey: 'plot' },
       { header: 'Operatore', dataKey: 'operator' },
+      { header: 'Macchinari', dataKey: 'machinery' },
       { header: 'Prodotto Fitosanitario', dataKey: 'pesticide' },
       { header: 'Reg. N.', dataKey: 'regNum' },
       { header: 'Q.tà Usata', dataKey: 'qty' },
@@ -2424,6 +4962,7 @@ async function downloadTreatmentsPDF() {
       { header: 'Date', dataKey: 'date' },
       { header: 'Plot', dataKey: 'plot' },
       { header: 'Operator', dataKey: 'operator' },
+      { header: 'Equipment', dataKey: 'machinery' },
       { header: 'Pesticide Product', dataKey: 'pesticide' },
       { header: 'Reg. No.', dataKey: 'regNum' },
       { header: 'Qty Used', dataKey: 'qty' },
@@ -2436,6 +4975,7 @@ async function downloadTreatmentsPDF() {
       date: t.treatment_date,
       plot: `${t.plot_name} (${t.plot_area_hectares} ha)`,
       operator: t.operator_name,
+      machinery: `${t.sprayer_brand_model ? 'Irr: ' + t.sprayer_brand_model : ''}${t.tractor_brand_model ? '\nTrat: ' + t.tractor_brand_model : ''}` || '-',
       pesticide: `${t.pesticide_name}\n(${t.active_substances})`,
       regNum: t.pesticide_registration_number,
       qty: `${t.total_quantity_used}`,
@@ -2461,9 +5001,10 @@ async function downloadTreatmentsPDF() {
         textColor: textColor
       },
       columnStyles: {
-        pesticide: { cellWidth: 50 },
-        plot: { cellWidth: 32 },
-        operator: { cellWidth: 28 }
+        pesticide: { cellWidth: 42 },
+        plot: { cellWidth: 26 },
+        operator: { cellWidth: 24 },
+        machinery: { cellWidth: 28 }
       },
       margin: { left: 15, right: 15 },
       didDrawPage: function(data) {
@@ -3215,8 +5756,11 @@ function selectPesticideForMapping(p) {
       </div>
 
       <nav>
-        <div class="nav-item" :class="{ active: activeTab === 'dashboard' }" @click="activeTab = 'dashboard'; isSidebarOpen = false">
+        <div class="nav-item" :class="{ active: activeTab === 'dashboard' }" @click="activeTab = 'dashboard'; isSidebarOpen = false" style="display: flex; justify-content: space-between; align-items: center;">
           <span>📊 {{ t('tabDashboard') }}</span>
+          <span v-if="complianceAlerts.length > 0" style="background-color: #ef5350; color: white; padding: 2px 6px; border-radius: 10px; font-size: 11px; font-weight: bold; margin-left: auto;">
+            {{ complianceAlerts.length }}
+          </span>
         </div>
         <div class="nav-item" :class="{ active: activeTab === 'treatments' }" @click="activeTab = 'treatments'; isSidebarOpen = false">
           <span>🚜 {{ t('tabTreatments') }}</span>
@@ -3224,8 +5768,39 @@ function selectPesticideForMapping(p) {
         <div class="nav-item" :class="{ active: activeTab === 'pesticides' }" @click="activeTab = 'pesticides'; isSidebarOpen = false">
           <span>🧪 {{ t('tabInventory') }}</span>
         </div>
-        <div class="nav-item" :class="{ active: activeTab === 'masterdata' }" @click="activeTab = 'masterdata'; isSidebarOpen = false">
-          <span>📁 {{ t('tabMasterData') }}</span>
+        <div class="nav-item" :class="{ active: activeTab === 'waste_disposals' }" @click="activeTab = 'waste_disposals'; isSidebarOpen = false">
+          <span>🗑️ {{ t('tabWasteDisposals') }}</span>
+        </div>
+        <div class="nav-item" :class="{ active: activeTab === 'masterdata_sian' }" @click="activeTab = 'masterdata_sian'; isSidebarOpen = false">
+          <span>🏛️ {{ t('tabSian') }}</span>
+        </div>
+        <!-- Master Data Parent Menu -->
+        <div class="nav-item-parent">
+          <div class="nav-item" :class="{ active: activeTab.startsWith('masterdata_') && activeTab !== 'masterdata_sian' }" @click="isMasterDataMenuOpen = !isMasterDataMenuOpen; if (isMasterDataMenuOpen && (!activeTab.startsWith('masterdata_') || activeTab === 'masterdata_sian')) { activeTab = 'masterdata_plots'; }">
+            <span>📁 {{ t('tabMasterData') }}</span>
+            <span style="margin-left: auto; font-size: 11px;">{{ isMasterDataMenuOpen ? '▼' : '▶' }}</span>
+          </div>
+          
+          <div v-show="isMasterDataMenuOpen" class="nav-sub-items" style="padding-left: 16px; margin-top: 4px; margin-bottom: 8px;">
+            <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_plots' }" @click="activeTab = 'masterdata_plots'; isSidebarOpen = false">
+              <span>🗺️ {{ t('plotsLabel') }}</span>
+            </div>
+            <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_operators' }" @click="activeTab = 'masterdata_operators'; isSidebarOpen = false">
+              <span>👥 {{ t('operatorsLabel') }}</span>
+            </div>
+            <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_sprayers' }" @click="activeTab = 'masterdata_sprayers'; isSidebarOpen = false">
+              <span>⚙️ {{ t('sprayersLabel') }}</span>
+            </div>
+            <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_tractors' }" @click="activeTab = 'masterdata_tractors'; isSidebarOpen = false">
+              <span>🚜 {{ t('tractorsLabel') }}</span>
+            </div>
+            <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_catalog' }" @click="activeTab = 'masterdata_catalog'; isSidebarOpen = false">
+              <span>🧪 {{ t('catalogTitle') }}</span>
+            </div>
+            <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_eppo' }" @click="activeTab = 'masterdata_eppo'; isSidebarOpen = false">
+              <span>🌱 {{ t('eppoCatalogTitle') }}</span>
+            </div>
+          </div>
         </div>
         <div v-if="currentUser && currentUser.role === 'admin'" class="nav-item" :class="{ active: activeTab === 'settings' }" @click="activeTab = 'settings'; isSidebarOpen = false">
           <span>📥 {{ t('tabSettings') }}</span>
@@ -3298,6 +5873,82 @@ function selectPesticideForMapping(p) {
           <button @click="syncOfflineTreatments" :disabled="!isOnline" class="btn-accent">
             {{ isOnline ? t('syncNow') : t('connectToSync') }}
           </button>
+        </div>
+
+        <!-- Compliance Alerts Calendar Widget -->
+        <div class="glass-panel" style="margin-bottom: 40px; padding: 24px; background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(12px); border-radius: var(--radius); border-top: 5px solid var(--secondary);">
+          <h2 style="color: var(--primary-dark); margin-bottom: 8px; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+            ⚠️ {{ t('complianceAlertsTitle') }}
+            <span v-if="complianceAlerts.length > 0" class="badge" style="font-size: 12px; padding: 4px 8px; border-radius: 20px; font-weight: bold; background: #fce8e6; color: #c5221f; border: 1px solid #fad2cf;">
+              {{ complianceAlerts.length }}
+            </span>
+          </h2>
+          <p style="color: var(--text-light); margin-bottom: 20px; font-size: 14px;">{{ t('complianceAlertsSubtitle') }}</p>
+
+          <div v-if="complianceAlerts.length > 0" style="display: flex; flex-direction: column; gap: 12px; max-height: 350px; overflow-y: auto; padding-right: 8px;">
+            <div 
+              v-for="alert in complianceAlerts" 
+              :key="alert.id"
+              :style="{
+                borderLeft: alert.severity === 'danger' ? '5px solid #ef5350' : '5px solid #ffb74d',
+                backgroundColor: alert.severity === 'danger' ? 'rgba(239, 83, 80, 0.04)' : 'rgba(255, 183, 77, 0.04)'
+              }"
+              style="padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: white;"
+            >
+              <div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
+                  <span class="badge" :style="{
+                    backgroundColor: alert.severity === 'danger' ? '#fce8e6' : '#fef7e0',
+                    color: alert.severity === 'danger' ? '#c5221f' : '#b06000',
+                    border: alert.severity === 'danger' ? '1px solid #fad2cf' : '1px solid #f0dcad',
+                    fontSize: '10px',
+                    fontWeight: 'bold',
+                    padding: '2px 6px',
+                    borderRadius: '4px'
+                  }">
+                    {{ alert.severity === 'danger' ? t('alertTypeExpired') : t('alertTypeWarning') }}
+                  </span>
+                  <span class="badge" style="background: var(--bg-light); border: 1px solid var(--border); color: var(--text-light); font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px;">
+                    {{
+                      alert.category === 'tractor' ? t('categoryTractor') :
+                      alert.category === 'operator' ? t('categoryOperator') :
+                      alert.category === 'sprayer' ? t('categorySprayer') : t('categoryStock')
+                    }}
+                  </span>
+                  <strong style="color: var(--primary-dark); font-size: 14px;">{{ alert.itemName }}</strong>
+                </div>
+                <div style="font-size: 13px; color: var(--text);">
+                  {{ alert.message }}
+                </div>
+                <div style="font-size: 11px; color: var(--text-light); margin-top: 2px;">
+                  {{ currentLang === 'it' ? 'Scadenza' : 'Expiry' }}: <strong>{{ alert.date }}</strong>
+                </div>
+              </div>
+              <button 
+                @click="handleResolveAlert(alert)" 
+                class="btn"
+                :style="{
+                  color: alert.severity === 'danger' ? '#c5221f' : '#b06000',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontWeight: '600',
+                  fontSize: '13px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '4px 8px'
+                }"
+              >
+                {{ t('actionResolve') }}
+              </button>
+            </div>
+          </div>
+          
+          <div v-else style="display: flex; align-items: center; gap: 12px; padding: 16px; background: rgba(76, 175, 80, 0.05); border: 1px solid rgba(76, 175, 80, 0.15); border-radius: var(--radius-sm);">
+            <span style="font-size: 20px;">✅</span>
+            <span style="color: #2e7d32; font-weight: 500; font-size: 14px;">{{ t('noComplianceAlerts') }}</span>
+          </div>
         </div>
 
         <!-- Section: Charts (Top Products and Top Pests in the last year) -->
@@ -3470,6 +6121,7 @@ function selectPesticideForMapping(p) {
                 <th>{{ t('colTotalQty') }}</th>
                 <th>{{ t('colTargetPest') }}</th>
                 <th>{{ t('colOperator') }}</th>
+                <th>{{ currentLang === 'it' ? 'Macchinari' : 'Equipment' }}</th>
                 <th>{{ t('colSafeHarvest') }}</th>
                 <th>{{ t('colCompliance') }}</th>
                 <th v-if="currentUser && currentUser.role !== 'read_only'">{{ t('colActions') }}</th>
@@ -3489,6 +6141,13 @@ function selectPesticideForMapping(p) {
                 <td>{{ t_item.total_quantity_used }} kg-l</td>
                 <td>{{ t_item.target_pest }}</td>
                 <td>{{ operators.find(o => o.id === t_item.operator_id)?.name }}</td>
+                <td>
+                  <div style="font-size: 11px; line-height: 1.3; min-width: 100px;">
+                    <div v-if="t_item.sprayer_id">⚙️ {{ sprayers.find(s => s.id === t_item.sprayer_id)?.brand }} {{ sprayers.find(s => s.id === t_item.sprayer_id)?.model }}</div>
+                    <div v-if="t_item.tractor_id">🚜 {{ tractors.find(tr => tr.id === t_item.tractor_id)?.brand }} {{ tractors.find(tr => tr.id === t_item.tractor_id)?.model }}</div>
+                    <div v-if="!t_item.sprayer_id && !t_item.tractor_id" style="color: var(--text-light); font-style: italic;">--</div>
+                  </div>
+                </td>
                 <td>
                   <span class="badge badge-success">{{ t_item.safe_harvest_date }}</span>
                 </td>
@@ -3555,7 +6214,7 @@ function selectPesticideForMapping(p) {
             <button v-if="currentUser && currentUser.role !== 'read_only'" @click="startBarcodeScanner('purchase')" class="btn-accent" style="display: inline-flex; align-items: center; gap: 8px;">
               📷 {{ currentLang === 'it' ? 'Registra Acquisto con barcode' : 'Register Purchase with barcode' }}
             </button>
-            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="showPurchaseModal = true; purchaseModalError = ''; purchaseModalSuccess = ''; purchaseForm = { purchase_date: new Date().toISOString().split('T')[0], registration_number: null, purchased_quantity: 0, invoice_number: '' }; pesticideSearch = ''" class="btn-primary">
+            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="editingPurchaseId = ''; showPurchaseModal = true; purchaseModalError = ''; purchaseModalSuccess = ''; purchaseForm = { purchase_date: new Date().toISOString().split('T')[0], registration_number: null, purchased_quantity: 0, invoice_number: '', expiration_date: '' }; pesticideSearch = ''" class="btn-primary">
               + {{ t('btnLogPurchase') }}
             </button>
           </div>
@@ -3628,55 +6287,236 @@ function selectPesticideForMapping(p) {
           </div>
         </div>
 
-        <!-- Sezione Inferiore: Registro Acquisti Recenti (Visibile a tutti) -->
+        <!-- Sezione Scorte in Magazzino e Gestione Stato -->
         <div class="glass-panel">
-          <h2 style="color: var(--primary-dark); margin-bottom: 16px;">{{ t('recentPurchases') }}</h2>
-          <table v-if="purchases.length > 0">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+            <h2 style="color: var(--primary-dark); margin: 0;">{{ t('recentPurchases') }}</h2>
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; cursor: pointer; color: var(--text-dark);">
+              <input type="checkbox" v-model="showRemovedPurchases" style="width: auto; margin: 0; cursor: pointer;" />
+              {{ currentLang === 'it' ? 'Mostra anche usciti dal magazzino' : 'Show also discharged products' }}
+            </label>
+          </div>
+          <table v-if="filteredPurchases.length > 0">
             <thead>
               <tr>
                 <th>{{ t('colDate') }}</th>
                 <th>{{ t('colProduct') }}</th>
                 <th>{{ t('colTotalQty') }}</th>
                 <th>{{ t('colInvoiceNum') }}</th>
+                <th>{{ t('colExpiration') }}</th>
+                <th>{{ t('colStatus') }}</th>
+                <th v-if="currentUser && currentUser.role !== 'read_only'" style="text-align: right;">{{ t('colActions') }}</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in purchases" :key="p.id">
+              <tr v-for="p in filteredPurchases" :key="p.id" :style="getRowStyleForPurchase(p)">
                 <td>{{ p.purchase_date }}</td>
                 <td>
-                  {{ pesticides.find(pest => pest.registration_number === p.registration_number)?.commercial_name || 'Pesticide ' + p.registration_number }}
+                  <strong>{{ pesticides.find(pest => pest.registration_number === p.registration_number)?.commercial_name || 'Pesticide ' + p.registration_number }}</strong>
+                  <div style="font-size: 11px; color: var(--text-light); margin-top: 4px;">
+                    Reg. {{ p.registration_number }} - {{ pesticides.find(pest => pest.registration_number === p.registration_number)?.active_substances }}
+                  </div>
                 </td>
                 <td>{{ p.purchased_quantity }} kg-l</td>
                 <td>{{ p.invoice_number }}</td>
+                <td>
+                  <span v-if="p.status === 'in_stock' && (pesticides.find(pest => pest.registration_number === p.registration_number)?.revocation_date && new Date(pesticides.find(pest => pest.registration_number === p.registration_number).revocation_date) < new Date())" class="badge badge-danger" style="font-size: 11px; padding: 4px 8px; border-radius: 4px; font-weight: bold; background-color: #fce8e6; border: 1px solid #fad2cf; color: #c5221f; display: inline-flex; align-items: center; gap: 4px;">
+                    ⚠️ {{ currentLang === 'it' ? 'REVOCATO' : 'REVOKED' }}
+                  </span>
+                  <span v-else-if="p.expiration_date" style="font-weight: 600;">
+                    {{ p.expiration_date }}
+                    <span v-if="p.status === 'in_stock' && getExpirationStatus(p.expiration_date) === 'expired'" style="color: var(--danger); font-size: 11px; margin-left: 4px;">⚠️ {{ t('statusExpired') }}</span>
+                    <span v-else-if="p.status === 'in_stock' && getExpirationStatus(p.expiration_date) === 'warning'" style="color: var(--warning); font-size: 11px; margin-left: 4px;">⚠️ {{ t('statusExpiringSoon') }}</span>
+                  </span>
+                  <span v-else>-</span>
+                </td>
+                <td>
+                  <select 
+                    v-model="p.status" 
+                    @change="updatePurchaseStatus(p, p.status)"
+                    :disabled="currentUser && currentUser.role === 'read_only'"
+                    style="padding: 6px 12px; font-size: 12px; border-radius: var(--radius-sm); font-weight: 600; width: auto; margin: 0; border: 1px solid var(--border); cursor: pointer;"
+                    :style="getStatusInlineStyle(p.status)"
+                  >
+                    <option value="in_stock">🟢 {{ t('statusInStock') }}</option>
+                    <option value="removed">⚪ {{ t('statusRemoved') }}</option>
+                    <option value="disposed">🔵 {{ t('statusDisposed') }}</option>
+                  </select>
+                  <div v-if="p.status === 'removed' && p.discharge_date" style="font-size: 11px; color: var(--text-light); margin-top: 4px; font-weight: 500;">
+                    📅 {{ currentLang === 'it' ? 'Uscito il:' : 'Discharged:' }} {{ p.discharge_date }}
+                  </div>
+                </td>
+                <td v-if="currentUser && currentUser.role !== 'read_only'" style="text-align: right;">
+                  <div style="display: flex; gap: 8px; justify-content: flex-end; align-items: center;">
+                    <button v-if="p.status === 'disposed'" @click="registerDisposalForPurchase(p)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px; display: inline-flex; align-items: center; justify-content: center;" :title="t('btnDisposeStockTooltip')">♻️</button>
+                    <button @click="editPurchase(p)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="t('btnEdit')">✏️</button>
+                    <button @click="deletePurchase(p.id)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="t('btnDelete')">🗑️</button>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
-          <p v-else style="text-align: center; padding: 20px; color: var(--text-light)">{{ t('noPurchasesYet') }}</p>
+          <p v-else style="text-align: center; padding: 20px; color: var(--text-light)">
+            {{ currentLang === 'it' ? 'Nessun acquisto da visualizzare.' : 'No purchases to display.' }}
+          </p>
         </div>
       </div>
 
-      <!-- TAB 4: MASTER DATA -->
-      <div v-if="activeTab === 'masterdata'" class="animated-fade-in">
-        <h1 style="color: var(--primary-dark); margin-bottom: 30px;">{{ t('masterDataTitle') }}</h1>
- 
-        <!-- Sub Tabs inside Master Data -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 30px;">
-          <!-- 1. Plots -->
-          <div class="glass-panel">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-              <h2 style="color: var(--primary-dark)">{{ t('plotsLabel') }}</h2>
-              <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddPlotModal" style="color: var(--primary); font-weight: 600; background: none; border: none; cursor: pointer;">+ {{ t('btnAdd') }}</button>
+      <!-- TAB 3.5: WASTE DISPOSALS REGISTER -->
+      <div v-if="activeTab === 'waste_disposals'" class="animated-fade-in">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <h1 style="color: var(--primary-dark)">🗑️ {{ currentLang === 'it' ? 'Registro Rifiuti Speciali (FIR)' : 'Special Waste Register (FIR)' }}</h1>
+            <p style="color: var(--text-light)">{{ currentLang === 'it' ? 'Registro degli smaltimenti e formulari FIR obbligatori per legge' : 'Official register of waste disposals and FIR forms' }}</p>
+          </div>
+          <div style="display: flex; gap: 12px; align-items: center; position: relative;">
+            <!-- Dropdown per smaltimento vuoti magazzino -->
+            <div v-if="emptyPesticides.length > 0" style="position: relative;">
+              <button 
+                @click="showEmptyDisposalDropdown = !showEmptyDisposalDropdown" 
+                class="btn-accent" 
+                style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 14px; margin: 0;"
+              >
+                ♻️ {{ t('btnDisposeStock') }} ({{ emptyPesticides.length }})
+              </button>
+              <div 
+                v-if="showEmptyDisposalDropdown" 
+                class="glass-panel" 
+                style="position: absolute; right: 0; top: 100%; z-index: 100; min-width: 280px; background: white; padding: 8px; margin-top: 4px; box-shadow: var(--shadow-md); border-radius: var(--radius-sm);"
+              >
+                <div 
+                  v-for="p in emptyPesticides" 
+                  :key="p.id" 
+                  @click="registerDisposalForPurchase(p); showEmptyDisposalDropdown = false" 
+                  style="padding: 10px; cursor: pointer; border-bottom: 1px solid var(--border); color: var(--text); font-size: 13px; text-align: left; transition: background 0.2s; border-radius: var(--radius-sm);"
+                  onmouseover="this.style.background='var(--primary-light)'"
+                  onmouseout="this.style.background='none'"
+                >
+                  <strong>{{ pesticides.find(pest => pest.registration_number === p.registration_number)?.commercial_name || 'Pesticide ' + p.registration_number }}</strong>
+                  <div style="font-size: 11px; color: var(--text-light); margin-top: 2px;">
+                    Reg. {{ p.registration_number }} - {{ p.purchase_date }}
+                  </div>
+                </div>
+              </div>
             </div>
-            <div v-for="p in plots" :key="p.id" style="padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; background: white; display: flex; justify-content: space-between; align-items: flex-start;">
-              <div>
-                <strong>{{ p.name }}</strong> ({{ p.area_hectares }} ha)
-                <div style="font-size: 13px; color: var(--text-light); margin-top: 4px;">
+            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="addWasteDisposal" class="btn-primary" style="margin: 0;">
+              + {{ currentLang === 'it' ? 'Registra Smaltimento' : 'Log Waste Disposal' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="glass-panel" style="margin-bottom: 30px; padding: 20px;">
+          <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: center;">
+            <div style="flex: 1; min-width: 250px; position: relative;">
+              <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-light)">🔍</span>
+              <input 
+                v-model="wasteDisposalSearch" 
+                type="text" 
+                :placeholder="currentLang === 'it' ? 'Cerca per codice CER, descrizione, FIR...' : 'Search by EWC code, description, FIR...'" 
+                style="width: 100%; padding: 10px 12px 10px 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); outline: none; font-size: 14px;"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Waste Disposals List -->
+        <div class="glass-panel" style="padding: 0; overflow-x: auto;">
+          <table v-if="filteredWasteDisposals.length > 0" class="data-table">
+            <thead>
+              <tr>
+                <th>📅 {{ currentLang === 'it' ? 'Data Smaltimento' : 'Disposal Date' }}</th>
+                <th>🏷️ {{ currentLang === 'it' ? 'Codice CER' : 'EWC Code' }}</th>
+                <th>📝 {{ currentLang === 'it' ? 'Descrizione Rifiuto' : 'Waste Description' }}</th>
+                <th>⚖️ {{ currentLang === 'it' ? 'Quantità' : 'Quantity' }}</th>
+                <th>📄 {{ currentLang === 'it' ? 'Numero FIR' : 'FIR Number' }}</th>
+                <th>🚚 {{ currentLang === 'it' ? 'Trasportatore' : 'Carrier' }}</th>
+                <th>🏢 {{ currentLang === 'it' ? 'Destinatario' : 'Disposal Site' }}</th>
+                <th>Notes</th>
+                <th v-if="currentUser && currentUser.role !== 'read_only'" style="text-align: right;">{{ t('colActions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="wd in filteredWasteDisposals" :key="wd.id">
+                <td style="font-weight: 600;">{{ wd.disposal_date }}</td>
+                <td>
+                  <span class="badge" style="background: rgba(46,125,50,0.1); color: var(--primary-dark); font-weight: bold;">
+                    {{ wd.cer_code }}
+                  </span>
+                </td>
+                <td>{{ wd.waste_description }}</td>
+                <td>{{ wd.quantity }} {{ wd.unit_of_measure }}</td>
+                <td style="font-family: monospace; font-weight: bold;">{{ wd.fir_number }}</td>
+                <td>{{ wd.carrier_name }}</td>
+                <td>{{ wd.disposal_site }}</td>
+                <td style="font-size: 12px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" :title="wd.notes">
+                  {{ wd.notes || '-' }}
+                </td>
+                <td v-if="currentUser && currentUser.role !== 'read_only'" style="text-align: right;">
+                  <div style="display: flex; gap: 8px; justify-content: flex-end;">
+                    <button @click="editWasteDisposal(wd)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="t('btnEdit')">✏️</button>
+                    <button @click="deleteWasteDisposal(wd.id)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="t('btnDelete')">🗑️</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else style="text-align: center; padding: 40px; color: var(--text-light)">
+            {{ currentLang === 'it' ? 'Nessuno smaltimento registrato.' : 'No waste disposals recorded yet.' }}
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 4.1: MASTER DATA - PLOTS -->
+      <div v-if="activeTab === 'masterdata_plots'" class="animated-fade-in">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+          <h1 style="color: var(--primary-dark); margin: 0;">🗺️ {{ t('plotsLabel') }}</h1>
+          <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddPlotModal" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: var(--radius-sm); background: var(--primary); color: white; cursor: pointer; font-weight: 600;">+ {{ t('btnAdd') }}</button>
+        </div>
+        
+        <!-- Search Bar -->
+        <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
+          <div style="position: relative; flex: 1; max-width: 400px;">
+            <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-light); font-size: 14px;">🔍</span>
+            <input 
+              v-model="plotSearch" 
+              type="text" 
+              :placeholder="t('searchPlotPlaceholder')" 
+              style="width: 100%; padding: 10px 12px 10px 32px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; box-sizing: border-box; background: white;"
+            />
+            <button 
+              v-if="plotSearch" 
+              type="button" 
+              @click="plotSearch = ''" 
+              style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--text-light); font-size: 12px; padding: 4px;"
+            >
+              ❌
+            </button>
+          </div>
+        </div>
+        
+        <div class="glass-panel">
+          <div v-if="filteredPlots.length > 0" style="display: flex; flex-direction: column; gap: 20px;">
+            <div v-for="p in filteredPlots" :key="p.id" style="padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; display: flex; justify-content: space-between; align-items: flex-start; box-shadow: var(--shadow-sm); transition: var(--transition);">
+              <div style="flex: 1; min-width: 0; margin-right: 12px;">
+                <strong style="font-size: 16px; color: var(--primary-dark);">{{ p.name }}</strong> ({{ p.area_hectares }} ha)
+                <div style="font-size: 13px; color: var(--text-light); margin-top: 6px;">
                   {{ t('cadastreLabel') }} {{ t('sheetLabel') }} {{ p.cadastral_sheet }}, {{ t('parcelLabel') }} {{ p.cadastral_parcel }}
                 </div>
-                <div v-if="p.gsaa_code" style="font-size: 12px; color: var(--primary); margin-top: 2px;">
+                <div v-if="p.gsaa_code" style="font-size: 12px; color: var(--primary); margin-top: 4px; font-weight: 500;">
                   {{ t('gsaaLabel') }} {{ p.gsaa_code }}
                 </div>
-                <div v-if="p.wkt_geom" style="margin-top: 6px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+
+                <!-- Badges agronomici -->
+                <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;">
+                  <span v-if="p.soil_type" class="badge" style="font-size: 11px; background-color: #f1f3f4; color: #5f6368; border: 1px solid #dadce0; padding: 2px 6px; border-radius: 4px;">🪨 {{ p.soil_type }}</span>
+                  <span v-if="p.irrigation_type" class="badge" style="font-size: 11px; background-color: #e8f0fe; color: #1a73e8; border: 1px solid #d2e3fc; padding: 2px 6px; border-radius: 4px;">💧 {{ p.irrigation_type }}</span>
+                  <span v-if="p.cultivation_regime" class="badge" style="font-size: 11px; background-color: #e6f4ea; color: #137333; border: 1px solid #ceead6; padding: 2px 6px; border-radius: 4px;">🌱 {{ p.cultivation_regime }}</span>
+                  <span v-if="p.is_nitrate_vulnerable" class="badge" style="font-size: 11px; background-color: #fce8e6; color: #c5221f; border: 1px solid #fad2cf; padding: 2px 6px; border-radius: 4px;">⚠️ ZVN</span>
+                  <span v-if="p.possession_type" class="badge" :style="getPossessionBadgeStyle(p)">📋 {{ getPossessionLabel(p) }}</span>
+                </div>
+
+                <div v-if="p.wkt_geom" style="margin-top: 10px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                   <button @click="viewPlotMap(p)" style="background: none; border: none; cursor: pointer; padding: 0; font-size: 12px; color: var(--primary); font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
                     🗺️ {{ currentLang === 'it' ? 'Mostra Confini Mappa' : 'Show Map Boundaries' }}
                   </button>
@@ -3684,55 +6524,357 @@ function selectPesticideForMapping(p) {
                     ↗️ Google Maps
                   </a>
                 </div>
+
+                <!-- Sezione Coltivazioni / Sotto-lotti -->
+                <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <span style="font-size: 13px; font-weight: 700; color: var(--primary-dark);">🌱 {{ t('tabCrops') }}</span>
+                    <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddCropModal(p)" style="background: none; border: none; color: var(--primary); font-size: 11px; font-weight: 700; cursor: pointer; padding: 0;">
+                      + {{ t('btnAdd') }}
+                    </button>
+                  </div>
+                  
+                  <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-light); margin-bottom: 8px; background-color: var(--bg-input); padding: 6px 10px; border-radius: 4px;">
+                    <span>{{ t('plotsFreeArea') }}:</span>
+                    <strong style="color: var(--primary-dark);">{{ getPlotFreeArea(p).toFixed(4) }} / {{ p.area_hectares.toFixed(4) }} ha</strong>
+                  </div>
+
+                  <div v-if="getPlotCrops(p.id).length > 0" style="display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; padding-right: 4px;">
+                    <div v-for="c in getPlotCrops(p.id)" :key="c.id" style="font-size: 12px; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background-color: #fafafa; display: flex; justify-content: space-between; align-items: center;">
+                      <div style="flex: 1; min-width: 0; padding-right: 8px;">
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                          <strong style="color: var(--text-dark); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">{{ c.crop_name }}</strong>
+                          <span class="badge" :style="{ fontSize: '9px', padding: '2px 4px', backgroundColor: c.status === 'active' ? '#e6f4ea' : '#f1f3f4', color: c.status === 'active' ? '#137333' : '#5f6368', border: c.status === 'active' ? '1px solid #ceead6' : '1px solid #dadce0', borderRadius: '4px' }">
+                            {{ c.status === 'active' ? t('statusActive') : t('statusHarvested') }}
+                          </span>
+                        </div>
+                        <div style="font-size: 10px; color: var(--text-light); margin-top: 2px;">
+                          <span>{{ c.area_hectares.toFixed(4) }} ha</span>
+                          <span style="margin: 0 4px;">•</span>
+                          <span>📅 {{ c.sowing_date }}</span>
+                          <span v-if="c.harvest_date"> - {{ c.harvest_date }}</span>
+                        </div>
+                      </div>
+                      <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="display: flex; gap: 4px;">
+                        <button @click="editCrop(c, p)" style="background: none; border: none; cursor: pointer; font-size: 12px; padding: 2px;" title="Edit">✏️</button>
+                        <button @click="deleteCrop(c.id)" style="background: none; border: none; cursor: pointer; font-size: 12px; padding: 2px;" title="Delete">🗑️</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div v-else style="font-size: 12px; color: var(--text-light); text-align: center; padding: 8px 0;">
+                    {{ currentLang === 'it' ? 'Nessuna coltura registrata.' : 'No crops recorded.' }}
+                  </div>
+                </div>
               </div>
-              <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="display: flex; gap: 8px;">
-                <button @click="editPlot(p)" style="background: none; border: none; cursor: pointer; font-size: 14px;" :title="currentLang === 'it' ? 'Modifica' : 'Edit'">✏️</button>
-                <button @click="deletePlot(p.id)" style="background: none; border: none; cursor: pointer; font-size: 14px;" :title="currentLang === 'it' ? 'Elimina' : 'Delete'">🗑️</button>
+              <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="display: flex; gap: 10px;">
+                <button @click="editPlot(p)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="currentLang === 'it' ? 'Modifica' : 'Edit'">✏️</button>
+                <button @click="deletePlot(p.id)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="currentLang === 'it' ? 'Elimina' : 'Delete'">🗑️</button>
               </div>
             </div>
           </div>
- 
-          <!-- 2. Operators -->
-          <div class="glass-panel">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-              <h2 style="color: var(--primary-dark)">{{ t('operatorsLabel') }}</h2>
-              <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="showOperatorModal = true" style="color: var(--primary); font-weight: 600; background: none; border: none; cursor: pointer;">+ {{ t('btnAdd') }}</button>
-            </div>
-            <div v-for="o in operators" :key="o.id" style="padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; background: white;">
-              <strong>{{ o.name }}</strong>
-              <div style="font-size: 13px; color: var(--text-light); margin-top: 4px;">
-                {{ t('licenseLabel') }} {{ o.license_number }}
-              </div>
-              <div style="font-size: 13px; margin-top: 2px;" :class="new Date(o.license_expiration_date) < new Date() ? 'badge-danger' : 'badge-success'">
-                {{ t('expiresLabel') }} {{ o.license_expiration_date }}
-              </div>
-            </div>
-          </div>
- 
-          <!-- 3. Sprayers -->
-          <div class="glass-panel">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-              <h2 style="color: var(--primary-dark)">{{ t('sprayersLabel') }}</h2>
-              <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="showSprayerModal = true" style="color: var(--primary); font-weight: 600; background: none; border: none; cursor: pointer;">+ {{ t('btnAdd') }}</button>
-            </div>
-            <div v-for="s in sprayers" :key="s.id" style="padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; background: white;">
-              <strong>{{ s.brand }} {{ s.model }}</strong>
-              <div style="font-size: 13px; color: var(--text-light); margin-top: 4px;">
-                {{ t('lastCalibrationLabel') }} {{ s.last_calibration_date }}
-              </div>
-              <div style="font-size: 12px; color: var(--primary); margin-top: 2px;">
-                {{ t('avgVolumeLabel') }} {{ s.average_water_volume }} l/ha
-              </div>
-            </div>
+          <p v-else style="text-align: center; padding: 30px; color: var(--text-light); font-size: 15px;">
+            {{ plots.length > 0 ? (currentLang === 'it' ? 'Nessun lotto di terreno corrisponde alla ricerca.' : 'No land plots match your search.') : (currentLang === 'it' ? 'Nessun lotto di terreno registrato.' : 'No land plots recorded.') }}
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 4.2: MASTER DATA - OPERATORS -->
+      <div v-if="activeTab === 'masterdata_operators'" class="animated-fade-in">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+          <h1 style="color: var(--primary-dark); margin: 0;">👥 {{ t('operatorsLabel') }}</h1>
+          <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddOperatorModal" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: var(--radius-sm); background: var(--primary); color: white; cursor: pointer; font-weight: 600;">+ {{ t('btnAdd') }}</button>
+        </div>
+
+        <!-- Search Bar -->
+        <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
+          <div style="position: relative; flex: 1; max-width: 400px;">
+            <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-light); font-size: 14px;">🔍</span>
+            <input 
+              v-model="operatorSearch" 
+              type="text" 
+              :placeholder="t('searchOperatorPlaceholder')" 
+              style="width: 100%; padding: 10px 12px 10px 32px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; box-sizing: border-box; background: white;"
+            />
+            <button 
+              v-if="operatorSearch" 
+              type="button" 
+              @click="operatorSearch = ''" 
+              style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--text-light); font-size: 12px; padding: 4px;"
+            >
+              ❌
+            </button>
           </div>
         </div>
- 
-        <!-- Catalog panel (full width) in basso -->
-        <div class="glass-panel" style="margin-top: 30px;">
+
+        <div class="glass-panel">
+          <div v-if="filteredOperators.length > 0" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px;">
+            <div v-for="o in filteredOperators" :key="o.id" style="padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: white; display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--shadow-sm); transition: var(--transition); position: relative;">
+              
+              <!-- Card Header -->
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+                <div>
+                  <h3 style="margin: 0; font-size: 18px; color: var(--primary-dark); font-weight: 700; display: flex; align-items: center; flex-wrap: wrap; gap: 6px;">
+                    {{ o.name }}
+                  </h3>
+                  <div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
+                    <span :class="o.is_active ? 'badge-success' : 'badge-danger'" style="font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: bold; text-transform: uppercase;">
+                      {{ o.is_active ? t('statusActive') : t('statusInactive') }}
+                    </span>
+                    <span style="font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: bold; text-transform: uppercase; background: #e2e8f0; color: #4a5568;">
+                      {{ t('type' + (o.operator_type ? o.operator_type.charAt(0).toUpperCase() + o.operator_type.slice(1) : 'Dipendente')) }}
+                    </span>
+                  </div>
+                </div>
+                
+                <!-- Actions buttons -->
+                <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="display: flex; gap: 8px;">
+                  <button @click="editOperator(o)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="currentLang === 'it' ? 'Modifica' : 'Edit'">✏️</button>
+                  <button @click="deleteOperator(o.id)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="currentLang === 'it' ? 'Elimina' : 'Delete'">🗑️</button>
+                </div>
+              </div>
+
+              <!-- Card Body / Details -->
+              <div style="flex: 1; font-size: 13px; color: var(--text-dark); display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; margin-bottom: 12px;">
+                <!-- Codice Fiscale -->
+                <div v-if="o.fiscal_code" style="display: flex; justify-content: space-between;">
+                  <span style="color: var(--text-light); font-weight: 500;">{{ t('fieldFiscalCode') }}:</span>
+                  <code style="font-weight: 600; color: var(--primary-dark);">{{ o.fiscal_code }}</code>
+                </div>
+
+                <!-- Contact details -->
+                <div v-if="o.phone_number || o.email" style="display: flex; flex-direction: column; gap: 4px; padding: 6px; background: #f8fafc; border-radius: 6px; margin: 4px 0;">
+                  <div v-if="o.phone_number" style="display: flex; align-items: center; gap: 6px; color: #475569;">
+                    <span>📞</span> <span>{{ o.phone_number }}</span>
+                  </div>
+                  <div v-if="o.email" style="display: flex; align-items: center; gap: 6px; color: #475569; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                    <span>✉️</span> <a :href="'mailto:' + o.email" style="color: var(--primary); text-decoration: none;">{{ o.email }}</a>
+                  </div>
+                </div>
+
+                <!-- License/Patentino -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+                  <span style="color: var(--text-light);">{{ t('licenseLabel') }}</span>
+                  <code style="font-weight: bold;">{{ o.license_number }}</code>
+                </div>
+                
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="color: var(--text-light);">{{ t('expiresLabel') }}</span>
+                  <span style="font-weight: 600; padding: 2px 6px; border-radius: 4px;" :class="new Date(o.license_expiration_date) < new Date() ? 'badge-danger' : 'badge-success'">
+                    {{ o.license_expiration_date }}
+                  </span>
+                </div>
+
+                <div v-if="o.license_issuance_date" style="display: flex; justify-content: space-between;">
+                  <span style="color: var(--text-light);">{{ t('fieldLicenseIssuance') }}:</span>
+                  <span>{{ o.license_issuance_date }}</span>
+                </div>
+
+                <!-- Compliance / Training Dates -->
+                <div style="border-top: 1px dashed var(--border); padding-top: 8px; margin-top: 4px; display: flex; flex-direction: column; gap: 6px;">
+                  <!-- Medical Exam -->
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 12px; color: var(--text-light);">🩺 {{ t('fieldMedicalExp') }}:</span>
+                    <span v-if="o.medical_expiration_date" style="font-size: 12px; font-weight: 600; padding: 1px 4px; border-radius: 3px;" :class="new Date(o.medical_expiration_date) < new Date() ? 'badge-danger' : 'badge-success'">
+                      {{ o.medical_expiration_date }}
+                    </span>
+                    <span v-else style="font-size: 12px; color: #94a3b8; font-style: italic;">--</span>
+                  </div>
+
+                  <!-- Safety Course -->
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 12px; color: var(--text-light);">🛡️ {{ t('fieldSafetyCourseExp') }}:</span>
+                    <span v-if="o.safety_course_expiration_date" style="font-size: 12px; font-weight: 600; padding: 1px 4px; border-radius: 3px;" :class="new Date(o.safety_course_expiration_date) < new Date() ? 'badge-danger' : 'badge-success'">
+                      {{ o.safety_course_expiration_date }}
+                    </span>
+                    <span v-else style="font-size: 12px; color: #94a3b8; font-style: italic;">--</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card Footer (Attachments / Downloads) -->
+              <div v-if="o.license_attachment_path" style="border-top: 1px solid var(--border); padding-top: 10px; display: flex; align-items: center; justify-content: flex-start;">
+                <button type="button" @click="downloadLicense(o.license_attachment_path)" class="btn-secondary" style="font-size: 12px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; width: 100%; justify-content: center; box-sizing: border-box; border-radius: var(--radius-sm); border: 1px solid var(--border); cursor: pointer; background: white;">
+                  📄 {{ currentLang === 'it' ? 'Visualizza Patentino' : 'View License Copy' }}
+                </button>
+              </div>
+
+            </div>
+          </div>
+          <p v-else style="text-align: center; padding: 30px; color: var(--text-light); font-size: 15px;">
+            {{ operators.length > 0 ? (currentLang === 'it' ? 'Nessun operatore corrisponde alla ricerca.' : 'No operators match your search.') : (currentLang === 'it' ? 'Nessun operatore abilitato registrato.' : 'No licensed operators recorded.') }}
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 4.3: MASTER DATA - SPRAYERS -->
+      <div v-if="activeTab === 'masterdata_sprayers'" class="animated-fade-in">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+          <h1 style="color: var(--primary-dark); margin: 0;">⚙️ {{ t('sprayersLabel') }}</h1>
+          <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddSprayerModal" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: var(--radius-sm); background: var(--primary); color: white; cursor: pointer; font-weight: 600;">+ {{ t('btnAdd') }}</button>
+        </div>
+
+        <div class="glass-panel">
+          <div v-if="sprayers.length > 0" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px;">
+            <div v-for="s in sprayers" :key="s.id" :style="getCardStyleForSprayer(s)" style="padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; display: flex; justify-content: space-between; align-items: flex-start; box-shadow: var(--shadow-sm); transition: var(--transition);">
+              <div style="flex: 1;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <strong style="font-size: 16px; color: var(--primary-dark);">{{ s.brand }} {{ s.model }}</strong>
+                  <span class="badge" style="background: var(--bg-light); border: 1px solid var(--border); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold;">
+                    {{ s.sprayer_type || 'N/D' }}
+                  </span>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; font-size: 13px;">
+                  <div>
+                    <span style="color: var(--text-light);">{{ t('colSerialNumber') }}:</span> <strong style="color: var(--text);">{{ s.serial_number || 'N/D' }}</strong>
+                  </div>
+                  <div>
+                    <span style="color: var(--text-light);">{{ t('colTankCapacity') }}:</span> <strong style="color: var(--text);">{{ s.tank_capacity_liters ? s.tank_capacity_liters + ' L' : 'N/D' }}</strong>
+                  </div>
+                  <div>
+                    <span style="color: var(--text-light);">{{ t('colCalibrationCertificate') }}:</span> <strong style="color: var(--text);">{{ s.calibration_certificate_num || 'N/D' }}</strong>
+                  </div>
+                  <div>
+                    <span style="color: var(--text-light);">{{ t('avgVolumeLabel') }}</span> <strong style="color: var(--primary);">{{ s.average_water_volume }} l/ha</strong>
+                  </div>
+                </div>
+
+                <hr style="border: 0; border-top: 1px solid var(--border); margin: 10px 0;" />
+
+                <div style="font-size: 13px; display: flex; flex-direction: column; gap: 4px;">
+                  <div>
+                    <span style="color: var(--text-light);">{{ t('fieldLastCalibration') }}:</span> <span style="font-weight: 500;">{{ s.last_calibration_date }}</span>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="color: var(--text-light);">{{ t('colNextCalibration') }}:</span>
+                    <span style="font-weight: bold;" :style="{ color: getSprayerCalibrationStatus(s.next_calibration_date) === 'expired' ? '#c5221f' : (getSprayerCalibrationStatus(s.next_calibration_date) === 'warning' ? '#f29900' : 'inherit') }">
+                      {{ s.next_calibration_date || 'N/D' }}
+                    </span>
+                    <span v-if="getSprayerCalibrationStatus(s.next_calibration_date) === 'expired'" style="color: #c5221f; font-size: 11px; font-weight: bold; background-color: #fce8e6; border: 1px solid #fad2cf; padding: 2px 6px; border-radius: 4px; white-space: nowrap;">
+                      ⚠️ {{ currentLang === 'it' ? 'SCADUTA' : 'EXPIRED' }}
+                    </span>
+                    <span v-else-if="getSprayerCalibrationStatus(s.next_calibration_date) === 'warning'" style="color: #f29900; font-size: 11px; font-weight: bold; background-color: #fef7e0; border: 1px solid #fad2cf; padding: 2px 6px; border-radius: 4px; white-space: nowrap;">
+                      ⚠️ {{ currentLang === 'it' ? 'IN SCADENZA' : 'DUE SOON' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="display: flex; gap: 10px; margin-left: 12px;">
+                <button @click="editSprayer(s)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="currentLang === 'it' ? 'Modifica' : 'Edit'">✏️</button>
+                <button @click="deleteSprayer(s.id)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="currentLang === 'it' ? 'Elimina' : 'Delete'">🗑️</button>
+              </div>
+            </div>
+          </div>
+          <p v-else style="text-align: center; padding: 30px; color: var(--text-light); font-size: 15px;">{{ currentLang === 'it' ? 'Nessuna irroratrice registrata.' : 'No sprayers recorded.' }}</p>
+        </div>
+      </div>
+
+      <!-- TAB 4.3b: MASTER DATA - TRACTORS -->
+      <div v-if="activeTab === 'masterdata_tractors'" class="animated-fade-in">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+          <h1 style="color: var(--primary-dark); margin: 0;">🚜 {{ t('tractorsLabel') }}</h1>
+          <div style="display: flex; gap: 12px;">
+            <input v-model="tractorSearch" type="text" :placeholder="currentLang === 'it' ? 'Cerca trattore...' : 'Search tractor...'" style="margin: 0; padding: 8px 12px; width: 220px; border: 1px solid var(--border); border-radius: 4px;" />
+            <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddTractorModal" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: var(--radius-sm); background: var(--primary); color: white; cursor: pointer; font-weight: 600; border: none;">+ {{ t('btnAdd') }}</button>
+          </div>
+        </div>
+
+        <div class="glass-panel">
+          <div v-if="filteredTractors.length > 0" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px;">
+            <div v-for="tr in filteredTractors" :key="tr.id" :style="getCardStyleForTractor(tr)" style="padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; display: flex; justify-content: space-between; align-items: flex-start; box-shadow: var(--shadow-sm); transition: var(--transition);">
+              <div style="flex: 1;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <strong style="font-size: 16px; color: var(--primary-dark);">{{ tr.brand }} {{ tr.model }}</strong>
+                  <span class="badge" :style="{
+                    backgroundColor: tr.status === 'Attivo' ? 'rgba(76, 175, 80, 0.1)' : (tr.status === 'In Manutenzione' ? 'rgba(255, 183, 77, 0.1)' : 'rgba(239, 83, 80, 0.1)'),
+                    color: tr.status === 'Attivo' ? '#2e7d32' : (tr.status === 'In Manutenzione' ? '#f57c00' : '#c62828'),
+                    border: '1px solid currentColor',
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                    fontSize: '11px',
+                    fontWeight: 'bold'
+                  }">
+                    {{ tr.status }}
+                  </span>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; font-size: 13px;">
+                  <div>
+                    <span style="color: var(--text-light);">{{ t('fieldTractorLicensePlate') }}:</span> <strong style="color: var(--text);">{{ tr.license_plate || '-' }}</strong>
+                  </div>
+                  <div>
+                    <span style="color: var(--text-light);">{{ t('fieldTractorSerialNumber') }}:</span> <strong style="color: var(--text);">{{ tr.serial_number || '-' }}</strong>
+                  </div>
+                  <div>
+                    <span style="color: var(--text-light);">{{ t('fieldTractorPowerHP') }}:</span> <strong style="color: var(--text);">{{ tr.power_hp ? tr.power_hp + ' CV' : '-' }}</strong>
+                  </div>
+                  <div>
+                    <span style="color: var(--text-light);">{{ t('fieldTractorTractionType') }}:</span> <strong style="color: var(--text);">{{ tr.traction_type || '-' }}</strong>
+                  </div>
+                  <div>
+                    <span style="color: var(--text-light);">{{ t('fieldTractorFuelType') }}:</span> <strong style="color: var(--text);">{{ tr.fuel_type || '-' }}</strong>
+                  </div>
+                  <div>
+                    <span style="color: var(--text-light);">{{ t('fieldTractorUmaCode') }}:</span> <strong style="color: var(--text);">{{ tr.uma_code || '-' }}</strong>
+                  </div>
+                </div>
+
+                <hr style="border: 0; border-top: 1px solid var(--border); margin: 10px 0;" />
+
+                <div style="font-size: 13px; display: grid; grid-template-columns: 1fr; gap: 4px;">
+                  <div style="display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-light);">{{ t('fieldTractorWorkingHours') }}:</span> <strong>{{ tr.working_hours }} ore</strong>
+                  </div>
+                  <div v-if="tr.last_service_hours || tr.next_service_hours" style="display: flex; justify-content: space-between; font-size: 12px; opacity: 0.85;">
+                    <span style="color: var(--text-light);">Tagliando (Ultimo / Prossimo):</span> 
+                    <strong>{{ tr.last_service_hours || '-' }} / {{ tr.next_service_hours || '-' }} ore</strong>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+                    <span style="color: var(--text-light);">{{ t('fieldTractorInsuranceDate') }}:</span>
+                    <span style="font-weight: bold;" :style="{ color: getTractorStatus(tr) === 'expired_insurance' ? '#c5221f' : (getTractorStatus(tr) === 'warning_insurance' ? '#f29900' : 'inherit') }">
+                      {{ tr.insurance_expiration_date || '-' }}
+                    </span>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: var(--text-light);">{{ t('fieldTractorRevisionDate') }}:</span>
+                    <span style="font-weight: bold;" :style="{ color: getTractorStatus(tr) === 'expired_revision' ? '#c5221f' : (getTractorStatus(tr) === 'warning_revision' ? '#f29900' : 'inherit') }">
+                      {{ tr.next_revision_date || '-' }}
+                    </span>
+                  </div>
+                </div>
+                
+                <div v-if="getTractorStatus(tr).startsWith('expired_') || getTractorStatus(tr).startsWith('warning_')" style="margin-top: 10px; display: flex; flex-direction: column; gap: 4px;">
+                  <span v-if="getTractorStatus(tr) === 'expired_insurance'" style="color: #c5221f; font-size: 11px; font-weight: bold; background-color: #fce8e6; border: 1px solid #fad2cf; padding: 4px; border-radius: 4px; text-align: center;">
+                    ⚠️ ASSICURAZIONE SCADUTA
+                  </span>
+                  <span v-else-if="getTractorStatus(tr) === 'warning_insurance'" style="color: #f29900; font-size: 11px; font-weight: bold; background-color: #fef7e0; border: 1px solid #fad2cf; padding: 4px; border-radius: 4px; text-align: center;">
+                    ⚠️ ASSICURAZIONE IN SCADENZA (&lt;30 gg)
+                  </span>
+                  <span v-if="getTractorStatus(tr) === 'expired_revision'" style="color: #c5221f; font-size: 11px; font-weight: bold; background-color: #fce8e6; border: 1px solid #fad2cf; padding: 4px; border-radius: 4px; text-align: center;">
+                    ⚠️ REVISIONE SCADUTA
+                  </span>
+                  <span v-else-if="getTractorStatus(tr) === 'warning_revision'" style="color: #f29900; font-size: 11px; font-weight: bold; background-color: #fef7e0; border: 1px solid #fad2cf; padding: 4px; border-radius: 4px; text-align: center;">
+                    ⚠️ REVISIONE IN SCADENZA (&lt;60 gg)
+                  </span>
+                </div>
+              </div>
+              <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" style="display: flex; gap: 10px; margin-left: 12px;">
+                <button @click="editTractor(tr)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="currentLang === 'it' ? 'Modifica' : 'Edit'">✏️</button>
+                <button @click="deleteTractor(tr.id)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="currentLang === 'it' ? 'Elimina' : 'Delete'">🗑️</button>
+              </div>
+            </div>
+          </div>
+          <p v-else style="text-align: center; padding: 30px; color: var(--text-light); font-size: 15px;">{{ currentLang === 'it' ? 'Nessun trattore registrato.' : 'No tractors recorded.' }}</p>
+        </div>
+      </div>
+
+      <!-- TAB 4.4: MASTER DATA - CATALOG -->
+      <div v-if="activeTab === 'masterdata_catalog'" class="animated-fade-in">
+        <div class="glass-panel">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
             <div>
-              <h2 style="color: var(--primary-dark)">{{ t('catalogTitle') }}</h2>
-              <p style="color: var(--text-light); font-size: 13px; margin-top: 4px;">
+              <h1 style="color: var(--primary-dark); margin: 0;">🧪 {{ t('catalogTitle') }}</h1>
+              <p style="color: var(--text-light); font-size: 13px; margin-top: 6px;">
                 {{ t('catalogTotal', { total: totalPesticidesCount }) }} - {{ t('catalogShowing', { count: limitedCatalog.length }) }}
               </p>
             </div>
@@ -3740,8 +6882,8 @@ function selectPesticideForMapping(p) {
               <input v-model="catalogSearch" type="text" :placeholder="t('catalogSearchPlaceholder')" style="margin: 0; padding: 10px 14px;" />
             </div>
           </div>
- 
-          <div style="overflow-x: auto; max-height: 450px;">
+  
+          <div style="overflow-x: auto; max-height: 500px;">
             <table v-if="limitedCatalog.length > 0" style="font-size: 14px;">
               <thead>
                 <tr>
@@ -3778,15 +6920,18 @@ function selectPesticideForMapping(p) {
                 </tr>
               </tbody>
             </table>
+            <p v-else style="text-align: center; padding: 20px; color: var(--text-light)">{{ currentLang === 'it' ? 'Nessun fitofarmaco corrispondente' : 'No matching pesticides found' }}</p>
           </div>
         </div>
+      </div>
 
-        <!-- EPPO Catalog panel (full width) in basso -->
-        <div class="glass-panel" style="margin-top: 30px;">
+      <!-- TAB 4.5: MASTER DATA - EPPO -->
+      <div v-if="activeTab === 'masterdata_eppo'" class="animated-fade-in">
+        <div class="glass-panel">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
             <div>
-              <h2 style="color: var(--primary-dark)">🌱 {{ t('eppoCatalogTitle') }}</h2>
-              <p style="color: var(--text-light); font-size: 13px; margin-top: 4px;">
+              <h1 style="color: var(--primary-dark); margin: 0;">🌱 {{ t('eppoCatalogTitle') }}</h1>
+              <p style="color: var(--text-light); font-size: 13px; margin-top: 6px;">
                 {{ t('catalogTotal', { total: masterdataEppoResults.length }) }} {{ currentLang === 'it' ? 'codici EPPO trovati' : 'EPPO codes found' }}
               </p>
             </div>
@@ -3799,8 +6944,8 @@ function selectPesticideForMapping(p) {
               <input v-model="masterdataEppoSearch" type="text" :placeholder="t('eppoSearchPlaceholder')" style="flex: 2; min-width: 200px; margin: 0; padding: 10px 14px;" />
             </div>
           </div>
-
-          <div style="overflow-x: auto; max-height: 400px;">
+  
+          <div style="overflow-x: auto; max-height: 450px;">
             <table v-if="masterdataEppoResults.length > 0" style="font-size: 14px;">
               <thead>
                 <tr>
@@ -3825,6 +6970,292 @@ function selectPesticideForMapping(p) {
           </div>
         </div>
       </div>
+
+
+      <!-- TAB: FASCICOLO SIAN -->
+      <div v-if="activeTab === 'masterdata_sian'" class="animated-fade-in">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+          <h1 style="color: var(--primary-dark); margin: 0;">🏛️ {{ t('tabSian') }}</h1>
+        </div>
+
+        <!-- Schermata di Preview dell'importazione se sianPreviewData è valorizzato -->
+        <div v-if="sianPreviewData" class="glass-panel" style="margin-bottom: 30px; border-left: 5px solid var(--primary); padding: 24px;">
+          <h2 style="color: var(--primary-dark); margin-bottom: 12px;">🔍 {{ currentLang === 'it' ? 'Anteprima Sincronizzazione SIAN' : 'SIAN Sync Preview' }}</h2>
+          <p style="color: var(--text-light); font-size: 14px; margin-bottom: 20px;">
+            {{ currentLang === 'it' ? 'Di seguito sono riportati i dati estratti dal documento. Verifica le informazioni e seleziona quali elementi importare o aggiornare.' : 'Verify the extracted data below and select the elements you want to import or update.' }}
+          </p>
+
+          <!-- Dati Anagrafici Rilevati -->
+          <div style="background: rgba(46,125,50,0.05); padding: 16px; border-radius: var(--radius-sm); border: 1px solid rgba(46,125,50,0.15); margin-bottom: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+            <div>
+              <span style="font-size: 12px; color: var(--text-light); font-weight: 600; text-transform: uppercase;">{{ currentLang === 'it' ? 'Ragione Sociale' : 'Company Name' }}</span>
+              <div style="font-weight: 700; color: var(--primary-dark); margin-top: 4px;">{{ sianPreviewData.company_name || '-' }}</div>
+            </div>
+            <div>
+              <span style="font-size: 12px; color: var(--text-light); font-weight: 600; text-transform: uppercase;">{{ currentLang === 'it' ? 'Codice Fiscale / CUAA' : 'Tax Code / CUAA' }}</span>
+              <div style="font-weight: 700; color: var(--primary-dark); margin-top: 4px;">{{ sianPreviewData.tax_code || '-' }}</div>
+            </div>
+            <div>
+              <span style="font-size: 12px; color: var(--text-light); font-weight: 600; text-transform: uppercase;">{{ currentLang === 'it' ? 'Rappresentante Legale' : 'Legal Representative' }}</span>
+              <div style="font-weight: 700; color: var(--primary-dark); margin-top: 4px;">{{ sianPreviewData.legal_representative || '-' }}</div>
+            </div>
+            <div>
+              <span style="font-size: 12px; color: var(--text-light); font-weight: 600; text-transform: uppercase;">{{ currentLang === 'it' ? 'IBAN Accredito PAC' : 'PAC IBAN' }}</span>
+              <div style="font-weight: 700; color: var(--primary-dark); margin-top: 4px; font-family: monospace;">{{ sianPreviewData.pac_iban || '-' }}</div>
+            </div>
+          </div>
+
+          <!-- Terreni / Particelle Rilevate -->
+          <div style="margin-bottom: 24px;">
+            <h3 style="color: var(--primary-dark); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
+              <span>🗺️ {{ currentLang === 'it' ? 'Terreni Catastali Rilevati' : 'Extracted Land Plots' }} ({{ sianPreviewData.plots.length }})</span>
+              <button type="button" @click="sianSelectedPlots = sianSelectedPlots.length === sianPreviewData.plots.length ? [] : sianPreviewData.plots.map((_, i) => i)" class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; cursor: pointer;">
+                {{ sianSelectedPlots.length === sianPreviewData.plots.length ? (currentLang === 'it' ? 'Deseleziona tutti' : 'Deselect all') : (currentLang === 'it' ? 'Seleziona tutti' : 'Select all') }}
+              </button>
+            </h3>
+            
+            <div v-if="sianPreviewData.plots.length > 0" class="table-container" style="max-height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white;">
+              <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                  <tr style="background-color: var(--bg-light); border-bottom: 1px solid var(--border);">
+                    <th style="width: 40px; text-align: center; padding: 12px;">Sel</th>
+                    <th style="padding: 12px; text-align: left;">{{ currentLang === 'it' ? 'Identificativo / Mappa' : 'Plot / Map' }}</th>
+                    <th style="padding: 12px; text-align: center;">Foglio</th>
+                    <th style="padding: 12px; text-align: center;">Particella</th>
+                    <th style="padding: 12px; text-align: right;">Superficie (ha)</th>
+                    <th style="padding: 12px; text-align: left;">{{ currentLang === 'it' ? 'Titolo Conduzione' : 'Possession Type' }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(p, idx) in sianPreviewData.plots" :key="idx" style="border-bottom: 1px solid var(--border);">
+                    <td style="text-align: center; padding: 12px;">
+                      <input type="checkbox" :value="idx" v-model="sianSelectedPlots" style="width: auto; cursor: pointer;" />
+                    </td>
+                    <td style="padding: 12px; font-weight: 600;">{{ p.name }}</td>
+                    <td style="padding: 12px; text-align: center; font-family: monospace;">{{ p.cadastral_sheet }}</td>
+                    <td style="padding: 12px; text-align: center; font-family: monospace;">{{ p.cadastral_parcel }}</td>
+                    <td style="padding: 12px; text-align: right; font-family: monospace; font-weight: 600;">{{ p.area_hectares.toFixed(4) }} ha</td>
+                    <td style="padding: 12px;">
+                      <select v-model="p.possession_type" style="padding: 4px 8px; font-size: 13px; border-radius: 4px; border: 1px solid var(--border); background: white;">
+                        <option value="Proprietà">{{ currentLang === 'it' ? 'Proprietà' : 'Property / Owned' }}</option>
+                        <option value="Affitto">{{ currentLang === 'it' ? 'Affitto' : 'Lease / Rented' }}</option>
+                        <option value="Comodato">{{ currentLang === 'it' ? 'Comodato' : 'Free Loan' }}</option>
+                        <option value="Usufrutto">{{ currentLang === 'it' ? 'Usufrutto' : 'Usufruct' }}</option>
+                      </select>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-else style="text-align: center; padding: 20px; color: var(--text-light); background: #fafafa; border-radius: 4px; border: 1px dashed var(--border);">
+              {{ currentLang === 'it' ? 'Nessun terreno rilevato nel PDF.' : 'No land plots detected in the PDF.' }}
+            </p>
+          </div>
+
+          <!-- Macchinari UMA Rilevati -->
+          <div style="margin-bottom: 30px;">
+            <h3 style="color: var(--primary-dark); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
+              <span>🚜 {{ currentLang === 'it' ? 'Macchinari UMA Rilevati' : 'Extracted UMA Tractors' }} ({{ sianPreviewData.tractors.length }})</span>
+              <button type="button" @click="sianSelectedTractors = sianSelectedTractors.length === sianPreviewData.tractors.length ? [] : sianPreviewData.tractors.map((_, i) => i)" class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; cursor: pointer;">
+                {{ sianSelectedTractors.length === sianPreviewData.tractors.length ? (currentLang === 'it' ? 'Deseleziona tutti' : 'Deselect all') : (currentLang === 'it' ? 'Seleziona tutti' : 'Select all') }}
+              </button>
+            </h3>
+            
+            <div v-if="sianPreviewData.tractors.length > 0" class="table-container" style="max-height: 200px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white;">
+              <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                  <tr style="background-color: var(--bg-light); border-bottom: 1px solid var(--border);">
+                    <th style="width: 40px; text-align: center; padding: 12px;">Sel</th>
+                    <th style="padding: 12px; text-align: left;">Marca</th>
+                    <th style="padding: 12px; text-align: left;">Modello</th>
+                    <th style="padding: 12px; text-align: center;">Targa</th>
+                    <th style="padding: 12px; text-align: left;">Telaio / Matricola</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(t, idx) in sianPreviewData.tractors" :key="idx" style="border-bottom: 1px solid var(--border);">
+                    <td style="text-align: center; padding: 12px;">
+                      <input type="checkbox" :value="idx" v-model="sianSelectedTractors" style="width: auto; cursor: pointer;" />
+                    </td>
+                    <td style="padding: 12px; font-weight: 600;">{{ t.brand }}</td>
+                    <td style="padding: 12px;">{{ t.model }}</td>
+                    <td style="padding: 12px; text-align: center; font-family: monospace; font-weight: bold;">{{ t.license_plate || '-' }}</td>
+                    <td style="padding: 12px; font-family: monospace;">{{ t.serial_number || '-' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-else style="text-align: center; padding: 20px; color: var(--text-light); background: #fafafa; border-radius: 4px; border: 1px dashed var(--border);">
+              {{ currentLang === 'it' ? 'Nessun macchinario UMA rilevato nel PDF.' : 'No UMA tractors detected in the PDF.' }}
+            </p>
+          </div>
+
+          <!-- Pulsanti Sincronizzazione -->
+          <div style="display: flex; justify-content: flex-end; gap: 12px;">
+            <button type="button" @click="sianPreviewData = null" class="btn btn-secondary" style="padding: 10px 20px; cursor: pointer;">
+              {{ currentLang === 'it' ? 'Annulla' : 'Cancel' }}
+            </button>
+            <button type="button" @click="confirmSianSync" class="btn btn-primary" style="padding: 10px 20px; background: var(--primary); color: white; border: none; border-radius: var(--radius-sm); font-weight: bold; cursor: pointer;">
+              🔄 {{ currentLang === 'it' ? 'Conferma e Sincronizza' : 'Confirm & Sync Data' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Stato Corrente e Caricamento File se non in Preview mode -->
+        <div v-else style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 30px; margin-bottom: 30px;">
+          
+          <!-- Area di Caricamento PDF e Stato del Fascicolo (Sinistra) -->
+          <div style="display: flex; flex-direction: column; gap: 30px;">
+            
+            <!-- Stato del Fascicolo Aziendale -->
+            <div class="glass-panel" style="display: flex; flex-direction: column; gap: 20px; padding: 24px;">
+              <h2 style="color: var(--primary-dark); margin: 0; display: flex; align-items: center; gap: 8px;">
+                🏛️ {{ currentLang === 'it' ? 'Profilo Fascicolo SIAN' : 'SIAN File Profile' }}
+              </h2>
+
+              <div v-if="farms.find(f => f.id === selectedFarmId)" style="display: flex; flex-direction: column; gap: 14px;">
+                <!-- Stato Sincronizzazione -->
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span style="font-size: 14px; font-weight: 600; color: var(--text-light);">{{ currentLang === 'it' ? 'Stato Allineamento:' : 'Sync Status:' }}</span>
+                  <span class="badge" :style="{
+                    fontSize: '12px',
+                    fontWeight: 'bold',
+                    padding: '4px 10px',
+                    borderRadius: '12px',
+                    backgroundColor: farms.find(f => f.id === selectedFarmId).sian_status === 'validato' ? 'rgba(46,125,50,0.1)' : 'rgba(211,47,47,0.1)',
+                    color: farms.find(f => f.id === selectedFarmId).sian_status === 'validato' ? 'var(--primary-dark)' : '#c5221f'
+                  }">
+                    {{ farms.find(f => f.id === selectedFarmId).sian_status === 'validato' ? (currentLang === 'it' ? 'Allineato SIAN' : 'Synced with SIAN') : (currentLang === 'it' ? 'Non Allineato' : 'Not Synced') }}
+                  </span>
+                </div>
+
+                <div v-if="farms.find(f => f.id === selectedFarmId).sian_last_sync" style="font-size: 13px; color: var(--text-light);">
+                  📅 {{ currentLang === 'it' ? 'Ultimo aggiornamento:' : 'Last sync date:' }} <strong>{{ farms.find(f => f.id === selectedFarmId).sian_last_sync }}</strong>
+                </div>
+
+                <!-- Dati Anagrafici Correnti della Farm -->
+                <div style="border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px;">
+                  <div style="display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-light);">{{ currentLang === 'it' ? 'CUAA / CF Azienda:' : 'CUAA / Tax Code:' }}</span>
+                    <strong style="color: var(--primary-dark); font-family: monospace;">{{ farms.find(f => f.id === selectedFarmId).tax_code || '-' }}</strong>
+                  </div>
+                  <div style="display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-light);">{{ currentLang === 'it' ? 'Partita IVA:' : 'VAT Number:' }}</span>
+                    <strong style="color: var(--primary-dark); font-family: monospace;">{{ farms.find(f => f.id === selectedFarmId).vat_number || '-' }}</strong>
+                  </div>
+                  <div style="display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-light);">{{ currentLang === 'it' ? 'Rappresentante Legale:' : 'Legal Rep:' }}</span>
+                    <strong style="color: var(--primary-dark);">{{ farms.find(f => f.id === selectedFarmId).legal_representative || '-' }}</strong>
+                  </div>
+                  <div style="display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-light);">{{ currentLang === 'it' ? 'IBAN PAC:' : 'PAC IBAN:' }}</span>
+                    <strong style="color: var(--primary-dark); font-family: monospace; font-size: 13px;">{{ farms.find(f => f.id === selectedFarmId).pac_iban || '-' }}</strong>
+                  </div>
+                </div>
+
+                <!-- Pulsanti Esportazione Fascicolo -->
+                <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px;">
+                  <button type="button" @click="exportSianPDF" class="btn-secondary" style="flex: 1 1 130px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; font-size: 12px; font-weight: 600; cursor: pointer; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white; color: var(--primary);" :title="currentLang === 'it' ? 'Esporta Report PDF' : 'Export PDF Report'">
+                    📄 PDF
+                  </button>
+                  <button type="button" @click="exportSianCSV" class="btn-secondary" style="flex: 1 1 130px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; font-size: 12px; font-weight: 600; cursor: pointer; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white; color: var(--primary);" :title="currentLang === 'it' ? 'Esporta Excel (CSV)' : 'Export Excel (CSV)'">
+                    📥 Excel (CSV)
+                  </button>
+                  <button type="button" @click="exportSianGSAA" class="btn-secondary" style="flex: 1 1 130px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; font-size: 12px; font-weight: 600; cursor: pointer; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white; color: var(--primary);" :title="currentLang === 'it' ? 'Esporta XML Standard GSAA per SIAN' : 'Export GSAA XML for SIAN'">
+                    🏛️ GSAA XML
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Upload Visura Fascicolo PDF -->
+            <div class="glass-panel" style="display: flex; flex-direction: column; gap: 20px; padding: 24px;">
+              <h2 style="color: var(--primary-dark); margin: 0;">📤 {{ currentLang === 'it' ? 'Carica Visura Fascicolo (PDF)' : 'Upload SIAN PDF' }}</h2>
+              <p style="color: var(--text-light); font-size: 14px; margin: 0;">
+                {{ currentLang === 'it' ? 'Seleziona o trascina il PDF della Visura del Fascicolo Aziendale o del Piano Colturale AGEA/SIAN per allineare automaticamente terreni catastali, superfici e macchinari.' : 'Upload the official AGEA/SIAN PDF file to automatically extract and synchronize land plots, surface metrics and registered tractors.' }}
+              </p>
+
+              <!-- Drag & Drop Area -->
+              <div 
+                style="border: 2px dashed var(--primary); border-radius: var(--radius-sm); padding: 30px; text-align: center; background: rgba(46,125,50,0.02); cursor: pointer; position: relative; transition: all 0.3s;"
+                onmouseover="this.style.background='rgba(46,125,50,0.06)'"
+                onmouseout="this.style.background='rgba(46,125,50,0.02)'"
+              >
+                <input 
+                  type="file" 
+                  accept=".pdf" 
+                  @change="handleSianFileUpload" 
+                  style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;"
+                  :disabled="sianIsUploading"
+                />
+                <div v-if="sianIsUploading">
+                  <div style="font-size: 32px; animation: spin 1s linear infinite; margin-bottom: 12px; display: inline-block;">⏳</div>
+                  <div style="font-weight: bold; color: var(--primary);">{{ currentLang === 'it' ? 'Elaborazione del PDF in corso...' : 'Parsing PDF text...' }}</div>
+                </div>
+                <div v-else>
+                  <div style="font-size: 32px; margin-bottom: 12px;">📄</div>
+                  <div style="font-weight: 600; color: var(--primary-dark);">{{ currentLang === 'it' ? 'Trascina qui il file PDF o fai clic per sfogliare' : 'Drag & drop PDF here or click to browse' }}</div>
+                  <div style="font-size: 12px; color: var(--text-light); margin-top: 6px;">Supportati PDF nativi scaricati dal portale SIAN/AGEA</div>
+                </div>
+              </div>
+
+              <div v-if="sianUploadError" style="background: #fce8e6; border: 1px solid #fad2cf; color: #c5221f; padding: 12px; border-radius: 4px; font-size: 13px;">
+                ⚠️ <strong>Errore di caricamento:</strong> {{ sianUploadError }}
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Storico Importazioni (Destra) -->
+          <div class="glass-panel" style="display: flex; flex-direction: column; gap: 20px; padding: 24px;">
+            <h2 style="color: var(--primary-dark); margin: 0; display: flex; align-items: center; gap: 8px;">
+              📜 {{ currentLang === 'it' ? 'Cronologia Importazioni SIAN' : 'SIAN Import History' }}
+            </h2>
+            <p style="color: var(--text-light); font-size: 14px; margin: 0;">
+              {{ currentLang === 'it' ? 'Storico delle visure del fascicolo aziendale caricate e allineate nel database.' : 'History of loaded SIAN files aligned with this farm database.' }}
+            </p>
+
+            <div v-if="sianHistory.length > 0" class="table-container" style="border: 1px solid var(--border); border-radius: var(--radius-sm); background: white;">
+              <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                  <tr style="background-color: var(--bg-light); border-bottom: 1px solid var(--border);">
+                    <th style="padding: 12px; text-align: left;">{{ currentLang === 'it' ? 'Data e Ora' : 'Date & Time' }}</th>
+                    <th style="padding: 12px; text-align: left;">Nome File</th>
+                    <th style="padding: 12px; text-align: center;">Terreni</th>
+                    <th style="padding: 12px; text-align: center;">Macchine</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="imp in sianHistory" :key="imp.id" style="border-bottom: 1px solid var(--border);">
+                    <td style="padding: 12px; font-size: 13px; font-weight: 600;">
+                      {{ new Date(imp.created_at).toLocaleString() }}
+                    </td>
+                    <td style="padding: 12px; font-size: 13px; font-family: monospace; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" :title="imp.filename">
+                      <span v-if="imp.pdf_file_path" @click="downloadSianOriginalPDF(imp)" style="color: var(--primary); cursor: pointer; text-decoration: underline; font-weight: 600;">
+                        {{ imp.filename }}
+                      </span>
+                      <span v-else>
+                        {{ imp.filename }}
+                      </span>
+                    </td>
+                    <td style="padding: 12px; text-align: center; font-weight: 700; color: var(--primary-dark);">
+                      +{{ imp.parsed_plots_count }}
+                    </td>
+                    <td style="padding: 12px; text-align: center; font-weight: 700; color: var(--primary);">
+                      +{{ imp.parsed_tractors_count }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-else style="text-align: center; padding: 30px; color: var(--text-light); border: 1px dashed var(--border); border-radius: var(--radius-sm); background: #fafafa;">
+              {{ currentLang === 'it' ? 'Nessun caricamento effettuato per questa azienda.' : 'No SIAN import history recorded for this farm.' }}
+            </p>
+          </div>
+
+        </div>
+      </div>
+
 
       <!-- TAB 5: DATA IMPORT -->
       <div v-if="activeTab === 'settings' && currentUser && currentUser.role === 'admin'" class="animated-fade-in">
@@ -4261,22 +7692,97 @@ function selectPesticideForMapping(p) {
 
     <!-- MODAL 2: ADD OPERATOR -->
     <div v-if="showOperatorModal" class="modal-overlay">
-      <div class="modal-content glass-panel" style="width: 450px;">
-        <h2 style="color: var(--primary-dark); margin-bottom: 20px;">{{ t('modalOperatorTitle') }}</h2>
+      <div class="modal-content glass-panel" style="width: 550px; max-height: 90vh; overflow-y: auto;">
+        <h2 style="color: var(--primary-dark); margin-bottom: 20px;">{{ editingOperatorId ? t('modalOperatorEditTitle') : t('modalOperatorTitle') }}</h2>
         <form @submit.prevent="submitOperator">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldFullName') }} *</label>
+              <input v-model="operatorForm.name" type="text" required />
+            </div>
+            <div>
+              <label>{{ t('fieldFiscalCode') }}</label>
+              <input v-model="operatorForm.fiscal_code" type="text" maxlength="16" placeholder="MRAKLL80A01F205Z" />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldPhoneNumber') }}</label>
+              <input v-model="operatorForm.phone_number" type="text" />
+            </div>
+            <div>
+              <label>{{ t('fieldEmail') }}</label>
+              <input v-model="operatorForm.email" type="email" />
+            </div>
+          </div>
+
           <div style="margin-bottom: 12px;">
-            <label>{{ t('fieldFullName') }}</label>
-            <input v-model="operatorForm.name" type="text" required />
+            <label>{{ t('fieldOperatorType') }}</label>
+            <select v-model="operatorForm.operator_type" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); box-sizing: border-box;">
+              <option value="titolare">{{ t('typeTitolare') }}</option>
+              <option value="dipendente">{{ t('typeDipendente') }}</option>
+              <option value="collaboratore">{{ t('typeCollaboratore') }}</option>
+              <option value="contoterzista">{{ t('typeContoterzista') }}</option>
+            </select>
           </div>
-          <div style="margin-bottom: 12px;">
-            <label>{{ t('fieldLicenseNum') }}</label>
-            <input v-model="operatorForm.license_number" type="text" required />
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldLicenseNum') }} *</label>
+              <input v-model="operatorForm.license_number" type="text" required />
+            </div>
+            <div>
+              <label>{{ t('fieldLicenseExp') }} *</label>
+              <input v-model="operatorForm.license_expiration_date" type="date" required />
+            </div>
           </div>
-          <div style="margin-bottom: 20px;">
-            <label>{{ t('fieldLicenseExp') }}</label>
-            <input v-model="operatorForm.license_expiration_date" type="date" required />
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldLicenseIssuance') }}</label>
+              <input v-model="operatorForm.license_issuance_date" type="date" />
+            </div>
+            <div>
+              <label>{{ t('fieldLicenseAttachment') }}</label>
+              <div style="display: flex; flex-direction: column; gap: 6px;">
+                <!-- Current file preview if exists -->
+                <div v-if="operatorForm.license_attachment_path" style="display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: #f1f5f9; border-radius: 4px; font-size: 12px; border: 1px solid var(--border); box-sizing: border-box; height: 38px;">
+                  <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; color: var(--text-dark); font-weight: 500;">
+                    📄 {{ operatorForm.license_attachment_path.split('/').pop() }}
+                  </span>
+                  <button type="button" @click="operatorForm.license_attachment_path = ''; licenseUploadSuccess = false" style="background: none; border: none; color: #ef4444; cursor: pointer; font-size: 14px; padding: 0 4px;">❌</button>
+                </div>
+                
+                <!-- File Input -->
+                <div v-else style="position: relative;">
+                  <input type="file" @change="onLicenseFileChange" accept=".pdf,.png,.jpg,.jpeg" style="display: none;" id="licenseFileInput" :disabled="isUploadingLicense" />
+                  <label for="licenseFileInput" class="btn-secondary" style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px dashed var(--primary); color: var(--primary); background: #f0fdf4; cursor: pointer; font-weight: 600; font-size: 13px; text-align: center; box-sizing: border-box; margin: 0; height: 38px; line-height: 20px;">
+                    <span v-if="isUploadingLicense">⏳ {{ currentLang === 'it' ? 'Caricamento...' : 'Uploading...' }}</span>
+                    <span v-else>📤 {{ currentLang === 'it' ? 'Carica File' : 'Upload File' }}</span>
+                  </label>
+                </div>
+              </div>
+            </div>
           </div>
-          <div style="display: flex; justify-content: flex-end; gap: 12px;">
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldMedicalExp') }}</label>
+              <input v-model="operatorForm.medical_expiration_date" type="date" />
+            </div>
+            <div>
+              <label>{{ t('fieldSafetyCourseExp') }}</label>
+              <input v-model="operatorForm.safety_course_expiration_date" type="date" />
+            </div>
+          </div>
+
+          <div v-if="editingOperatorId" style="margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
+            <input v-model="operatorForm.is_active" type="checkbox" id="isActiveCheck" style="width: auto; margin: 0;" />
+            <label for="isActiveCheck" style="margin: 0; cursor: pointer;">{{ t('fieldIsActive') }}</label>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px;">
             <button type="button" @click="showOperatorModal = false" class="btn-secondary">{{ t('btnCancel') }}</button>
             <button type="submit" class="btn-primary">{{ t('btnSave') }}</button>
           </div>
@@ -4287,26 +7793,268 @@ function selectPesticideForMapping(p) {
     <!-- MODAL 3: ADD SPRAYER -->
     <div v-if="showSprayerModal" class="modal-overlay">
       <div class="modal-content glass-panel" style="width: 450px;">
-        <h2 style="color: var(--primary-dark); margin-bottom: 20px;">{{ t('modalSprayerTitle') }}</h2>
+        <h2 style="color: var(--primary-dark); margin-bottom: 20px;">{{ editingSprayerId ? t('modalSprayerEditTitle') : t('modalSprayerTitle') }}</h2>
         <form @submit.prevent="submitSprayer">
-          <div style="margin-bottom: 12px;">
-            <label>{{ t('fieldBrand') }}</label>
-            <input v-model="sprayerForm.brand" type="text" required />
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldBrand') }}</label>
+              <input v-model="sprayerForm.brand" type="text" required />
+            </div>
+            <div>
+              <label>{{ t('fieldModel') }}</label>
+              <input v-model="sprayerForm.model" type="text" required />
+            </div>
           </div>
-          <div style="margin-bottom: 12px;">
-            <label>{{ t('fieldModel') }}</label>
-            <input v-model="sprayerForm.model" type="text" required />
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldSprayerType') }}</label>
+              <select v-model="sprayerForm.sprayer_type" required>
+                <option value="" disabled>Select...</option>
+                <option value="Atomizzatore">Atomizzatore</option>
+                <option value="Barra da diserbo">Barra da diserbo</option>
+                <option value="Spalla manuale">Spalla manuale / Zaino</option>
+                <option value="Lancia manuale">Lancia manuale</option>
+                <option value="Altro">Altro</option>
+              </select>
+            </div>
+            <div>
+              <label>{{ t('fieldTankCapacity') }}</label>
+              <input v-model="sprayerForm.tank_capacity_liters" type="number" step="0.1" required />
+            </div>
           </div>
-          <div style="margin-bottom: 12px;">
-            <label>{{ t('fieldLastCalibration') }}</label>
-            <input v-model="sprayerForm.last_calibration_date" type="date" required />
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldSerialNumber') }}</label>
+              <input v-model="sprayerForm.serial_number" type="text" required />
+            </div>
+            <div>
+              <label>{{ t('fieldCalibrationCertificate') }}</label>
+              <input v-model="sprayerForm.calibration_certificate_num" type="text" required />
+            </div>
           </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldLastCalibration') }}</label>
+              <input v-model="sprayerForm.last_calibration_date" type="date" required />
+            </div>
+            <div>
+              <label>{{ t('fieldNextCalibration') }}</label>
+              <input v-model="sprayerForm.next_calibration_date" type="date" />
+            </div>
+          </div>
+
           <div style="margin-bottom: 20px;">
             <label>{{ t('fieldAvgVolume') }}</label>
             <input v-model="sprayerForm.average_water_volume" type="number" step="0.1" required />
           </div>
+
           <div style="display: flex; justify-content: flex-end; gap: 12px;">
             <button type="button" @click="showSprayerModal = false" class="btn-secondary">{{ t('btnCancel') }}</button>
+            <button type="submit" class="btn-primary">{{ t('btnSave') }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD/EDIT WASTE DISPOSAL -->
+    <div v-if="showWasteDisposalModal" class="modal-overlay">
+      <div class="modal-content glass-panel" style="width: 480px;">
+        <h2 style="color: var(--primary-dark); margin-bottom: 20px;">
+          {{ editingWasteDisposalId ? (currentLang === 'it' ? 'Modifica Smaltimento Rifiuti' : 'Edit Waste Disposal') : (currentLang === 'it' ? 'Registra Smaltimento Rifiuti' : 'Log Waste Disposal') }}
+        </h2>
+        <form @submit.prevent="submitWasteDisposal">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ currentLang === 'it' ? 'Data Smaltimento *' : 'Disposal Date *' }}</label>
+              <input v-model="wasteDisposalForm.disposal_date" type="date" required />
+            </div>
+            <div>
+              <label>{{ currentLang === 'it' ? 'Codice CER *' : 'EWC Code *' }}</label>
+              <input 
+                v-model="wasteDisposalForm.cer_code" 
+                type="text" 
+                placeholder="es: 15 01 10*" 
+                required 
+                list="cer-suggestions"
+              />
+              <datalist id="cer-suggestions">
+                <option value="15 01 10*">15 01 10* (Imballaggi fitosanitari / pericolosi)</option>
+                <option value="13 02 08*">13 02 08* (Oli esausti da motori/ingranaggi)</option>
+                <option value="15 02 02*">15 02 02* (Filtri olio, stracci contaminati)</option>
+                <option value="16 06 01*">16 06 01* (Batterie al piombo)</option>
+                <option value="15 01 02">15 01 02 (Imballaggi in plastica non contaminati)</option>
+                <option value="02 01 08*">02 01 08* (Rifiuti agrochimici contenenti sostanze pericolose)</option>
+              </datalist>
+            </div>
+          </div>
+
+          <div style="margin-bottom: 12px;">
+            <label>{{ currentLang === 'it' ? 'Descrizione Rifiuto *' : 'Waste Description *' }}</label>
+            <input v-model="wasteDisposalForm.waste_description" type="text" placeholder="es: Imballaggi vuoti in plastica bonificati" required />
+          </div>
+
+          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ currentLang === 'it' ? 'Quantità *' : 'Quantity *' }}</label>
+              <input v-model="wasteDisposalForm.quantity" type="number" step="0.01" min="0.01" required />
+            </div>
+            <div>
+              <label>{{ currentLang === 'it' ? 'Unità *' : 'Unit *' }}</label>
+              <select v-model="wasteDisposalForm.unit_of_measure" required>
+                <option value="kg">kg</option>
+                <option value="litri">litri</option>
+                <option value="ton">ton</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-bottom: 12px;">
+            <label>{{ currentLang === 'it' ? 'Numero Formulario FIR *' : 'FIR Form Number *' }}</label>
+            <input v-model="wasteDisposalForm.fir_number" type="text" placeholder="es: FIR-2026-0987" required />
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ currentLang === 'it' ? 'Trasportatore Autorizzato *' : 'Authorized Carrier *' }}</label>
+              <input v-model="wasteDisposalForm.carrier_name" type="text" placeholder="es: EcoServizi Srl" required />
+            </div>
+            <div>
+              <label>{{ currentLang === 'it' ? 'Destinatario/Impianto *' : 'Disposal Site *' }}</label>
+              <input v-model="wasteDisposalForm.disposal_site" type="text" placeholder="es: Impianto EcoRecuperi" required />
+            </div>
+          </div>
+
+          <div style="margin-bottom: 20px;">
+            <label>{{ t('fieldNotes') || 'Note' }}</label>
+            <textarea v-model="wasteDisposalForm.notes" rows="2" style="width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; outline: none; background: white; resize: vertical;"></textarea>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 12px;">
+            <button type="button" @click="showWasteDisposalModal = false" class="btn-secondary">{{ t('btnCancel') }}</button>
+            <button type="submit" class="btn-primary">{{ t('btnSave') }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL 3b: ADD TRACTOR -->
+    <div v-if="showTractorModal" class="modal-overlay">
+      <div class="modal-content glass-panel" style="width: 550px; max-height: 90vh; overflow-y: auto;">
+        <h2 style="color: var(--primary-dark); margin-bottom: 20px;">{{ editingTractorId ? t('modalTractorEditTitle') : t('modalTractorTitle') }}</h2>
+        <form @submit.prevent="submitTractor">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldTractorBrand') }}</label>
+              <input v-model="tractorForm.brand" type="text" required />
+            </div>
+            <div>
+              <label>{{ t('fieldTractorModel') }}</label>
+              <input v-model="tractorForm.model" type="text" required />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldTractorLicensePlate') }}</label>
+              <input v-model="tractorForm.license_plate" type="text" />
+            </div>
+            <div>
+              <label>{{ t('fieldTractorSerialNumber') }}</label>
+              <input v-model="tractorForm.serial_number" type="text" />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldTractorYear') }}</label>
+              <input v-model="tractorForm.year" type="number" />
+            </div>
+            <div>
+              <label>{{ t('fieldTractorPowerHP') }}</label>
+              <input v-model="tractorForm.power_hp" type="number" step="0.1" />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldTractorTractionType') }}</label>
+              <select v-model="tractorForm.traction_type">
+                <option value="4WD">4WD (Doppia Trazione)</option>
+                <option value="2WD">2WD (Trazione Semplice)</option>
+                <option value="Cingolato">Cingolato</option>
+                <option value="Altro">Altro</option>
+              </select>
+            </div>
+            <div>
+              <label>{{ t('fieldTractorFuelType') }}</label>
+              <select v-model="tractorForm.fuel_type">
+                <option value="Gasolio">Gasolio</option>
+                <option value="Benzina">Benzina</option>
+                <option value="Elettrico">Elettrico</option>
+                <option value="Ibrido">Ibrido</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldTractorHourlyConsumption') }}</label>
+              <input v-model="tractorForm.hourly_consumption" type="number" step="0.01" />
+            </div>
+            <div>
+              <label>{{ t('fieldTractorUmaCode') }}</label>
+              <input v-model="tractorForm.uma_code" type="text" />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldTractorWorkingHours') }}</label>
+              <input v-model="tractorForm.working_hours" type="number" step="0.1" />
+            </div>
+            <div>
+              <label>{{ t('fieldTractorLastServiceHours') }}</label>
+              <input v-model="tractorForm.last_service_hours" type="number" step="0.1" />
+            </div>
+            <div>
+              <label>{{ t('fieldTractorNextServiceHours') }}</label>
+              <input v-model="tractorForm.next_service_hours" type="number" step="0.1" />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldTractorInsuranceDate') }}</label>
+              <input v-model="tractorForm.insurance_expiration_date" type="date" />
+            </div>
+            <div>
+              <label>{{ t('fieldTractorLastRevisionDate') }}</label>
+              <input v-model="tractorForm.last_revision_date" type="date" />
+            </div>
+            <div>
+              <label>{{ t('fieldTractorRevisionDate') }}</label>
+              <input v-model="tractorForm.next_revision_date" type="date" />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+            <div>
+              <label>{{ t('fieldTractorStatus') }}</label>
+              <select v-model="tractorForm.status">
+                <option value="Attivo">Attivo</option>
+                <option value="In Manutenzione">In Manutenzione</option>
+                <option value="Fuori Servizio">Fuori Servizio</option>
+                <option value="Dismesso">Dismesso</option>
+              </select>
+            </div>
+            <div></div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 12px;">
+            <button type="button" @click="showTractorModal = false" class="btn-secondary">{{ t('btnCancel') }}</button>
             <button type="submit" class="btn-primary">{{ t('btnSave') }}</button>
           </div>
         </form>
@@ -4348,8 +8096,87 @@ function selectPesticideForMapping(p) {
               <input v-model="plotForm.area_hectares" type="number" step="0.0001" required />
             </div>
           </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('labelSoilType') }}</label>
+              <select v-model="plotForm.soil_type" style="width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text-dark);">
+                <option value="">-- Select --</option>
+                <option value="argilloso">{{ currentLang === 'it' ? 'Argilloso' : 'Clayey' }}</option>
+                <option value="sabbioso">{{ currentLang === 'it' ? 'Sabbioso' : 'Sandy' }}</option>
+                <option value="limoso">{{ currentLang === 'it' ? 'Limoso' : 'Silty' }}</option>
+                <option value="franco">{{ currentLang === 'it' ? 'Franco' : 'Loamy' }}</option>
+                <option value="medio_impasto">{{ currentLang === 'it' ? 'Medio Impasto' : 'Medium Texture' }}</option>
+              </select>
+            </div>
+            <div>
+              <label>{{ t('labelIrrigationType') }}</label>
+              <select v-model="plotForm.irrigation_type" style="width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text-dark);">
+                <option value="">-- Select --</option>
+                <option value="goccia">{{ currentLang === 'it' ? 'A goccia' : 'Drip' }}</option>
+                <option value="aspersione">{{ currentLang === 'it' ? 'Aspersione' : 'Sprinkler' }}</option>
+                <option value="scorrimento">{{ currentLang === 'it' ? 'Scorrimento' : 'Surface / Flood' }}</option>
+                <option value="non_irrigato">{{ currentLang === 'it' ? 'Non Irrigato' : 'Rainfed / Unirrigated' }}</option>
+              </select>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('labelCultivationRegime') }}</label>
+              <select v-model="plotForm.cultivation_regime" style="width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text-dark);">
+                <option value="">-- Select --</option>
+                <option value="biologico">{{ currentLang === 'it' ? 'Biologico' : 'Organic' }}</option>
+                <option value="lotta_integrata">{{ currentLang === 'it' ? 'Lotta Integrata' : 'Integrated Pest Management' }}</option>
+                <option value="convenzionale">{{ currentLang === 'it' ? 'Convenzionale' : 'Conventional' }}</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
+            <input type="checkbox" id="is_nitrate_vulnerable" v-model="plotForm.is_nitrate_vulnerable" style="width: auto; margin: 0; cursor: pointer;" />
+            <label for="is_nitrate_vulnerable" style="margin: 0; cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 6px;">⚠️ {{ t('labelNitrateVulnerable') }}</label>
+          </div>
+
+          <!-- Possesso e Contratti (SIAN) -->
+          <div style="border-top: 1px solid var(--border); padding-top: 16px; margin-top: 16px; margin-bottom: 16px;">
+            <h4 style="margin: 0 0 12px 0; color: var(--primary-dark);">📋 {{ currentLang === 'it' ? 'Titolo di Conduzione (SIAN)' : 'Possession & Lease Details (SIAN)' }}</h4>
+            <div style="display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 12px;">
+              <div>
+                <label>{{ currentLang === 'it' ? 'Titolo di Possesso' : 'Possession Type' }}</label>
+                <select v-model="plotForm.possession_type" style="width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text-dark);">
+                  <option value="Proprietà">{{ currentLang === 'it' ? 'Proprietà' : 'Property / Owned' }}</option>
+                  <option value="Affitto">{{ currentLang === 'it' ? 'Affitto' : 'Lease / Rented' }}</option>
+                  <option value="Comodato">{{ currentLang === 'it' ? 'Comodato' : 'Free Loan / Comodato' }}</option>
+                  <option value="Usufrutto">{{ currentLang === 'it' ? 'Usufrutto' : 'Usufruct' }}</option>
+                  <option value="Altro">{{ currentLang === 'it' ? 'Altro titolo' : 'Other' }}</option>
+                </select>
+              </div>
+            </div>
+            
+            <div v-if="plotForm.possession_type === 'Affitto' || plotForm.possession_type === 'Comodato'" style="display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 12px;">
+              <div>
+                <label>{{ currentLang === 'it' ? 'Estremi Registrazione Contratto' : 'Contract Registration Details' }}</label>
+                <input v-model="plotForm.contract_registration_number" type="text" :placeholder="currentLang === 'it' ? 'Es. 12345 Serie 3T del 01/01/2025' : 'e.g. 12345 Series 3T of 01/01/2025'" />
+              </div>
+            </div>
+
+            <div v-if="plotForm.possession_type === 'Affitto' || plotForm.possession_type === 'Comodato'" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+              <div>
+                <label>{{ currentLang === 'it' ? 'Data Inizio Contratto' : 'Contract Start Date' }}</label>
+                <input v-model="plotForm.contract_start_date" type="date" />
+              </div>
+              <div>
+                <label>{{ currentLang === 'it' ? 'Data Fine Contratto' : 'Contract Expiry Date' }}</label>
+                <input v-model="plotForm.contract_end_date" type="date" />
+              </div>
+            </div>
+          </div>
+
           <div style="margin-bottom: 20px;">
-            <label>{{ t('fieldWktGeom') }}</label>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label style="margin: 0;">{{ t('fieldWktGeom') }}</label>
+              <button type="button" @click="openDrawModal('plot')" class="btn btn-secondary" style="padding: 4px 10px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white; cursor: pointer; color: var(--primary);">
+                🗺️ {{ t('btnDrawOnMap') }}
+              </button>
+            </div>
             <textarea v-model="plotForm.wkt_geom" :placeholder="t('fieldWktPlaceholder')" rows="3"></textarea>
           </div>
           <div style="display: flex; justify-content: flex-end; gap: 12px;">
@@ -4357,6 +8184,111 @@ function selectPesticideForMapping(p) {
             <button type="submit" class="btn-primary">{{ t('btnSavePlot') }}</button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- MODAL 4b: ADD/EDIT CROP -->
+    <div v-if="showCropModal" class="modal-overlay" style="z-index: 9999;">
+      <div class="modal-content glass-panel" style="width: 450px;">
+        <h2 style="color: var(--primary-dark); margin-bottom: 20px;">
+          {{ editingCropId ? t('modalCropEditTitle') : t('modalCropTitle') }}
+        </h2>
+        <form @submit.prevent="submitCrop()">
+          <div style="margin-bottom: 12px;">
+            <label>{{ t('fieldCropName') }}</label>
+            <input v-model="cropForm.crop_name" type="text" required placeholder="es. Vigna Sangiovese, Pomodori San Marzano..." />
+          </div>
+          
+          <div style="margin-bottom: 12px; position: relative;">
+            <label>{{ t('fieldCropEPPO') }} ({{ currentLang === 'it' ? 'Opzionale' : 'Optional' }})</label>
+            <input 
+              v-model="cropForm.crop_eppo_code" 
+              type="text" 
+              @input="searchEppoByCode" 
+              @focus="searchEppoByCode"
+              @blur="closeCropEppoDropdown"
+              placeholder="es. LYPES" 
+              autocomplete="off" 
+            />
+            
+            <!-- EPPO Code Dropdown Search Results -->
+            <div v-if="eppoCodeSearchResults.length > 0" class="glass-panel" style="position: absolute; left: 0; right: 0; top: 100%; z-index: 100; max-height: 200px; overflow-y: auto; background: white; border: 1px solid var(--border); box-shadow: var(--shadow-md); margin-top: 4px; padding: 0;">
+              <div v-for="item in eppoCodeSearchResults" :key="item.code" @click="selectEppoCropFromCodeSearch(item)" style="padding: 10px 12px; cursor: pointer; border-bottom: 1px solid var(--border-light); font-size: 13px; transition: background 0.2s; text-align: left;" onmouseover="this.style.backgroundColor='#f1f3f4'" onmouseout="this.style.backgroundColor='transparent'">
+                <div style="font-weight: 600; color: var(--primary-dark);">{{ item.code }}</div>
+                <div style="font-size: 11px; color: var(--text-light);">
+                  {{ item.scientific_name }} {{ item.italian_name ? '(' + item.italian_name + ')' : '' }}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-bottom: 12px;">
+            <label>{{ t('fieldCropArea') }}</label>
+            <input v-model.number="cropForm.area_hectares" type="number" step="0.0001" required />
+            <div style="font-size: 11px; color: var(--text-light); margin-top: 4px;">
+              {{ currentLang === 'it' ? 'Superficie massima disponibile' : 'Max available area' }}: 
+              <strong>{{ (selectedPlotForCrops ? getPlotFreeArea(selectedPlotForCrops) + (editingCropId ? cropForm.area_hectares : 0) : 0).toFixed(4) }} ha</strong>
+            </div>
+          </div>
+
+          <div style="margin-bottom: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label style="margin: 0;">{{ t('fieldWktGeom') }} ({{ currentLang === 'it' ? 'Opzionale' : 'Optional' }})</label>
+              <button type="button" @click="openDrawModal('crop', selectedPlotForCrops ? selectedPlotForCrops.wkt_geom : '')" class="btn btn-secondary" style="padding: 4px 10px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white; cursor: pointer; color: var(--primary);">
+                🗺️ {{ t('btnDrawOnMap') }}
+              </button>
+            </div>
+            <textarea v-model="cropForm.wkt_geom" :placeholder="t('fieldWktPlaceholder')" rows="2" style="width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); padding: 8px; font-size: 13px; color: var(--text-dark);"></textarea>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ t('fieldSowingDate') }}</label>
+              <input v-model="cropForm.sowing_date" type="date" />
+            </div>
+            <div>
+              <label>{{ t('fieldHarvestDate') }}</label>
+              <input v-model="cropForm.harvest_date" type="date" />
+            </div>
+          </div>
+
+          <div v-if="editingCropId" style="margin-bottom: 20px;">
+            <label>{{ t('fieldCropStatus') }}</label>
+            <select v-model="cropForm.status" style="width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text-dark);">
+              <option value="active">{{ t('statusActive') }}</option>
+              <option value="harvested">{{ t('statusHarvested') }}</option>
+            </select>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px;">
+            <button type="button" @click="showCropModal = false" class="btn-secondary">{{ t('btnCancel') }}</button>
+            <button type="submit" class="btn-primary">{{ t('btnSave') }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL 4c: DRAW ON MAP MODAL -->
+    <div v-if="showDrawModal" class="modal-overlay" style="z-index: 10001;">
+      <div class="modal-content glass-panel" style="width: 750px; padding: 25px; max-width: 95%;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px;">
+          <h2 style="color: var(--primary-dark); margin: 0;">
+            🗺️ {{ t('modalDrawTitle') }}
+          </h2>
+          <button type="button" @click="closeDrawModal" style="background: none; border: none; cursor: pointer; font-size: 24px; color: var(--text-light); line-height: 1;" title="Chiudi">&times;</button>
+        </div>
+        
+        <p style="font-size: 13px; color: var(--text-light); margin-bottom: 12px; line-height: 1.4;">
+          💡 {{ drawingContext === 'crop' ? t('drawCropInstruction') : t('drawInstruction') }}
+        </p>
+
+        <!-- Draw Map Container -->
+        <div id="leaflet-draw-container" style="height: 450px; width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--border); overflow: hidden; background: #eee;"></div>
+        
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px;">
+          <button type="button" @click="closeDrawModal" class="btn-secondary">{{ t('btnCancel') }}</button>
+          <button type="button" @click="applyDrawnPolygon" class="btn-primary">{{ t('btnApply') }}</button>
+        </div>
       </div>
     </div>
 
@@ -4387,7 +8319,9 @@ function selectPesticideForMapping(p) {
     <!-- MODAL 5: LOG PURCHASE -->
     <div v-if="showPurchaseModal" class="modal-overlay">
       <div class="modal-content glass-panel" style="width: 450px;">
-        <h2 style="color: var(--primary-dark); margin-bottom: 20px;">{{ t('modalPurchaseTitle') }}</h2>
+        <h2 style="color: var(--primary-dark); margin-bottom: 20px;">
+          {{ editingPurchaseId ? (currentLang === 'it' ? 'Modifica Acquisto' : 'Edit Purchase') : t('modalPurchaseTitle') }}
+        </h2>
         
         <div v-if="purchaseModalError" class="alert alert-danger animated-fade-in" style="margin-bottom: 16px; padding: 10px 12px; font-size: 13px; border-radius: var(--radius-sm); cursor: pointer;" @click="purchaseModalError = ''">
           <span>⚠️ {{ purchaseModalError }}</span>
@@ -4412,7 +8346,7 @@ function selectPesticideForMapping(p) {
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
             <div>
               <label>{{ t('fieldQtyPurchased') }}</label>
               <input v-model="purchaseForm.purchased_quantity" type="number" step="0.01" required />
@@ -4420,6 +8354,31 @@ function selectPesticideForMapping(p) {
             <div>
               <label>{{ t('fieldInvoiceNumber') }}</label>
               <input v-model="purchaseForm.invoice_number" type="text" required />
+            </div>
+          </div>
+          
+          <div style="margin-bottom: 20px;">
+            <label>{{ t('colExpiration') }} ({{ currentLang === 'it' ? 'Opzionale - default 2 anni' : 'Optional - defaults to 2 years' }})</label>
+            <input v-model="purchaseForm.expiration_date" type="date" />
+          </div>
+          
+          <div v-if="editingPurchaseId" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+            <div>
+              <label>{{ t('colStatus') }}</label>
+              <select v-model="purchaseForm.status" @change="onPurchaseStatusChange" style="cursor: pointer;">
+                <option value="in_stock">🟢 {{ t('statusInStock') }}</option>
+                <option value="removed">⚪ {{ t('statusRemoved') }}</option>
+                <option value="disposed">🔵 {{ t('statusDisposed') }}</option>
+              </select>
+            </div>
+            <div>
+              <label>{{ currentLang === 'it' ? 'Data di Uscita' : 'Discharge Date' }}</label>
+              <input 
+                v-model="purchaseForm.discharge_date" 
+                type="date" 
+                :disabled="purchaseForm.status !== 'removed'" 
+                :required="purchaseForm.status === 'removed'"
+              />
             </div>
           </div>
           
@@ -4459,6 +8418,30 @@ function selectPesticideForMapping(p) {
           <div v-if="isOperatorLicenseExpired" class="alert alert-danger" style="padding: 10px; font-size: 13px; margin-bottom: 8px;">
             {{ t('formAlertLicense', { name: selectedOperator.name, date: selectedOperator.license_expiration_date }) }}
           </div>
+          <!-- 2b. Expired Sprayer calibration validation -->
+          <div v-if="isSprayerCalibrationExpired" class="alert alert-danger" style="padding: 10px; font-size: 13px; margin-bottom: 8px;">
+            {{ t('formAlertSprayerCalibration', { date: selectedSprayer.next_calibration_date }) }}
+          </div>
+          <!-- 2bb. Expired Plot Lease validation -->
+          <div v-if="isPlotLeaseExpired" class="alert alert-danger" style="padding: 10px; font-size: 13px; margin-bottom: 8px;">
+            ⚠️ {{ currentLang === 'it' ? `Il contratto di affitto/comodato per il terreno ${selectedPlot ? selectedPlot.name : ''} risulta scaduto in data ${selectedPlot ? selectedPlot.contract_end_date : ''}.` : `The lease/loan contract for plot ${selectedPlot ? selectedPlot.name : ''} has expired on ${selectedPlot ? selectedPlot.contract_end_date : ''}.` }}
+          </div>
+          <!-- 2bc. Inactive Plot Lease validation (not started) -->
+          <div v-if="isPlotLeaseNotStarted" class="alert alert-danger" style="padding: 10px; font-size: 13px; margin-bottom: 8px;">
+            ⚠️ {{ currentLang === 'it' ? `Il contratto di affitto/comodato per il terreno ${selectedPlot ? selectedPlot.name : ''} non è ancora attivo (inizia in data ${selectedPlot ? selectedPlot.contract_start_date : ''}).` : `The lease/loan contract for plot ${selectedPlot ? selectedPlot.name : ''} starts on ${selectedPlot ? selectedPlot.contract_start_date : ''} and is not active yet.` }}
+          </div>
+          <!-- 2c. Expiring soon Sprayer calibration warning -->
+          <div v-if="isSprayerCalibrationExpiringSoon" class="alert alert-warning" style="padding: 10px; font-size: 13px; margin-bottom: 8px;">
+            {{ t('formAlertSprayerCalibrationWarning', { date: selectedSprayer.next_calibration_date }) }}
+          </div>
+          <!-- 2d. Expired Tractor Insurance validation -->
+          <div v-if="isTractorInsuranceExpired" class="alert alert-danger" style="padding: 10px; font-size: 13px; margin-bottom: 8px;">
+            {{ t('formAlertTractorInsurance', { date: selectedTractor.insurance_expiration_date }) }}
+          </div>
+          <!-- 2e. Expired Tractor Revision validation -->
+          <div v-if="isTractorRevisionExpired" class="alert alert-danger" style="padding: 10px; font-size: 13px; margin-bottom: 8px;">
+            {{ t('formAlertTractorRevision', { date: selectedTractor.next_revision_date }) }}
+          </div>
           <!-- 3. Late recording warning -->
           <div v-if="isTreatmentDateLate" class="alert alert-warning" style="padding: 10px; font-size: 13px; margin-bottom: 8px;">
             {{ t('formAlertLate') }}
@@ -4472,35 +8455,48 @@ function selectPesticideForMapping(p) {
         <form @submit.prevent="submitTreatment">
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
             <div>
-              <label>{{ t('fieldLandPlot') }}</label>
+              <label>{{ t('fieldLandPlot') }} *</label>
               <select v-model="treatmentForm.plot_id" required>
                 <option value="" disabled>Select plot...</option>
                 <option v-for="p in plots" :key="p.id" :value="p.id">{{ p.name }} ({{ p.area_hectares }} ha)</option>
               </select>
             </div>
             <div>
-              <label>{{ t('fieldOperator') }}</label>
-              <select v-model="treatmentForm.operator_id" required>
-                <option value="" disabled>Select operator...</option>
-                <option v-for="o in operators" :key="o.id" :value="o.id">{{ o.name }}</option>
+              <label>{{ currentLang === 'it' ? 'Lotto di terreno / Coltivazione' : 'Crop plot / Cultivation' }}</label>
+              <select v-model="selectedPlotCropId" :disabled="!treatmentForm.plot_id">
+                <option value="">{{ treatmentForm.plot_id ? (currentLang === 'it' ? 'Seleziona una coltivazione (Opzionale)' : 'Select crop (Optional)') : (currentLang === 'it' ? 'Scegli prima il terreno' : 'Choose plot first') }}</option>
+                <option v-for="c in activeCropsForSelectedPlot" :key="c.id" :value="c.id">{{ c.crop_name }} ({{ c.area_hectares }} ha)</option>
               </select>
             </div>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
             <div>
-              <label>{{ t('fieldTreatmentDate') }}</label>
+              <label>{{ t('fieldOperator') }} *</label>
+              <select v-model="treatmentForm.operator_id" required>
+                <option value="" disabled>Select operator...</option>
+                <option v-for="o in operators" :key="o.id" :value="o.id">{{ o.name }}</option>
+              </select>
+            </div>
+            <div>
+              <label>{{ t('fieldTreatmentDate') }} *</label>
               <input v-model="treatmentForm.treatment_date" type="date" required />
             </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
             <div>
               <label>{{ t('fieldStartTime') }}</label>
               <input v-model="treatmentForm.start_time" type="time" />
+            </div>
+            <div>
+              <!-- Empty spacer to keep grid aligned -->
             </div>
           </div>
 
           <div style="margin-bottom: 10px; position: relative;">
             <label>{{ t('fieldPesticideSearch') }}</label>
-            <input v-model="pesticideSearch" @input="searchPesticides(pesticideSearch)" type="text" :placeholder="t('fieldBrandPlaceholder')" />
+            <input v-model="pesticideSearch" @input="searchPesticides(pesticideSearch)" @focus="showInventoryPesticidesOnFocus" @blur="closePesticideDropdown" type="text" :placeholder="t('fieldBrandPlaceholder')" />
             
             <div v-if="pesticideSearchResults.length > 0" class="glass-panel" style="position: absolute; width: 100%; z-index: 30; max-height: 120px; overflow-y: auto; padding: 6px; background: white;">
               <div v-for="p in pesticideSearchResults" :key="p.registration_number" @click="selectPesticideForForm(p)" style="padding: 8px; cursor: pointer; border-bottom: 1px solid var(--border);">
@@ -4527,7 +8523,7 @@ function selectPesticideForMapping(p) {
                 v-model="treatmentForm.target_pest" 
                 @input="searchPestEPPOCodes(treatmentForm.target_pest)"
                 @focus="showPestDropdown = true"
-                @blur="setTimeout(() => showPestDropdown = false, 250)"
+                @blur="closeTreatmentPestDropdown"
                 type="text" 
                 :placeholder="t('pestSearchPlaceholder')" 
                 required 
@@ -4546,9 +8542,9 @@ function selectPesticideForMapping(p) {
               <label>{{ t('fieldEppoCode') }}</label>
               <input 
                 v-model="treatmentForm.eppo_crop_code" 
-                @input="searchEPPOCodes(treatmentForm.eppo_crop_code)"
-                @focus="showEppoDropdown = true"
-                @blur="setTimeout(() => showEppoDropdown = false, 250)"
+                @input="selectedPlotCropId = ''; searchEPPOCodes(treatmentForm.eppo_crop_code)"
+                @focus="searchEPPOCodes(treatmentForm.eppo_crop_code); showEppoDropdown = true"
+                @blur="closeTreatmentEppoDropdown"
                 type="text" 
                 :placeholder="t('fieldEppoPlaceholder')" 
                 required 
@@ -4557,9 +8553,12 @@ function selectPesticideForMapping(p) {
                 🌱 {{ selectedEppoCropName }}
               </div>
               
-              <div v-if="showEppoDropdown && eppoSearchResults.length > 0" class="glass-panel" style="position: absolute; width: 100%; z-index: 30; max-height: 140px; overflow-y: auto; padding: 4px; background: white; border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">
+              <div v-if="showEppoDropdown && (eppoSearchResults.length > 0 || isLocalEppoSearch)" class="glass-panel" style="position: absolute; width: 100%; z-index: 30; max-height: 180px; overflow-y: auto; padding: 4px; background: white; border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">
                 <div v-for="item in eppoSearchResults" :key="item.code" @mousedown="selectEPPOCode(item)" style="padding: 6px 8px; cursor: pointer; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--text);">
-                  <strong>{{ item.code }}</strong> - {{ item.italian_name || item.english_name }} <span style="font-style: italic; color: var(--text-light);">({{ item.scientific_name }})</span>
+                  <strong>{{ item.code }}</strong> - <span v-if="item.italian_name || item.english_name">{{ item.italian_name || item.english_name }} </span><span style="font-style: italic; color: var(--text-light);">({{ item.scientific_name }})</span>
+                </div>
+                <div v-if="isLocalEppoSearch && treatmentForm.eppo_crop_code && treatmentForm.eppo_crop_code.trim().length >= 2" @mousedown="triggerGlobalEPPOSearch" style="padding: 8px; cursor: pointer; font-size: 12px; color: var(--primary); font-weight: 600; text-align: center; background: var(--bg-light); border-top: 1px solid var(--border);">
+                  🔍 {{ currentLang === 'it' ? `Cerca "${treatmentForm.eppo_crop_code}" in tutto il catalogo EPPO` : `Search "${treatmentForm.eppo_crop_code}" in global EPPO` }}
                 </div>
               </div>
             </div>
@@ -4574,8 +8573,21 @@ function selectPesticideForMapping(p) {
               </select>
             </div>
             <div>
+              <label>{{ t('fieldTractorEquip') }}</label>
+              <select v-model="treatmentForm.tractor_id">
+                <option value="">{{ t('fieldTractorNone') }}</option>
+                <option v-for="tr in tractors" :key="tr.id" :value="tr.id">{{ tr.brand }} {{ tr.model }} <span v-if="tr.license_plate">({{ tr.license_plate }})</span></option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
               <label>{{ t('fieldBbchStage') }}</label>
               <input v-model="treatmentForm.bbch_stage" type="text" :placeholder="t('fieldBbchPlaceholder')" />
+            </div>
+            <div>
+              <!-- Empty space for grid alignment -->
             </div>
           </div>
 
@@ -4594,7 +8606,7 @@ function selectPesticideForMapping(p) {
 
           <div style="display: flex; justify-content: flex-end; gap: 12px;">
             <button type="button" @click="showTreatmentModal = false; resetTreatmentForm()" class="btn-secondary">{{ t('btnCancel') }}</button>
-            <button type="submit" class="btn-primary" :disabled="isPesticideRevoked || isOperatorLicenseExpired">
+            <button type="submit" class="btn-primary" :disabled="isPesticideRevoked || isOperatorLicenseExpired || isPlotLeaseExpired || isPlotLeaseNotStarted">
               {{ t('btnLogTreatment') }}
             </button>
           </div>
