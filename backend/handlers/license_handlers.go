@@ -173,7 +173,16 @@ func IsLicenseValid() (bool, string, time.Time, error) {
 
 	// 1. Check for Development Bypass
 	appEnv := os.Getenv("APP_ENV")
-	if appEnv == "development" && key == "MY-SECRET-KEY-DEV-197904" {
+	if appEnv == "" {
+		appEnv = os.Getenv("app_env")
+	}
+	if appEnv == "" {
+		appEnv = os.Getenv("APP_DEV")
+	}
+	if appEnv == "" {
+		appEnv = os.Getenv("app_dev")
+	}
+	if strings.ToLower(appEnv) == "development" && key == "MY-SECRET-KEY-DEV-197904" {
 		return true, "active", time.Now(), nil
 	}
 
@@ -225,12 +234,21 @@ func HandleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 
 	// 1. Dev Bypass Check
 	appEnv := os.Getenv("APP_ENV")
+	if appEnv == "" {
+		appEnv = os.Getenv("app_env")
+	}
+	if appEnv == "" {
+		appEnv = os.Getenv("APP_DEV")
+	}
+	if appEnv == "" {
+		appEnv = os.Getenv("app_dev")
+	}
 
 	var valid bool
 	var status string
 	var err error
 
-	if appEnv == "development" && key == "MY-SECRET-KEY-DEV-197904" {
+	if strings.ToLower(appEnv) == "development" && key == "MY-SECRET-KEY-DEV-197904" {
 		valid = true
 		status = "active"
 		log.Println("License activated via local development bypass key")
