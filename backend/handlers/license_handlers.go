@@ -150,8 +150,18 @@ func getOrSetInstallationDate() (time.Time, error) {
 	return time.Parse(time.RFC3339, val)
 }
 
+// BypassLicenseCheck controls whether Lemon Squeezy license verification is bypassed.
+// Set to true to disable license verification for the project launch.
+// Change to false to enable standard license verification.
+const BypassLicenseCheck = true
+
 // IsLicenseValid determines if the currently stored license is valid, handling dev bypass and grace periods
 func IsLicenseValid() (bool, string, time.Time, error) {
+	// For the initial project launch, license validation can be disabled globally by setting BypassLicenseCheck to true.
+	if BypassLicenseCheck {
+		return true, "active", time.Now(), nil
+	}
+
 	// Ensure installation date is set and read it
 	instDate, err := getOrSetInstallationDate()
 	if err != nil {

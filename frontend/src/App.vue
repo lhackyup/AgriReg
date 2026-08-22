@@ -4650,6 +4650,33 @@ function getPlotFreeArea(plot) {
   return Math.max(0, plot.area_hectares - activeArea)
 }
 
+function getTreatmentArea(t_item) {
+  if (t_item.eppo_crop_code) {
+    let crop = plotCrops.value.find(c => c.plot_id === t_item.plot_id && c.crop_eppo_code === t_item.eppo_crop_code && c.status === 'active')
+    if (!crop) {
+      crop = plotCrops.value.find(c => c.plot_id === t_item.plot_id && c.crop_eppo_code === t_item.eppo_crop_code)
+    }
+    if (crop) return crop.area_hectares
+  }
+  const plot = plots.value.find(p => p.id === t_item.plot_id)
+  return plot ? plot.area_hectares : 0
+}
+
+function getTreatmentCropSuffix(t_item) {
+  if (t_item.eppo_crop_code) {
+    let crop = plotCrops.value.find(c => c.plot_id === t_item.plot_id && c.crop_eppo_code === t_item.eppo_crop_code && c.status === 'active')
+    if (!crop) {
+      crop = plotCrops.value.find(c => c.plot_id === t_item.plot_id && c.crop_eppo_code === t_item.eppo_crop_code)
+    }
+    if (crop) {
+      // Split to avoid double parenthesized code
+      const nameOnly = crop.crop_name.split(' (')[0]
+      return ` (${nameOnly})`
+    }
+  }
+  return ''
+}
+
 async function submitPurchase() {
   try {
     const data = { ...purchaseForm.value, farm_id: selectedFarmId.value }
@@ -4861,39 +4888,39 @@ function resetTreatmentForm() {
   selectedPestName.value = ''
 }
 
-function editTreatment(t) {
-  editingTreatmentId.value = t.id
+function editTreatment(treatment) {
+  editingTreatmentId.value = treatment.id
   selectedPlotCropId.value = ''
   treatmentForm.value = {
-    plot_id: t.plot_id,
-    operator_id: t.operator_id,
-    sprayer_id: t.sprayer_id || '',
-    tractor_id: t.tractor_id || '',
-    treatment_date: t.treatment_date,
-    start_time: t.start_time || '',
-    registration_number: t.registration_number,
-    total_quantity_used: t.total_quantity_used,
-    dosage_per_hectare: t.dosage_per_hectare,
-    target_pest: t.target_pest,
-    eppo_crop_code: t.eppo_crop_code,
-    bbch_stage: t.bbch_stage || '',
-    is_contractor: t.is_contractor,
-    contractor_name: t.contractor_name || '',
-    notes: t.notes || ''
+    plot_id: treatment.plot_id,
+    operator_id: treatment.operator_id,
+    sprayer_id: treatment.sprayer_id || '',
+    tractor_id: treatment.tractor_id || '',
+    treatment_date: treatment.treatment_date,
+    start_time: treatment.start_time || '',
+    registration_number: treatment.registration_number,
+    total_quantity_used: treatment.total_quantity_used,
+    dosage_per_hectare: treatment.dosage_per_hectare,
+    target_pest: treatment.target_pest,
+    eppo_crop_code: treatment.eppo_crop_code,
+    bbch_stage: treatment.bbch_stage || '',
+    is_contractor: treatment.is_contractor,
+    contractor_name: treatment.contractor_name || '',
+    notes: treatment.notes || ''
   }
   
   // Set selected pesticide for dynamic compliance checker
-  const pesticide = pesticides.value.find(p => p.registration_number === t.registration_number)
+  const pesticide = pesticides.value.find(p => p.registration_number === treatment.registration_number)
   if (pesticide) {
     selectedPesticide.value = pesticide
     pesticideSearch.value = pesticide.commercial_name
   } else {
     selectedPesticide.value = null
-    pesticideSearch.value = 'Reg. ' + t.registration_number
+    pesticideSearch.value = 'Reg. ' + treatment.registration_number
   }
   
   // Set selected operator for dynamic license check
-  const operator = operators.value.find(o => o.id === t.operator_id)
+  const operator = operators.value.find(o => o.id === treatment.operator_id)
   if (operator) {
     selectedOperator.value = operator
   } else {
@@ -4901,12 +4928,12 @@ function editTreatment(t) {
   }
 
   // Load EPPO description from DB
-  if (t.eppo_crop_code) {
-    selectedEppoCropName.value = t.eppo_crop_code
-    fetch(`${API_URL}/eppo?q=${encodeURIComponent(t.eppo_crop_code)}`)
+  if (treatment.eppo_crop_code) {
+    selectedEppoCropName.value = treatment.eppo_crop_code
+    fetch(`${API_URL}/eppo?q=${encodeURIComponent(treatment.eppo_crop_code)}`)
       .then(res => res.json())
       .then(data => {
-        const found = data.find(item => item.code === t.eppo_crop_code)
+        const found = data.find(item => item.code === treatment.eppo_crop_code)
         if (found) {
           selectedEppoCropName.value = `${found.italian_name || found.english_name} (${found.scientific_name})`
         }
@@ -4916,12 +4943,12 @@ function editTreatment(t) {
     selectedEppoCropName.value = ''
   }
   
-  eppoSearchQuery.value = t.eppo_crop_code || ''
+  eppoSearchQuery.value = treatment.eppo_crop_code || ''
   eppoSearchResults.value = []
   showEppoDropdown.value = false
 
-  selectedPestName.value = t.target_pest || ''
-  pestSearchQuery.value = t.target_pest || ''
+  selectedPestName.value = treatment.target_pest || ''
+  pestSearchQuery.value = treatment.target_pest || ''
   pestSearchResults.value = []
   showPestDropdown.value = false
   
@@ -4929,18 +4956,18 @@ function editTreatment(t) {
   showTreatmentModal.value = true
 }
 
-async function deleteTreatment(t) {
+async function deleteTreatment(treatment) {
   if (!confirm(t('confirmDeleteTreatment'))) return
   
-  if (t.offline) {
-    offlineTreatments.value = offlineTreatments.value.filter(item => item.id !== t.id)
+  if (treatment.offline) {
+    offlineTreatments.value = offlineTreatments.value.filter(item => item.id !== treatment.id)
     localStorage.setItem('offline_treatments', JSON.stringify(offlineTreatments.value))
     apiSuccess.value = t('successTreatmentDeleted')
     return
   }
 
   try {
-    const res = await fetch(`${API_URL}/treatments/${t.id}`, {
+    const res = await fetch(`${API_URL}/treatments/${treatment.id}`, {
       method: 'DELETE'
     })
     if (res.ok) {
@@ -5514,7 +5541,7 @@ function selectPesticideForMapping(p) {
       
       <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-bottom: 50px;">
         <button v-if="selfRegistrationEnabled" @click="showLandingPage = false; showRegisterForm = true;" class="btn-accent" style="padding: 14px 32px; font-size: 16px; font-weight: 700; border-radius: 10px;">
-          {{ currentLang === 'it' ? 'Inizia la prova gratuita di 14 giorni' : 'Start 14-day free trial' }}
+          {{ currentLang === 'it' ? 'Registrati e Inizia Ora' : 'Register and Start Now' }}
         </button>
         <button @click="showLandingPage = false; showRegisterForm = false;" :class="selfRegistrationEnabled ? 'btn-secondary' : 'btn-accent'" style="padding: 14px 32px; font-size: 16px; font-weight: 700; border-radius: 10px; color: white;">
           {{ currentLang === 'it' ? 'Accedi all\'Applicazione' : 'Login to Application' }}
@@ -5568,55 +5595,87 @@ function selectPesticideForMapping(p) {
             {{ currentLang === 'it' ? 'Avvisi automatici se il patentino dell\'operatore è scaduto, se un prodotto è stato revocato/bannato o se si tenta di raccogliere prima del tempo di carenza.' : 'Real-time warning alerts for expired application licenses, banned pesticide formulations, and safety intervals.' }}
           </p>
         </div>
+        <!-- Card 5 -->
+        <div class="glass-panel" style="background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.06); border-radius: 12px; padding: 24px; color: white;">
+          <div style="background: rgba(42, 92, 55, 0.3); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; margin-bottom: 16px;">
+            <svg viewBox="0 0 24 24" width="24" height="24" stroke="var(--secondary)" stroke-width="2" fill="none"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+          </div>
+          <h3 style="font-size: 18px; margin-bottom: 8px;">{{ currentLang === 'it' ? 'Approvazione & Sicurezza' : 'Approval & Security' }}</h3>
+          <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">
+            {{ currentLang === 'it' ? 'L\'autoregistrazione è disattivata di default. Se abilitata, richiede l\'approvazione esplicita dell\'amministratore e l\'assegnazione alle specifiche aziende.' : 'Self-registration is disabled by default. When enabled, new users require explicit admin approval and manual assignment to specific farms.' }}
+          </p>
+        </div>
+        <!-- Card 6 -->
+        <div class="glass-panel" style="background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.06); border-radius: 12px; padding: 24px; color: white;">
+          <div style="background: rgba(42, 92, 55, 0.3); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; margin-bottom: 16px;">
+            <svg viewBox="0 0 24 24" width="24" height="24" stroke="var(--secondary)" stroke-width="2" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h3 style="font-size: 18px; margin-bottom: 8px;">{{ currentLang === 'it' ? 'Accesso Sicuro Forzato' : 'Forced Secure Login' }}</h3>
+          <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">
+            {{ currentLang === 'it' ? 'Al primo avvio, l\'utenza admin predefinita richiede obbligatoriamente la configurazione di una password personalizzata per garantire la sicurezza del sistema.' : 'At first boot, the default admin account requires a mandatory password change on login to ensure immediate system security.' }}
+          </p>
+        </div>
       </div>
     </section>
 
-    <!-- Pricing Section -->
+    <!-- Project Site & Resources Section -->
     <section style="max-width: 800px; margin: 60px auto 40px; padding: 0 20px;">
-      <h2 style="text-align: center; font-size: 32px; margin-bottom: 12px; color: white;">{{ currentLang === 'it' ? 'Pricing semplice ed onesto' : 'Simple, transparent pricing' }}</h2>
-      <p style="text-align: center; color: #94a3b8; margin-bottom: 30px;">{{ currentLang === 'it' ? 'Tutti i dati rimangono sulla tua infrastruttura. Tu detieni il controllo assoluto.' : 'Deploy locally or in the cloud. You own and control 100% of your data.' }}</p>
+      <h2 style="text-align: center; font-size: 32px; margin-bottom: 12px; color: white;">
+        {{ currentLang === 'it' ? 'Risorse e Supporto del Progetto' : 'Project Resources & Support' }}
+      </h2>
+      <p style="text-align: center; color: #94a3b8; margin-bottom: 30px;">
+        {{ currentLang === 'it' 
+          ? 'Visita il sito ufficiale del progetto per scaricare documentazione, manuali e guide di installazione.' 
+          : 'Visit the official project website to download documentation, manuals, and installation guides.' 
+        }}
+      </p>
       
-      <div class="glass-panel" style="background: rgba(255,255,255,0.03); border: 2px solid var(--secondary); border-radius: 16px; padding: 40px; max-width: 500px; margin: 0 auto; text-align: center; color: white;">
+      <div class="glass-panel" style="background: rgba(255,255,255,0.03); border: 2px solid var(--secondary); border-radius: 16px; padding: 40px; max-width: 550px; margin: 0 auto; text-align: center; color: white;">
         <span style="background: var(--secondary); color: var(--primary-dark); font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 4px 12px; border-radius: 12px; display: inline-block; margin-bottom: 16px;">
-          {{ currentLang === 'it' ? 'LICENZA SELF-HOSTED' : 'SELF-HOSTED LICENSE' }}
+          {{ currentLang === 'it' ? 'Sito Web AgriReg' : 'AgriReg Website' }}
         </span>
-        <h3 style="font-size: 24px; font-weight: 600; margin-bottom: 12px;">AgriReg Self-Hosted</h3>
-        <div style="margin: 20px 0;">
-          <span style="font-size: 48px; font-weight: 800; color: white;">€24,99</span>
-          <span style="font-size: 16px; color: #94a3b8;">{{ currentLang === 'it' ? ' una tantum' : ' one-off' }}</span>
-          <div style="font-size: 14px; color: #cbd5e1; margin-top: 6px; font-weight: 600;">
-            {{ currentLang === 'it' ? '+ €5 / anno per gli aggiornamenti' : '+ €5 / year for updates' }}
-          </div>
-        </div>
+        <h3 style="font-size: 24px; font-weight: 600; margin-bottom: 12px; color: white;">www.agrireg.com</h3>
         <p style="font-size: 14px; color: #94a3b8; margin-bottom: 24px; line-height: 1.5;">
-          {{ currentLang === 'it' ? 'Include 14 giorni di prova gratuita completi. Non è richiesta alcuna carta di credito per la registrazione iniziale.' : 'Includes 14-day fully featured free trial. No credit card required to register and test.' }}
+          {{ currentLang === 'it' 
+            ? 'Sul sito web del progetto troverai tutte le risorse necessarie per configurare ed utilizzare l\'applicazione:' 
+            : 'On the project website you will find all the resources required to configure and run the application:' 
+          }}
         </p>
         
-        <ul style="text-align: left; max-width: 320px; margin: 0 auto 30px; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 14px; color: #cbd5e1;">
-          <li style="display: flex; gap: 10px; align-items: center;">
-            <svg viewBox="0 0 24 24" width="16" height="16" stroke="#4ade80" stroke-width="3" fill="none"><polyline points="20 6 9 17 4 12"/></svg>
-            {{ currentLang === 'it' ? 'Installazione autonoma illimitata' : 'Unlimited local/cloud installs' }}
+        <ul style="text-align: left; max-width: 380px; margin: 0 auto 30px; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: #cbd5e1;">
+          <li style="display: flex; gap: 10px; align-items: flex-start;">
+            <span style="color: var(--secondary); font-size: 16px;">🌐</span>
+            <span>
+              <strong>{{ currentLang === 'it' ? 'Informazioni su AgriReg' : 'Information about AgriReg' }}</strong>: 
+              {{ currentLang === 'it' ? 'Ulteriori dettagli sul quaderno di campagna digitale conformità UE.' : 'Further details on the EU compliant digital farm register.' }}
+            </span>
           </li>
-          <li style="display: flex; gap: 10px; align-items: center;">
-            <svg viewBox="0 0 24 24" width="16" height="16" stroke="#4ade80" stroke-width="3" fill="none"><polyline points="20 6 9 17 4 12"/></svg>
-            {{ currentLang === 'it' ? 'Aggiornamenti automatici fitofarmaci' : 'Auto-updates for pesticide database' }}
+          <li style="display: flex; gap: 10px; align-items: flex-start;">
+            <span style="color: var(--secondary); font-size: 16px;">🚀</span>
+            <span>
+              <strong>{{ currentLang === 'it' ? 'Opzioni di Installazione' : 'Installation Options' }}</strong>: 
+              {{ currentLang === 'it' ? 'Guida passo-passo per deploy locale, server aziendale, Docker o Cloud.' : 'Step-by-step guides for local, on-premise, Docker or Cloud deployments.' }}
+            </span>
           </li>
-          <li style="display: flex; gap: 10px; align-items: center;">
-            <svg viewBox="0 0 24 24" width="16" height="16" stroke="#4ade80" stroke-width="3" fill="none"><polyline points="20 6 9 17 4 12"/></svg>
-            {{ currentLang === 'it' ? 'Gestione multi-azienda e multi-utente' : 'Multi-farm and multi-user RBAC' }}
+          <li style="display: flex; gap: 10px; align-items: flex-start;">
+            <span style="color: var(--secondary); font-size: 16px;">📖</span>
+            <span>
+              <strong>{{ currentLang === 'it' ? 'Manuali Utente' : 'User Manuals' }}</strong>: 
+              {{ currentLang === 'it' ? 'Istruzioni complete per l\'uso operativo del registro e degli adempimenti legali.' : 'Full documentation for operating the register and ensuring legal compliance.' }}
+            </span>
           </li>
-          <li style="display: flex; gap: 10px; align-items: center;">
-            <svg viewBox="0 0 24 24" width="16" height="16" stroke="#4ade80" stroke-width="3" fill="none"><polyline points="20 6 9 17 4 12"/></svg>
-            {{ currentLang === 'it' ? 'Esportazione PDF conforme e JSON' : 'Compliant PDF/JSON reports' }}
+          <li style="display: flex; gap: 10px; align-items: flex-start;">
+            <span style="color: var(--secondary); font-size: 16px;">💡</span>
+            <span>
+              <strong>{{ currentLang === 'it' ? 'FAQ ed Altre Risorse' : 'FAQs & Resources' }}</strong>: 
+              {{ currentLang === 'it' ? 'Risoluzione dei problemi comuni, aggiornamenti fitofarmaci open-data e materiali di supporto.' : 'Common troubleshooting, open-data pesticide updates, and support assets.' }}
+            </span>
           </li>
         </ul>
         
-        <button v-if="selfRegistrationEnabled" @click="showLandingPage = false; showRegisterForm = true;" class="btn-accent" style="width: 100%; padding: 12px; font-size: 15px; font-weight: 700; border-radius: 8px;">
-          {{ currentLang === 'it' ? 'Attiva Prova Gratuita' : 'Activate Free Trial' }}
-        </button>
-        <button v-else @click="showLandingPage = false; showRegisterForm = false;" class="btn-accent" style="width: 100%; padding: 12px; font-size: 15px; font-weight: 700; border-radius: 8px;">
-          {{ currentLang === 'it' ? 'Accedi all\'Applicazione' : 'Log in to Application' }}
-        </button>
+        <a href="http://www.agrireg.com" target="_blank" class="btn-accent" style="display: inline-flex; align-items: center; justify-content: center; width: 100%; padding: 12px; font-size: 15px; font-weight: 700; border-radius: 8px; text-decoration: none; color: var(--primary-dark);">
+          {{ currentLang === 'it' ? 'Visita il Sito Web' : 'Visit the Website' }}
+        </a>
       </div>
     </section>
 
@@ -5625,21 +5684,30 @@ function selectPesticideForMapping(p) {
       <h2 style="text-align: center; font-size: 28px; margin-bottom: 30px; color: white;">FAQ</h2>
       <div style="display: flex; flex-direction: column; gap: 16px;">
         <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 10px;">
-          <h4 style="font-size: 16px; margin-bottom: 6px; color: var(--secondary);">{{ currentLang === 'it' ? 'Come funziona il meccanismo di licenza?' : 'How does the license key validation work?' }}</h4>
+          <h4 style="font-size: 16px; margin-bottom: 6px; color: var(--secondary);">{{ currentLang === 'it' ? 'Quali sono le opzioni di installazione disponibili?' : 'What installation options are available?' }}</h4>
           <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">
-            {{ currentLang === 'it' ? 'Dopo l\'acquisto su Lemon Squeezy, riceverai una chiave di licenza via email. Inserendola nel pannello di attivazione della tua istanza AgriReg sbloccherai il software. L\'applicazione verifica la validità della chiave in background una volta al giorno.' : 'After purchase on Lemon Squeezy, you will receive a license key via email. Inputting this key into your self-hosted AgriReg instance unlocks the application. The instance validates it online once a day.' }}
+            {{ currentLang === 'it' 
+              ? 'AgriReg può essere eseguito localmente sul computer aziendale o distribuito su server locali e cloud privati utilizzando Docker. Le guide dettagliate per ciascuna opzione di installazione sono disponibili all\'indirizzo www.agrireg.com.' 
+              : 'AgriReg can run locally on an office computer or be deployed to local servers and private clouds using Docker. Detailed deployment guides for each installation option are available at www.agrireg.com.' 
+            }}
           </p>
         </div>
         <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 10px;">
           <h4 style="font-size: 16px; margin-bottom: 6px; color: var(--secondary);">{{ currentLang === 'it' ? 'Posso usare AgriReg completamente offline?' : 'Can AgriReg run completely offline?' }}</h4>
           <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">
-            {{ currentLang === 'it' ? 'Sì, l\'applicazione è offline-first per l\'inserimento dei trattamenti sul campo. Per la verifica periodica della licenza (ogni 24 ore) e per l\'aggiornamento dell\'anagrafica dei fitofarmaci, è richiesta una connessione a internet. Abbiamo previsto un periodo di tolleranza di 7 giorni in caso di blackout della rete.' : 'Yes, logging treatments in the field works 100% offline. However, the server requires a network connection to pull updates from the Ministry and validate the license key. If the network goes down, the app remains fully unlocked for a 7-day grace period.' }}
+            {{ currentLang === 'it' 
+              ? 'Sì, l\'applicazione è offline-first per l\'inserimento dei trattamenti sul campo. È richiesta una connessione di rete solo per gli aggiornamenti anagrafici dal Ministero della Salute e per la configurazione iniziale.' 
+              : 'Yes, logging treatments in the field works 100% offline. A network connection is only needed during initial setup and to download database updates from the Ministry.' 
+            }}
           </p>
         </div>
         <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 10px;">
-          <h4 style="font-size: 16px; margin-bottom: 6px; color: var(--secondary);">{{ currentLang === 'it' ? 'Cosa succede se non rinnovo l\'abbonamento?' : 'What happens if I cancel my annual subscription?' }}</h4>
+          <h4 style="font-size: 16px; margin-bottom: 6px; color: var(--secondary);">{{ currentLang === 'it' ? 'Dove posso trovare i manuali utenti?' : 'Where can I find user manuals?' }}</h4>
           <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">
-            {{ currentLang === 'it' ? 'Se l\'abbonamento scade, l\'applicazione mostrerà una schermata di blocco richiedendo l\'inserimento di una chiave attiva. Nessun dato inserito sul tuo database locale verrà cancellato o modificato.' : 'If your license expires, the instance locks itself and prompts for a renewed license key. Since the database is hosted locally by you, all your recorded data remains safe and intact on your disk.' }}
+            {{ currentLang === 'it' 
+              ? 'I manuali d\'uso completi, le guide operative e altre risorse di supporto per la conformità legale sono disponibili gratuitamente sul sito web del progetto www.agrireg.com.' 
+              : 'Complete user manuals, operating guides, and other support resources for legal compliance are hosted for free on the project website at www.agrireg.com.' 
+            }}
           </p>
         </div>
       </div>
@@ -6312,8 +6380,8 @@ function selectPesticideForMapping(p) {
               <tr v-for="t_item in treatments" :key="t_item.id">
                 <td><strong>{{ t_item.treatment_date }}</strong></td>
                 <td>{{ formatTimeStr(t_item.start_time) }}</td>
-                <td>{{ plots.find(p => p.id === t_item.plot_id)?.name }}</td>
-                <td>{{ plots.find(p => p.id === t_item.plot_id)?.area_hectares }} ha</td>
+                <td>{{ plots.find(p => p.id === t_item.plot_id)?.name }}{{ getTreatmentCropSuffix(t_item) }}</td>
+                <td>{{ getTreatmentArea(t_item) }} ha</td>
                 <td>
                   {{ pesticides.find(p => p.registration_number === t_item.registration_number)?.commercial_name }} 
                   <small style="display: block; color: var(--text-light);">Reg: {{ t_item.registration_number }}</small>

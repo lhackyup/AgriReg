@@ -2683,7 +2683,17 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 	query := `
 		SELECT 
 			t.id, t.treatment_date, t.start_time, 
-			p_lot.name, p_lot.cadastral_sheet, p_lot.cadastral_parcel, p_lot.gsaa_code, p_lot.area_hectares,
+			p_lot.name || COALESCE(
+				(SELECT ' (' || split_part(crop_name, ' (', 1) || ')' FROM plot_crops WHERE plot_id = t.plot_id AND crop_eppo_code = t.eppo_crop_code AND status = 'active' LIMIT 1),
+				(SELECT ' (' || split_part(crop_name, ' (', 1) || ')' FROM plot_crops WHERE plot_id = t.plot_id AND crop_eppo_code = t.eppo_crop_code LIMIT 1),
+				''
+			) AS plot_name,
+			p_lot.cadastral_sheet, p_lot.cadastral_parcel, p_lot.gsaa_code,
+			COALESCE(
+				(SELECT area_hectares FROM plot_crops WHERE plot_id = t.plot_id AND crop_eppo_code = t.eppo_crop_code AND status = 'active' LIMIT 1),
+				(SELECT area_hectares FROM plot_crops WHERE plot_id = t.plot_id AND crop_eppo_code = t.eppo_crop_code LIMIT 1),
+				p_lot.area_hectares
+			) AS area_hectares,
 			o.name, o.license_number,
 			s.brand, s.model,
 			tr.brand, tr.model,
