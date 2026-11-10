@@ -92,8 +92,15 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 			// Admin gets all users
 			rows, err = db.Query("SELECT id, email, phone_number, role, created_at, is_verified, is_approved FROM users ORDER BY email ASC")
 		} else {
-			// Owner gets only operator and read_only users
-			rows, err = db.Query("SELECT id, email, phone_number, role, created_at, is_verified, is_approved FROM users WHERE role IN ('operator', 'read_only') ORDER BY email ASC")
+			// Owner gets only operator and read_only users associated with their managed farms
+			rows, err = db.Query(`
+				SELECT DISTINCT u.id, u.email, u.phone_number, u.role, u.created_at, u.is_verified, u.is_approved 
+				FROM users u
+				JOIN user_farms uf ON u.id = uf.user_id
+				WHERE u.role IN ('operator', 'read_only')
+				  AND uf.farm_id IN (SELECT farm_id FROM user_farms WHERE user_id = $1)
+				ORDER BY u.email ASC
+			`, authUser.UserID)
 		}
 
 		if err != nil {
@@ -125,7 +132,7 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			farmRows.Close()
+			_ = farmRows.Close()
 
 			users = append(users, u)
 		}
@@ -243,9 +250,30 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 			}
 		} else {
 			// Check if owner is trying to manage an admin/owner
-			if authUser.Role == "owner" && (existingRole == "admin" || existingRole == "owner") {
-				writeError(w, http.StatusForbidden, "Owners cannot modify admin or owner accounts")
-				return
+			if authUser.Role == "owner" {
+				if existingRole == "admin" || existingRole == "owner" {
+					writeError(w, http.StatusForbidden, "Owners cannot modify admin or owner accounts")
+					return
+				}
+
+				// BOLA validation: check that the target user is currently associated with at least one farm managed by this owner
+				var hasCommonFarm bool
+				err = tx.QueryRow(`
+					SELECT EXISTS (
+						SELECT 1 FROM user_farms uf1
+						JOIN user_farms uf2 ON uf1.farm_id = uf2.farm_id
+						WHERE uf1.user_id = $1 AND uf2.user_id = $2
+					)
+				`, authUser.UserID, targetUserID).Scan(&hasCommonFarm)
+				if err != nil {
+					writeError(w, http.StatusInternalServerError, err.Error())
+					return
+				}
+
+				if !hasCommonFarm {
+					writeError(w, http.StatusForbidden, "Forbidden: You cannot modify an account that is not associated with any of your managed farms")
+					return
+				}
 			}
 
 			// Update existing user details (only update password if provided)
@@ -283,7 +311,7 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 				existingFarms[fID] = true
 			}
 		}
-		rows.Close()
+		_ = rows.Close()
 
 		// 2. Add new associations
 		desiredFarms := make(map[string]bool)
@@ -597,7 +625,12 @@ func HandleSaveEmailSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Password != "********" {
-		if err := upsertSetting("smtp_password", req.Password); err != nil {
+		encryptedPass, encErr := EncryptSecret(req.Password)
+		if encErr != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to encrypt smtp_password: "+encErr.Error())
+			return
+		}
+		if err := upsertSetting("smtp_password", encryptedPass); err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}

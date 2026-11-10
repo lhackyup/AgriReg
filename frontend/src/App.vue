@@ -393,6 +393,10 @@ const translations = {
     roleOperator: 'Farm Operator',
     roleReadOnly: 'Read Only User',
     btnLogin: 'Login',
+    btnDemoLogin: 'Explore as Guest (Demo Read-Only)',
+    demoModeBannerTitle: 'Demonstration Mode (Read-Only)',
+    demoModeBannerText: 'You are browsing AgriReg as a guest user. All consultation, filtering, and register export features (PDF, Excel, GSAA) are active, while data modifications are disabled.',
+    sianReadOnlyNotice: 'In read-only mode, importing new SIAN files is disabled. You can view sync status and export PDF / Excel / GSAA reports.',
     btnRegister: 'Register',
     noAccountText: "Don't have an account?",
     haveAccountText: 'Already have an account?',
@@ -803,6 +807,10 @@ const translations = {
     roleOperator: 'Operatore Agricolo (Operator)',
     roleReadOnly: 'Sola Lettura (Read Only)',
     btnLogin: 'Accedi',
+    btnDemoLogin: 'Accedi come Visitatore (Demo Sola Lettura)',
+    demoModeBannerTitle: 'Modalità Dimostrativa (Sola Lettura)',
+    demoModeBannerText: 'Stai esplorando AgriReg come utente ospite. Tutte le funzionalità di consultazione, filtri ed esportazione registri (PDF, Excel, GSAA) sono attive, mentre le modifiche sono disabilitate.',
+    sianReadOnlyNotice: 'In modalità sola lettura l\'importazione di nuovi fascicoli SIAN è disabilitata. Puoi consultare l\'allineamento dei terreni e scaricare i report PDF / Excel / GSAA.',
     btnRegister: 'Registrati',
     noAccountText: 'Non hai un account?',
     haveAccountText: 'Hai già un account?',
@@ -2096,6 +2104,12 @@ async function login() {
       ? 'Connessione al server di autenticazione fallita.'
       : 'Failed to connect to authentication server'
   }
+}
+
+async function loginAsDemo() {
+  loginEmail.value = 'demo'
+  loginPassword.value = 'demo'
+  await login()
 }
 
 async function register() {
@@ -5770,6 +5784,16 @@ function selectPesticideForMapping(p) {
           <input type="password" v-model="loginPassword" placeholder="••••••••" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.2); color: white;" />
         </div>
         <button type="submit" class="btn-primary" style="margin-top: 8px; width: 100%; font-size: 15px; font-weight: 600; padding: 12px;">{{ t('btnLogin') }}</button>
+
+        <div style="display: flex; align-items: center; gap: 10px; margin: 4px 0;">
+          <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.2);"></div>
+          <span style="font-size: 11px; color: rgba(255,255,255,0.6); text-transform: uppercase;">{{ currentLang === 'it' ? 'oppure' : 'or' }}</span>
+          <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.2);"></div>
+        </div>
+
+        <button type="button" @click="loginAsDemo" class="btn-secondary" style="width: 100%; padding: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 14px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.3); color: white; cursor: pointer; border-radius: 6px; transition: background 0.2s;">
+          👁️ {{ t('btnDemoLogin') }}
+        </button>
         <p v-if="selfRegistrationEnabled" style="font-size: 13px; text-align: center; color: rgba(255,255,255,0.6); margin-top: 12px;">
           {{ t('noAccountText') }}
           <a href="#" @click.prevent="showRegisterForm = true; authError = ''; authSuccess = ''" style="color: var(--secondary); font-weight: 600; text-decoration: underline;">{{ t('btnGoToRegister') }}</a>
@@ -6090,6 +6114,22 @@ function selectPesticideForMapping(p) {
       </div>
       <div v-if="apiSuccess" class="alert alert-success animated-fade-in" @click="apiSuccess = ''">
         <span>✅ {{ apiSuccess }}</span>
+      </div>
+
+      <!-- Demo Mode / Read-Only Banner -->
+      <div v-if="currentUser && currentUser.role === 'read_only'" style="margin-bottom: 24px; padding: 14px 20px; border-radius: var(--radius-sm); background: rgba(33, 150, 243, 0.08); border: 1px solid rgba(33, 150, 243, 0.35); color: #1565c0; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="font-size: 24px;">👁️</span>
+          <div>
+            <div style="font-weight: 700; font-size: 14px; color: #0d47a1;">{{ t('demoModeBannerTitle') }}</div>
+            <div style="font-size: 13px; color: #1976d2; margin-top: 2px;">
+              {{ t('demoModeBannerText') }}
+            </div>
+          </div>
+        </div>
+        <span style="background: rgba(33, 150, 243, 0.15); border: 1px solid rgba(33, 150, 243, 0.4); color: #0d47a1; font-weight: 700; font-size: 11px; letter-spacing: 0.5px; padding: 4px 10px; border-radius: 12px;">
+          DEMO • READ-ONLY
+        </span>
       </div>
 
       <!-- TAB 1: DASHBOARD -->
@@ -7442,8 +7482,12 @@ function selectPesticideForMapping(p) {
                 {{ currentLang === 'it' ? 'Seleziona o trascina il PDF della Visura del Fascicolo Aziendale o del Piano Colturale AGEA/SIAN per allineare automaticamente terreni catastali, superfici e macchinari.' : 'Upload the official AGEA/SIAN PDF file to automatically extract and synchronize land plots, surface metrics and registered tractors.' }}
               </p>
 
-              <!-- Drag & Drop Area -->
+              <!-- Drag & Drop Area or Read-Only Notice -->
+              <div v-if="currentUser && currentUser.role === 'read_only'" style="padding: 20px; border-radius: var(--radius-sm); background: rgba(33, 150, 243, 0.08); border: 1px solid rgba(33, 150, 243, 0.25); color: #1565c0; font-size: 13px; line-height: 1.6; text-align: center;">
+                🔒 {{ t('sianReadOnlyNotice') }}
+              </div>
               <div 
+                v-else
                 style="border: 2px dashed var(--primary); border-radius: var(--radius-sm); padding: 30px; text-align: center; background: rgba(46,125,50,0.02); cursor: pointer; position: relative; transition: all 0.3s;"
                 onmouseover="this.style.background='rgba(46,125,50,0.06)'"
                 onmouseout="this.style.background='rgba(46,125,50,0.02)'"

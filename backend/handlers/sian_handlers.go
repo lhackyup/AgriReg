@@ -33,10 +33,16 @@ func HandleSIANImportPDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Parse multipart form
-	err := r.ParseMultipartForm(10 << 20) // 10MB limit
+	if authUser.Role == "read_only" {
+		writeError(w, http.StatusForbidden, "Forbidden: Users in read-only mode cannot import SIAN documents")
+		return
+	}
+
+	// Limit request body to 10MB to prevent DoS via unbounded stream
+	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
+	err := r.ParseMultipartForm(10 << 20) // #nosec G120 - bounded by http.MaxBytesReader
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "Failed to parse multipart form: "+err.Error())
+		writeError(w, http.StatusBadRequest, "File too large or failed to parse form: "+err.Error())
 		return
 	}
 
@@ -453,6 +459,11 @@ func HandleSIANConfirmSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if authUser.Role == "read_only" {
+		writeError(w, http.StatusForbidden, "Forbidden: Users in read-only mode cannot import SIAN documents")
+		return
+	}
+
 	var req SIANConfirmSyncRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid request body")
@@ -855,6 +866,6 @@ func HandleSIANExportGSAA(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/xml")
 	w.WriteHeader(http.StatusOK)
 	
-	w.Write([]byte(xml.Header))
-	w.Write(xmlData)
+	_, _ = w.Write([]byte(xml.Header))
+	_, _ = w.Write(xmlData)
 }

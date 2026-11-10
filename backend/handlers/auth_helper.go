@@ -2,18 +2,76 @@ package handlers
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 )
 
-var jwtKey = []byte(getEnv("JWT_SECRET", "agrireg_super_secret_jwt_key"))
+var (
+	jwtKey   []byte
+	jwtKeyMu sync.RWMutex
+)
+
+func init() {
+	InitJWTKey()
+}
+
+// InitJWTKey initializes and validates the JWT signing key.
+// In production (APP_ENV=production), it strictly requires a JWT_SECRET of at least 32 characters.
+// In development/test mode, if JWT_SECRET is unset, it generates a cryptographically secure random key
+// for the process session rather than falling back to a static, publicly known secret.
+func InitJWTKey() {
+	jwtKeyMu.Lock()
+	defer jwtKeyMu.Unlock()
+
+	secret := strings.TrimSpace(os.Getenv("JWT_SECRET"))
+	appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+
+	if secret == "" {
+		if appEnv == "production" {
+			log.Fatal("FATAL SECURITY CONFIGURATION: The JWT_SECRET environment variable is mandatory in production and must be at least 32 characters.")
+		}
+		// In development or test, generate a secure random 32-byte key for the session
+		randomKey := make([]byte, 32)
+		if _, err := rand.Read(randomKey); err != nil {
+			log.Fatalf("FATAL: Failed to generate secure random key for JWT: %v", err)
+		}
+		jwtKey = randomKey
+		log.Println("SECURITY WARNING: JWT_SECRET environment variable is not set. A temporary random 256-bit key was generated for this session.")
+		return
+	}
+
+	if len(secret) < 32 {
+		if appEnv == "production" {
+			log.Fatal("FATAL SECURITY CONFIGURATION: JWT_SECRET must be at least 32 characters long for secure HMAC-SHA256 in production.")
+		}
+		log.Println("SECURITY NOTICE: JWT_SECRET is shorter than 32 characters. A 256-bit key (32+ characters) is recommended.")
+	}
+
+	jwtKey = []byte(secret)
+}
+
+func getJWTKey() []byte {
+	jwtKeyMu.RLock()
+	defer jwtKeyMu.RUnlock()
+	return jwtKey
+}
+
+// SetJWTKeyForTest allows unit tests to set an explicit test key
+func SetJWTKeyForTest(key []byte) {
+	jwtKeyMu.Lock()
+	defer jwtKeyMu.Unlock()
+	jwtKey = key
+}
 
 type Claims struct {
 	UserID             string   `json:"user_id"`
@@ -55,7 +113,7 @@ func GenerateJWT(userID string, role string, farmIDs []string, mustChangePasswor
 		},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(jwtKey)
+	return token.SignedString(getJWTKey())
 }
 
 // VerifyJWT parses and validates a token
@@ -65,7 +123,7 @@ func VerifyJWT(tokenString string) (*Claims, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
-		return jwtKey, nil
+		return getJWTKey(), nil
 	})
 	if err != nil {
 		return nil, err
@@ -153,8 +211,8 @@ func CheckRoleAndFarm(user AuthenticatedUser, allowedRoles []string, requestedFa
 		return false
 	}
 
-	// 2. Admins can bypass farm checks
-	if user.Role == "admin" {
+	// 2. Admins can bypass farm checks (and read_only users with unconstrained access)
+	if user.Role == "admin" || (user.Role == "read_only" && len(user.FarmIDs) == 0) {
 		return true
 	}
 

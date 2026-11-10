@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -14,12 +16,69 @@ import (
 	"agrireg/backend/database"
 )
 
+// ValidateDownloadURL verifies that the requested URL is a valid, secure HTTPS endpoint
+// originating from trusted public domains (whitelist) and prevents SSRF to local/internal network resources.
+func ValidateDownloadURL(rawURL string) (*url.URL, error) {
+	rawURL = strings.TrimSpace(rawURL)
+	if rawURL == "" {
+		return nil, fmt.Errorf("URL cannot be empty")
+	}
+
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return nil, fmt.Errorf("invalid URL format: %w", err)
+	}
+
+	// 1. Enforce HTTPS only (no file://, gopher://, http://)
+	if parsed.Scheme != "https" {
+		return nil, fmt.Errorf("insecure scheme '%s': only HTTPS URLs are allowed", parsed.Scheme)
+	}
+
+	// 2. Validate hostname
+	hostname := strings.ToLower(parsed.Hostname())
+	if hostname == "" {
+		return nil, fmt.Errorf("URL hostname cannot be empty")
+	}
+
+	// Check against private/loopback/cloud-metadata addresses
+	if hostname == "localhost" || strings.HasPrefix(hostname, "127.") ||
+		hostname == "169.254.169.254" || strings.HasPrefix(hostname, "10.") ||
+		strings.HasPrefix(hostname, "192.168.") || strings.HasPrefix(hostname, "172.") ||
+		strings.HasSuffix(hostname, ".local") || strings.HasSuffix(hostname, ".internal") {
+		return nil, fmt.Errorf("access to internal or loopback network addresses is strictly forbidden")
+	}
+
+	// Whitelist of allowed trusted source domains
+	allowedSuffixes := []string{
+		"dati.salute.gov.it",
+		"salute.gov.it",
+		"data.eppo.int",
+		"eppo.int",
+		"github.com",
+		"githubusercontent.com",
+	}
+
+	isAllowed := false
+	for _, domain := range allowedSuffixes {
+		if hostname == domain || strings.HasSuffix(hostname, "."+domain) {
+			isAllowed = true
+			break
+		}
+	}
+
+	if !isAllowed {
+		return nil, fmt.Errorf("domain '%s' is not in the whitelist of trusted dataset repositories (*.salute.gov.it, *.eppo.int)", hostname)
+	}
+
+	return parsed, nil
+}
+
 // FetchLatestPesticidesURL scrapes the dataset landing page to find the latest CSV download URL
 func FetchLatestPesticidesURL() (string, error) {
 	log.Println("Fetching latest pesticides dataset URL from dati.salute.gov.it via curl...")
 
 	// Eseguiamo curl per scaricare il contenuto della pagina in memoria bypassando i controlli TLS/JA3
-	cmd := exec.Command("curl", "-sSL", "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "https://www.dati.salute.gov.it/dataset/fitosanitari.jsp")
+	cmd := exec.Command("curl", "-sSL", "--proto", "=https", "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "--", "https://www.dati.salute.gov.it/dataset/fitosanitari.jsp") // #nosec G204 - static trusted target
 	bodyBytes, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("failed to fetch dataset page via curl: %w", err)
@@ -76,7 +135,8 @@ func ParseFlexibleDate(val string) (*time.Time, error) {
 // ImportPesticidesFromCSV parses a CSV file and inserts/updates records in the pesticides table.
 // Supports both English mock CSV and Italian Ministry of Health CSV formats.
 func ImportPesticidesFromCSV(filePath string) (int, error) {
-	file, err := os.Open(filePath)
+	cleanPath := filepath.Clean(filePath)
+	file, err := os.Open(cleanPath) // #nosec G304 - internal administrative batch import file
 	if err != nil {
 		return 0, fmt.Errorf("could not open CSV file: %w", err)
 	}
@@ -273,9 +333,14 @@ func ImportPesticidesFromCSV(filePath string) (int, error) {
 	return count, nil
 }
 
-// DownloadAndImportPesticides downloads the CSV from the specified URL and imports it
-func DownloadAndImportPesticides(url string) (int, error) {
-	log.Printf("Downloading pesticide dataset via curl from: %s", url)
+// DownloadAndImportPesticides downloads the CSV from the specified URL after strict validation and imports it
+func DownloadAndImportPesticides(urlStr string) (int, error) {
+	validatedURL, err := ValidateDownloadURL(urlStr)
+	if err != nil {
+		return 0, fmt.Errorf("URL validation failed: %w", err)
+	}
+
+	log.Printf("Downloading pesticide dataset via curl from trusted source: %s", validatedURL.String())
 
 	// Create a temp file to store the downloaded content
 	tempFile, err := os.CreateTemp("", "pesticides-*.csv")
@@ -283,10 +348,10 @@ func DownloadAndImportPesticides(url string) (int, error) {
 		return 0, fmt.Errorf("failed to create temp file: %w", err)
 	}
 	defer os.Remove(tempFile.Name())
-	tempFile.Close() // Close it so curl can write directly to the path
+	_ = tempFile.Close() // Close it so curl can write directly to the path
 
-	// Eseguiamo curl per scaricare il file CSV bypassando i controlli TLS/JA3
-	cmd := exec.Command("curl", "-sSL", "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "-o", tempFile.Name(), url)
+	// Execute curl with HTTPS-only protocol enforcement and "--" argument boundary protection
+	cmd := exec.Command("curl", "-sSL", "--proto", "=https", "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "-o", tempFile.Name(), "--", validatedURL.String()) // #nosec G204 - target validated against trusted HTTPS domain whitelist and isolated by '--'
 	err = cmd.Run()
 	if err != nil {
 		return 0, fmt.Errorf("failed to download CSV via curl: %w", err)

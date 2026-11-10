@@ -1,13 +1,17 @@
 package database
 
 import (
+	"crypto/rand"
 	"database/sql"
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	_ "github.com/lib/pq"
+	"golang.org/x/crypto/bcrypt"
 )
 
 var DB *sql.DB
@@ -17,11 +21,27 @@ func InitDB() (*sql.DB, error) {
 	host := getEnv("DB_HOST", "localhost")
 	port := getEnv("DB_PORT", "5435") // Changed default port to 5435 to match our docker-compose config
 	user := getEnv("DB_USER", "agrireg")
-	password := getEnv("DB_PASSWORD", "agrireg_pass")
+	password := os.Getenv("DB_PASSWORD")
+	appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+	if password == "" {
+		if appEnv == "production" {
+			return nil, fmt.Errorf("FATAL SECURITY CONFIGURATION: DB_PASSWORD environment variable is mandatory in production")
+		}
+		password = "agrireg_pass" // #nosec G101 - fallback only used in local development mode
+	}
 	dbname := getEnv("DB_NAME", "agrireg")
 
-	connStr := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
-		host, port, user, password, dbname)
+	sslmode := getEnv("DB_SSLMODE", "")
+	if sslmode == "" {
+		if appEnv == "production" {
+			sslmode = "require"
+		} else {
+			sslmode = "disable"
+		}
+	}
+
+	connStr := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
+		host, port, user, password, dbname, sslmode)
 
 	var db *sql.DB
 	var err error
@@ -290,10 +310,10 @@ func getEnv(key, fallback string) string {
 
 // applyMigrations reads the SQL migration file and executes it
 func applyMigrations(db *sql.DB) error {
-	migrationPath := getEnv("MIGRATION_PATH", "migrations/0001_init.up.sql")
+	migrationPath := filepath.Clean(getEnv("MIGRATION_PATH", "migrations/0001_init.up.sql"))
 	log.Printf("Applying SQL migrations from %s", migrationPath)
 
-	content, err := os.ReadFile(migrationPath)
+	content, err := os.ReadFile(migrationPath) // #nosec G304 - startup migration script path configured via environment
 	if err != nil {
 		return fmt.Errorf("could not read migration file %s: %w", migrationPath, err)
 	}
@@ -308,28 +328,311 @@ func applyMigrations(db *sql.DB) error {
 }
 
 func seedInitialData(db *sql.DB) error {
-	var userID string
-	// Seed admin user: username 'admin', password 'admin'
-	// The password hash corresponds to bcrypt hash of "admin"
-	passwordHash := "$2a$10$A2Tpr6DU/KMtG8tzwN/df.OADtJtD3gaBlr54no7tdTyqbOzackxe"
-	err := db.QueryRow(`
-		INSERT INTO users (email, phone_number, password_hash, role, is_verified, must_change_password, is_approved)
-		VALUES ('admin', '+390000000000', $1, 'admin', TRUE, TRUE, TRUE)
-		ON CONFLICT (email) DO NOTHING
-		RETURNING id
-	`, passwordHash).Scan(&userID)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			// User already exists, retrieve ID
-			err = db.QueryRow("SELECT id FROM users WHERE email = 'admin'").Scan(&userID)
-			if err != nil {
-				return fmt.Errorf("failed to retrieve admin user ID: %w", err)
+	var adminUserID string
+	// 1. Seed or retrieve admin user
+	err := db.QueryRow("SELECT id FROM users WHERE email = 'admin'").Scan(&adminUserID)
+	if err == sql.ErrNoRows {
+		adminPassword := strings.TrimSpace(os.Getenv("ADMIN_PASSWORD"))
+		isGenerated := false
+		appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+		if adminPassword == "" {
+			if appEnv == "development" {
+				adminPassword = "admin"
+			} else {
+				adminPassword = generateSecureRandomPassword(16)
+				isGenerated = true
 			}
-		} else {
-			return fmt.Errorf("failed to seed admin user: %w", err)
+		}
+
+		adminHashBytes, err := bcrypt.GenerateFromPassword([]byte(adminPassword), bcrypt.DefaultCost)
+		if err != nil {
+			return fmt.Errorf("failed to hash admin password: %w", err)
+		}
+
+		err = db.QueryRow(`
+			INSERT INTO users (email, phone_number, password_hash, role, is_verified, must_change_password, is_approved)
+			VALUES ('admin', '+390000000000', $1, 'admin', TRUE, TRUE, TRUE)
+			ON CONFLICT (email) DO NOTHING
+			RETURNING id
+		`, string(adminHashBytes)).Scan(&adminUserID)
+		if err != nil {
+			if err == sql.ErrNoRows {
+				_ = db.QueryRow("SELECT id FROM users WHERE email = 'admin'").Scan(&adminUserID)
+			} else {
+				return fmt.Errorf("failed to seed admin user: %w", err)
+			}
+		}
+
+		if isGenerated {
+			log.Printf("================================================================================")
+			log.Printf("SECURITY NOTICE: Generated initial Admin password: %s", adminPassword)
+			log.Printf("Please log in with 'admin' and this temporary password, then change it immediately.")
+			log.Printf("================================================================================")
+		}
+	} else if err != nil {
+		return fmt.Errorf("failed to check existing admin user: %w", err)
+	}
+
+	// 2. Seed read_only demo user: only in development or if explicitly enabled
+	appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+	var demoUserIDs []string
+	if appEnv != "production" || os.Getenv("ENABLE_DEMO_ACCOUNT") == "true" {
+		demoPassword := getEnv("DEMO_PASSWORD", "demo")
+		demoHashBytes, err := bcrypt.GenerateFromPassword([]byte(demoPassword), bcrypt.DefaultCost)
+		if err != nil {
+			return fmt.Errorf("failed to hash demo password: %w", err)
+		}
+		demoHash := string(demoHashBytes)
+
+		for _, demoEmail := range []string{"demo", "demo@agrireg.it"} {
+			var dID string
+			err := db.QueryRow(`
+				INSERT INTO users (email, phone_number, password_hash, role, is_verified, must_change_password, is_approved)
+				VALUES ($1, '+390000000001', $2, 'read_only', TRUE, FALSE, TRUE)
+				ON CONFLICT (email) DO UPDATE 
+					SET password_hash = $2, role = 'read_only', is_verified = TRUE, must_change_password = FALSE, is_approved = TRUE
+				RETURNING id
+			`, demoEmail, demoHash).Scan(&dID)
+			if err == nil && dID != "" {
+				demoUserIDs = append(demoUserIDs, dID)
+			} else {
+				_ = db.QueryRow("SELECT id FROM users WHERE email = $1", demoEmail).Scan(&dID)
+				if dID != "" {
+					demoUserIDs = append(demoUserIDs, dID)
+				}
+			}
+		}
+
+		// Ensure demo users are never forced to change password
+		_, _ = db.Exec("UPDATE users SET is_verified = TRUE, is_approved = TRUE, must_change_password = FALSE WHERE role = 'read_only' AND email IN ('demo', 'demo@agrireg.it')")
+		log.Println("Database seeded with demo read-only users successfully")
+	}
+
+	// 3. Seed sample showcase farm data if no farm exists
+	if err := seedSampleFarmData(db, adminUserID, demoUserIDs); err != nil {
+		log.Printf("Warning: failed to seed sample farm data: %v", err)
+	}
+
+	return nil
+}
+
+func generateSecureRandomPassword(length int) string {
+	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*"
+	bytes := make([]byte, length)
+	if _, err := rand.Read(bytes); err != nil {
+		return "AgriReg2026!Tmp"
+	}
+	for i, b := range bytes {
+		bytes[i] = charset[int(b)%len(charset)]
+	}
+	return string(bytes)
+}
+
+func seedSampleFarmData(db *sql.DB, adminID string, demoIDs []string) error {
+	var farmCount int
+	err := db.QueryRow("SELECT COUNT(*) FROM farms").Scan(&farmCount)
+	if err != nil {
+		return err
+	}
+	if farmCount > 0 {
+		return nil
+	}
+
+	log.Println("Seeding sample showcase farm data for public demonstration...")
+
+	// 1. Create sample Farm
+	var farmID string
+	err = db.QueryRow(`
+		INSERT INTO farms (
+			company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province,
+			sian_status, pac_iban, legal_representative, rea_number
+		) VALUES (
+			'Azienda Agricola Demo - Le Colline', 'IT01234567890', 'LECOLL90A01H501Z', 'Mario Rossi',
+			'Via delle Vigne 12', 'San Gimignano', '53037', 'SI',
+			'validato', 'IT60X0542811101000000123456', 'Mario Rossi', 'SI-145892'
+		) RETURNING id
+	`).Scan(&farmID)
+	if err != nil {
+		return fmt.Errorf("failed to seed demo farm: %w", err)
+	}
+
+	// Associate farm with admin and demo users
+	allUserIDs := append([]string{adminID}, demoIDs...)
+	for _, uID := range allUserIDs {
+		if uID != "" {
+			_, _ = db.Exec("INSERT INTO user_farms (user_id, farm_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", uID, farmID)
 		}
 	}
 
-	log.Println("Database seeded with default admin user successfully")
+	// 2. Operators
+	var op1ID, op2ID string
+	_ = db.QueryRow(`
+		INSERT INTO operators (
+			farm_id, name, license_number, license_expiration_date, fiscal_code, phone_number, email,
+			operator_type, license_issuance_date, medical_expiration_date, safety_course_expiration_date, is_active
+		) VALUES (
+			$1, 'Mario Rossi', 'PAN-TOS-2022-0491', CURRENT_DATE + INTERVAL '400 days', 'RSSMRA75C12H501K', '+39 333 1234567', 'mario.rossi@lecolline.it',
+			'titolare', '2022-05-20', CURRENT_DATE + INTERVAL '300 days', CURRENT_DATE + INTERVAL '500 days', TRUE
+		) RETURNING id
+	`, farmID).Scan(&op1ID)
+
+	_ = db.QueryRow(`
+		INSERT INTO operators (
+			farm_id, name, license_number, license_expiration_date, fiscal_code, phone_number, email,
+			operator_type, license_issuance_date, medical_expiration_date, safety_course_expiration_date, is_active
+		) VALUES (
+			$1, 'Luca Bianchi', 'PAN-TOS-2023-0812', CURRENT_DATE + INTERVAL '700 days', 'BNCLCU88D15H501P', '+39 338 7654321', 'luca.bianchi@lecolline.it',
+			'dipendente', '2023-09-15', CURRENT_DATE + INTERVAL '250 days', CURRENT_DATE + INTERVAL '450 days', TRUE
+		) RETURNING id
+	`, farmID).Scan(&op2ID)
+
+	// 3. Sprayer
+	var sprayerID string
+	_ = db.QueryRow(`
+		INSERT INTO sprayers (
+			farm_id, brand, model, last_calibration_date, average_water_volume,
+			sprayer_type, tank_capacity_liters, serial_number, calibration_certificate_num, next_calibration_date
+		) VALUES (
+			$1, 'Caffini', 'Genius 1000L', '2024-03-10', 400.0,
+			'Atomizzatore Trainato', 1000.0, 'CAF-2021-9981', 'TAR-2024-00431', CURRENT_DATE + INTERVAL '600 days'
+		) RETURNING id
+	`, farmID).Scan(&sprayerID)
+
+	// 4. Tractor
+	var tractorID string
+	_ = db.QueryRow(`
+		INSERT INTO tractors (
+			farm_id, brand, model, license_plate, serial_number, year, power_hp, traction_type,
+			fuel_type, hourly_consumption, uma_code, working_hours, insurance_expiration_date,
+			last_revision_date, next_revision_date, status
+		) VALUES (
+			$1, 'New Holland', 'T4.75V Vigneto', 'AA123BB', 'NH-883492', 2021, 75.0, '4WD',
+			'Diesel', 6.5, 'UMA-SI-2022-771', 420.5, CURRENT_DATE + INTERVAL '200 days',
+			'2024-04-15', CURRENT_DATE + INTERVAL '500 days', 'Attivo'
+		) RETURNING id
+	`, farmID).Scan(&tractorID)
+
+	// 5. Plots
+	var plot1ID, plot2ID, plot3ID string
+	_ = db.QueryRow(`
+		INSERT INTO plots (
+			farm_id, gsaa_code, name, municipality, cadastral_sheet, cadastral_parcel,
+			area_hectares, soil_type, irrigation_type, cultivation_regime, is_nitrate_vulnerable
+		) VALUES (
+			$1, 'GSAA-001', 'Vigna Vecchia (Collina Sud)', 'San Gimignano', '14', '235',
+			2.45, 'Argilloso-Calcareo', 'Goccia', 'Biologico', FALSE
+		) RETURNING id
+	`, farmID).Scan(&plot1ID)
+
+	_ = db.QueryRow(`
+		INSERT INTO plots (
+			farm_id, gsaa_code, name, municipality, cadastral_sheet, cadastral_parcel,
+			area_hectares, soil_type, irrigation_type, cultivation_regime, is_nitrate_vulnerable
+		) VALUES (
+			$1, 'GSAA-002', 'Oliveto San Michele', 'San Gimignano', '14', '236',
+			1.80, 'Medio impasto', 'Non irrigato', 'Integrata', FALSE
+		) RETURNING id
+	`, farmID).Scan(&plot2ID)
+
+	_ = db.QueryRow(`
+		INSERT INTO plots (
+			farm_id, gsaa_code, name, municipality, cadastral_sheet, cadastral_parcel,
+			area_hectares, soil_type, irrigation_type, cultivation_regime, is_nitrate_vulnerable
+		) VALUES (
+			$1, 'GSAA-003', 'Valle dei Pomodori', 'San Gimignano', '15', '88',
+			1.20, 'Sciolto', 'Goccia', 'Integrata', FALSE
+		) RETURNING id
+	`, farmID).Scan(&plot3ID)
+
+	// 6. Plot Crops
+	if plot1ID != "" {
+		_, _ = db.Exec(`
+			INSERT INTO plot_crops (plot_id, crop_name, crop_eppo_code, area_hectares, status)
+			VALUES ($1, 'Vitis vinifera (Sangiovese DOCG)', 'VITVI', 2.45, 'active')
+		`, plot1ID)
+	}
+	if plot2ID != "" {
+		_, _ = db.Exec(`
+			INSERT INTO plot_crops (plot_id, crop_name, crop_eppo_code, area_hectares, status)
+			VALUES ($1, 'Olea europaea (Frantoio/Leccino)', 'OLUEI', 1.80, 'active')
+		`, plot2ID)
+	}
+	if plot3ID != "" {
+		_, _ = db.Exec(`
+			INSERT INTO plot_crops (plot_id, crop_name, crop_eppo_code, area_hectares, status)
+			VALUES ($1, 'Solanum lycopersicum (Pomodoro da industria)', 'SOLLY', 1.20, 'active')
+		`, plot3ID)
+	}
+
+	// 7. Reference Pesticides
+	_, _ = db.Exec(`
+		INSERT INTO pesticides (registration_number, commercial_name, active_substances, registration_date, safety_interval_days, hazard_classification, safety_instructions)
+		VALUES 
+			(10001, 'Copper Blue WG', 'Rame metallo (da solfato tribasico)', '2015-06-01', 20, 'Warning', 'Indossare guanti e occhiali di protezione.'),
+			(10002, 'Sulfur Gold 80', 'Zolfo micronizzato 80%', '2016-04-12', 5, 'Attention', 'Non inalare la polvere durante la miscelazione.'),
+			(10004, 'Tebu Shield 250', 'Tebuconazolo 250 g/l', '2018-02-15', 14, 'Warning', 'Tossico per gli organismi acquatici. Non contaminare le acque.')
+		ON CONFLICT (registration_number) DO NOTHING
+	`)
+
+	// 8. Barcodes
+	_, _ = db.Exec(`
+		INSERT INTO barcode_mappings (barcode, registration_number)
+		VALUES 
+			('8001234567890', 10001),
+			('8009876543210', 10002)
+		ON CONFLICT (barcode) DO NOTHING
+	`)
+
+	// 9. Purchases (Stock)
+	_, _ = db.Exec(`
+		INSERT INTO purchases (farm_id, purchase_date, registration_number, purchased_quantity, invoice_number, status, expiration_date)
+		VALUES 
+			($1, CURRENT_DATE - INTERVAL '30 days', 10001, 25.0, 'FT-2024-089', 'in_stock', CURRENT_DATE + INTERVAL '730 days'),
+			($1, CURRENT_DATE - INTERVAL '20 days', 10002, 50.0, 'FT-2024-095', 'in_stock', CURRENT_DATE + INTERVAL '730 days')
+	`, farmID)
+
+	// 10. Treatments
+	if plot1ID != "" && op1ID != "" && sprayerID != "" {
+		_, _ = db.Exec(`
+			INSERT INTO treatments (
+				farm_id, plot_id, operator_id, sprayer_id, tractor_id, treatment_date, start_time,
+				registration_number, total_quantity_used, dosage_per_hectare, target_pest,
+				eppo_crop_code, bbch_stage, is_contractor, notes
+			) VALUES (
+				$1, $2, $3, $4, $5, CURRENT_DATE - INTERVAL '10 days', '07:30:00',
+				10001, 4.90, 2.0, 'Peronospora della vite (Plasmopara viticola)',
+				'VITVI', 'BBCH 75', FALSE, 'Trattamento preventivo post piogge primaverili. Condizioni meteo ottimali.'
+			)
+		`, farmID, plot1ID, op1ID, sprayerID, tractorID)
+	}
+
+	if plot1ID != "" && op2ID != "" && sprayerID != "" {
+		_, _ = db.Exec(`
+			INSERT INTO treatments (
+				farm_id, plot_id, operator_id, sprayer_id, tractor_id, treatment_date, start_time,
+				registration_number, total_quantity_used, dosage_per_hectare, target_pest,
+				eppo_crop_code, bbch_stage, is_contractor, notes
+			) VALUES (
+				$1, $2, $3, $4, $5, CURRENT_DATE - INTERVAL '3 days', '08:00:00',
+				10002, 7.35, 3.0, 'Oidio della vite (Erysiphe necator)',
+				'VITVI', 'BBCH 77', FALSE, 'Intervento anti-oidico programmato da disciplinare di difesa integrata.'
+			)
+		`, farmID, plot1ID, op2ID, sprayerID, tractorID)
+	}
+
+	// 11. Waste Disposal (FIR)
+	_, _ = db.Exec(`
+		INSERT INTO waste_disposals (
+			farm_id, disposal_date, cer_code, waste_description, quantity, unit_of_measure,
+			fir_number, carrier_name, disposal_site, notes
+		) VALUES (
+			$1, CURRENT_DATE - INTERVAL '15 days', '15 01 10*',
+			'Imballaggi contenenti residui di sostanze pericolose (taniche bonificate)',
+			18.5, 'kg', 'FIR-TOS-2024-0019', 'EcoSpurghi & Ambiente S.r.l.',
+			'Impianto Recupero Rifiuti Speciali Valdelsa', 'Formulario vidimato digitalmente. Contenitori svuotati e lavati tre volte.'
+		)
+	`, farmID)
+
+	log.Println("Showcase farm and sample agricultural records seeded successfully")
 	return nil
 }

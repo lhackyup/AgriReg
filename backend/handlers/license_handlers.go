@@ -197,7 +197,8 @@ func IsLicenseValid() (bool, string, time.Time, error) {
 	if appEnv == "" {
 		appEnv = os.Getenv("app_dev")
 	}
-	if strings.ToLower(appEnv) == "development" && key == "MY-SECRET-KEY-DEV-197904" {
+	devBypassKey := strings.TrimSpace(os.Getenv("DEV_LICENSE_BYPASS_KEY"))
+	if strings.ToLower(appEnv) == "development" && devBypassKey != "" && key == devBypassKey {
 		if status != "active" {
 			_ = saveLicenseMeta(key, "active")
 		}
@@ -247,6 +248,12 @@ func HandleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	authUser, ok := GetUserFromContext(r)
+	if !ok || authUser.Role != "admin" {
+		writeError(w, http.StatusForbidden, "Forbidden: Only administrators can activate licenses")
+		return
+	}
+
 	var req models.LicenseActivateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid request body")
@@ -275,7 +282,8 @@ func HandleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 	var status string
 	var err error
 
-	if strings.ToLower(appEnv) == "development" && key == "MY-SECRET-KEY-DEV-197904" {
+	devBypassKey := strings.TrimSpace(os.Getenv("DEV_LICENSE_BYPASS_KEY"))
+	if strings.ToLower(appEnv) == "development" && devBypassKey != "" && key == devBypassKey {
 		valid = true
 		status = "active"
 		log.Println("License activated via local development bypass key")

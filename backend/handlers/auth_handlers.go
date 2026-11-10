@@ -248,6 +248,8 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	clientIP := getClientIP(r)
+
 	var req models.UserLoginRequest
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
@@ -256,6 +258,12 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	rateLimitKey := fmt.Sprintf("%s:%s", clientIP, req.Email)
+
+	if !defaultLoginLimiter.IsAllowed(rateLimitKey) {
+		writeError(w, http.StatusTooManyRequests, "Too many failed login attempts. Please try again in 15 minutes.")
+		return
+	}
 
 	db := database.DB
 
@@ -272,6 +280,7 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 	
 	if err != nil {
 		if err == sql.ErrNoRows {
+			defaultLoginLimiter.RecordFailure(rateLimitKey)
 			writeError(w, http.StatusUnauthorized, "Invalid email or password")
 			return
 		}
@@ -281,9 +290,13 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 
 	// Verify Password
 	if !CheckPasswordHash(req.Password, passwordHash) {
+		defaultLoginLimiter.RecordFailure(rateLimitKey)
 		writeError(w, http.StatusUnauthorized, "Invalid email or password")
 		return
 	}
+
+	// Successful credential check: reset failure counters
+	defaultLoginLimiter.RecordSuccess(rateLimitKey)
 
 	if !isApproved {
 		writeError(w, http.StatusForbidden, "Your account is pending administrator approval")
@@ -434,6 +447,11 @@ func HandleChangePassword(w http.ResponseWriter, r *http.Request) {
 	authUser, ok := GetUserFromContext(r)
 	if !ok {
 		writeError(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	if authUser.Role == "read_only" {
+		writeError(w, http.StatusForbidden, "Users in read-only mode cannot change passwords")
 		return
 	}
 

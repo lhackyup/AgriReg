@@ -142,8 +142,15 @@ func HandleEPPOImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Gestiamo l'upload multipart del file (fino a 150MB)
-	err := r.ParseMultipartForm(150 << 20)
+	authUser, ok := GetUserFromContext(r)
+	if !ok || authUser.Role != "admin" {
+		writeError(w, http.StatusForbidden, "Forbidden: Only administrators can import EPPO codes")
+		return
+	}
+
+	// Limit request body to 150MB to prevent DoS via unbounded stream
+	r.Body = http.MaxBytesReader(w, r.Body, 150<<20)
+	err := r.ParseMultipartForm(150 << 20) // #nosec G120 - bounded by http.MaxBytesReader
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "Failed to parse multipart form. File might be too large (max 150MB)")
 		return

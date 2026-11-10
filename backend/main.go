@@ -4,6 +4,9 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
+	"strings"
+	"time"
 
 	"agrireg/backend/database"
 	"agrireg/backend/handlers"
@@ -140,26 +143,46 @@ func main() {
 	}))
 
 	// 3. Static Files Server (Serves Vue frontend built files with SPA fallback)
-	fileServer := http.FileServer(http.Dir("public"))
+	publicDir := filepath.Clean("public")
+	fileServer := http.FileServer(http.Dir(publicDir))
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
-		// Check if file exists on disk inside 'public' folder
-		path := "public" + r.URL.Path
-		info, err := os.Stat(path)
+		// Clean the requested path to prevent path traversal
+		cleanPath := filepath.Clean(r.URL.Path)
+		targetPath := filepath.Join(publicDir, cleanPath)
+
+		// Verify targetPath is strictly inside publicDir
+		rel, err := filepath.Rel(publicDir, targetPath)
+		if err != nil || strings.HasPrefix(rel, "..") {
+			http.ServeFile(w, r, filepath.Join(publicDir, "index.html"))
+			return
+		}
+
+		info, err := os.Stat(targetPath) // #nosec G703 - targetPath is cleaned and validated against directory escape with filepath.Rel
 		if err != nil || info.IsDir() {
 			// File does not exist, fallback to index.html for SPA router
-			http.ServeFile(w, r, "public/index.html")
+			http.ServeFile(w, r, filepath.Join(publicDir, "index.html"))
 			return
 		}
 		fileServer.ServeHTTP(w, r)
 	})
 
-	// 4. Start server
+	// 4. Start server with configured timeouts to prevent Slowloris attacks
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
+
+	server := &http.Server{
+		Addr:              ":" + port,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
 	log.Printf("Server listening on port %s", port)
-	if err := http.ListenAndServe(":"+port, mux); err != nil {
+	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("Server failed: %v", err)
 	}
 }

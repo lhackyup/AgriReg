@@ -53,7 +53,7 @@ func HandleStorageUpload(w http.ResponseWriter, r *http.Request) {
 
 	// 3. Parse and enforce max upload size limit
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
-	err = r.ParseMultipartForm(maxUploadSize)
+	err = r.ParseMultipartForm(maxUploadSize) // #nosec G120 - bounded by http.MaxBytesReader
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "File too large. Max size allowed is 10MB.")
 		return

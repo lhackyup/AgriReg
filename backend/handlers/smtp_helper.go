@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"log"
 	"net/smtp"
+	"os"
 	"strconv"
+	"strings"
 )
 
 type SMTPSettings struct {
@@ -49,7 +51,12 @@ func GetSMTPSettings(db *sql.DB) (SMTPSettings, error) {
 			case "smtp_user":
 				settings.User = val
 			case "smtp_password":
-				settings.Password = val
+				if decrypted, err := DecryptSecret(val); err == nil {
+					settings.Password = decrypted
+				} else {
+					log.Printf("Warning: failed to decrypt smtp_password: %v", err)
+					settings.Password = val
+				}
 			case "smtp_from":
 				settings.From = val
 			case "smtp_security":
@@ -91,6 +98,24 @@ func SendVerificationEmail(db *sql.DB, toEmail, token string) error {
 	return DialAndSend(settings, toEmail, subject, body)
 }
 
+func getTLSConfig(host string) *tls.Config {
+	insecureSkip := false
+	if strings.ToLower(strings.TrimSpace(os.Getenv("SMTP_INSECURE_SKIP_VERIFY"))) == "true" {
+		if strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV"))) == "production" {
+			log.Println("SECURITY NOTICE: SMTP_INSECURE_SKIP_VERIFY is ignored in production. Enforcing TLS certificate verification.")
+		} else {
+			insecureSkip = true
+			log.Println("SECURITY WARNING: SMTP TLS certificate validation is disabled via SMTP_INSECURE_SKIP_VERIFY (development mode only).")
+		}
+	}
+
+	return &tls.Config{
+		MinVersion:         tls.VersionTLS12,
+		ServerName:         host,
+		InsecureSkipVerify: insecureSkip, // #nosec G402 - strictly false by default, can only be enabled in development via explicit env var
+	}
+}
+
 func DialAndSend(settings SMTPSettings, to, subject, body string) error {
 	if settings.Host == "localhost" || settings.Host == "127.0.0.1" {
 		log.Printf("[SMTP MOCK] Simulating email delivery to %s: Subject: %s", to, subject)
@@ -107,12 +132,7 @@ func DialAndSend(settings SMTPSettings, to, subject, body string) error {
 
 	// SSL/TLS (typically port 465)
 	if settings.Security == "ssl" || settings.Port == 465 {
-		tlsconfig := &tls.Config{
-			InsecureSkipVerify: true,
-			ServerName:         settings.Host,
-		}
-
-		conn, err := tls.Dial("tcp", addr, tlsconfig)
+		conn, err := tls.Dial("tcp", addr, getTLSConfig(settings.Host))
 		if err != nil {
 			return fmt.Errorf("tls connection failed: %w", err)
 		}
@@ -164,12 +184,7 @@ func DialAndSend(settings SMTPSettings, to, subject, body string) error {
 		}
 		defer c.Close()
 
-		tlsconfig := &tls.Config{
-			InsecureSkipVerify: true,
-			ServerName:         settings.Host,
-		}
-
-		if err = c.StartTLS(tlsconfig); err != nil {
+		if err = c.StartTLS(getTLSConfig(settings.Host)); err != nil {
 			return fmt.Errorf("starttls failed: %w", err)
 		}
 

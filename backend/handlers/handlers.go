@@ -33,10 +33,51 @@ func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 	_ = json.NewEncoder(w).Encode(data)
 }
 
+// isAllowedOrigin checks if the origin is permitted based on ALLOWED_ORIGINS env var or safe defaults.
+func isAllowedOrigin(origin string) bool {
+	if origin == "" {
+		return false
+	}
+
+	allowedEnv := strings.TrimSpace(os.Getenv("ALLOWED_ORIGINS"))
+	if allowedEnv != "" {
+		if allowedEnv == "*" {
+			return true
+		}
+		for _, o := range strings.Split(allowedEnv, ",") {
+			if strings.EqualFold(strings.TrimSpace(o), origin) {
+				return true
+			}
+		}
+	}
+
+	// Safe local dev defaults
+	if strings.HasPrefix(origin, "http://localhost:") ||
+		strings.HasPrefix(origin, "http://127.0.0.1:") ||
+		strings.HasPrefix(origin, "https://localhost:") {
+		return true
+	}
+
+	return false
+}
+
 // Enable CORS middleware
 func EnableCORS(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
+		origin := r.Header.Get("Origin")
+		appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+
+		if origin != "" {
+			if isAllowedOrigin(origin) {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Set("Vary", "Origin")
+			} else if appEnv != "production" {
+				// Permissive fallback only in development
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Set("Vary", "Origin")
+			}
+		}
+
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 		
@@ -66,7 +107,7 @@ func checkFarmAccess(r *http.Request, farmID string, requiredRoles []string) (Au
 		return authUser, fmt.Errorf("forbidden: insufficient role privilege (requires %v)", requiredRoles)
 	}
 
-	if authUser.Role == "admin" {
+	if authUser.Role == "admin" || (authUser.Role == "read_only" && len(authUser.FarmIDs) == 0) {
 		return authUser, nil
 	}
 
@@ -139,6 +180,10 @@ func HandlePesticidesImport(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		log.Printf("Import error: %v", err)
+		if strings.Contains(err.Error(), "URL validation failed") {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		writeError(w, http.StatusInternalServerError, fmt.Sprintf("Import failed: %v", err))
 		return
 	}
@@ -164,10 +209,11 @@ func HandlePesticidesUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Parse multipart form (up to 20MB files)
-	err := r.ParseMultipartForm(20 << 20)
+	// Limit request body to 20MB to prevent DoS via unbounded stream
+	r.Body = http.MaxBytesReader(w, r.Body, 20<<20)
+	err := r.ParseMultipartForm(20 << 20) // #nosec G120 - bounded by http.MaxBytesReader
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "Failed to parse multipart form")
+		writeError(w, http.StatusBadRequest, "File too large or failed to parse multipart form")
 		return
 	}
 
@@ -259,7 +305,7 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 		var rows *sql.Rows
 		var err error
 
-		if authUser.Role == "admin" {
+		if authUser.Role == "admin" || (authUser.Role == "read_only" && len(authUser.FarmIDs) == 0) {
 			rows, err = db.Query("SELECT id, company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, created_at, sian_status, sian_last_sync, pac_iban, legal_representative, rea_number FROM farms")
 		} else {
 			// Retrieve only farms mapped to this specific user
@@ -1900,8 +1946,9 @@ func HandleBarcodeImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Parse multipart form (up to 5MB files)
-	err := r.ParseMultipartForm(5 << 20)
+	// Parse multipart form (up to 5MB files) with max reader to prevent memory exhaustion
+	r.Body = http.MaxBytesReader(w, r.Body, 5<<20)
+	err := r.ParseMultipartForm(5 << 20) // #nosec G120 - bounded by http.MaxBytesReader above
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "Failed to parse multipart form")
 		return
@@ -2717,7 +2764,7 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "Invalid start_date format, must be YYYY-MM-DD")
 			return
 		}
-		query += fmt.Sprintf(" AND t.treatment_date >= $%d", placeholderIdx)
+		query += fmt.Sprintf(" AND t.treatment_date >= $%d", placeholderIdx) // #nosec G202 - placeholderIdx is an integer index, parameter is passed via args
 		args = append(args, startDate)
 		placeholderIdx++
 	}
@@ -2728,7 +2775,7 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "Invalid end_date format, must be YYYY-MM-DD")
 			return
 		}
-		query += fmt.Sprintf(" AND t.treatment_date <= $%d", placeholderIdx)
+		query += fmt.Sprintf(" AND t.treatment_date <= $%d", placeholderIdx) // #nosec G202 - placeholderIdx is an integer index, parameter is passed via args
 		args = append(args, endDate)
 		placeholderIdx++
 	}

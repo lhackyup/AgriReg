@@ -15,13 +15,72 @@ provider "aws" {
 }
 
 variable "aws_region" {
+  type    = string
   default = "eu-west-1"
+}
+
+variable "db_password" {
+  type        = string
+  description = "Database master password"
+  sensitive   = true
 }
 
 # 1. VPC & Networking Setup
 resource "aws_vpc" "main" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_hostnames = true
+}
+
+# Flow Logs for VPC Network Traffic Auditing (AWS-0178)
+resource "aws_cloudwatch_log_group" "vpc_flow_logs" {
+  name              = "/aws/vpc/agrireg-flow-logs"
+  retention_in_days = 30
+}
+
+resource "aws_iam_role" "vpc_flow_log_role" {
+  name = "agrireg-vpc-flow-log-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "vpc-flow-logs.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "vpc_flow_log_policy" {
+  name = "agrireg-vpc-flow-log-policy"
+  role = aws_iam_role.vpc_flow_log_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = [
+          "logs:CreateLogGroup",
+          "logs:CreateLogStream",
+          "logs:PutLogEvents",
+          "logs:DescribeLogGroups",
+          "logs:DescribeLogStreams"
+        ]
+        Effect   = "Allow"
+        Resource = "*"
+      }
+    ]
+  })
+}
+
+resource "aws_flow_log" "main" {
+  iam_role_arn    = aws_iam_role.vpc_flow_log_role.arn
+  log_destination = aws_cloudwatch_log_group.vpc_flow_logs.arn
+  traffic_type    = "ALL"
+  vpc_id          = aws_vpc.main.id
 }
 
 resource "aws_subnet" "public_a" {
@@ -38,21 +97,31 @@ resource "aws_subnet" "public_b" {
 
 # 2. Database (Amazon RDS PostgreSQL)
 resource "aws_db_instance" "postgres" {
-  allocated_storage    = 20
-  engine               = "postgres"
-  engine_version       = "15"
-  instance_class       = "db.t4g.micro" # Cost-efficient Arm-based instance
-  db_name              = "agrireg"
-  username             = "agrireg_admin"
-  password             = "SecurePasswordChangeMe123"
-  parameter_group_name = "default.postgres15"
-  skip_final_snapshot  = true
-  publicly_accessible  = false
+  allocated_storage                   = 20
+  engine                              = "postgres"
+  engine_version                      = "15"
+  instance_class                      = "db.t4g.micro" # Cost-efficient Arm-based instance
+  db_name                             = "agrireg"
+  username                            = "agrireg_admin"
+  password                            = var.db_password
+  parameter_group_name                = "default.postgres15"
+  skip_final_snapshot                 = true
+  publicly_accessible                 = false
+  storage_encrypted                   = true
+  deletion_protection                 = true
+  backup_retention_period             = 7
+  iam_database_authentication_enabled = true
+  performance_insights_enabled        = true
 }
 
 # 3. ECS Fargate Cluster
 resource "aws_ecs_cluster" "cluster" {
   name = "agrireg-cluster"
+
+  setting {
+    name  = "containerInsights"
+    value = "enabled"
+  }
 }
 
 # 4. ECS Task Definition for App Container
@@ -78,7 +147,7 @@ resource "aws_ecs_task_definition" "app" {
         { name = "DB_HOST", value = aws_db_instance.postgres.address },
         { name = "DB_PORT", value = "5432" },
         { name = "DB_USER", value = aws_db_instance.postgres.username },
-        { name = "DB_PASSWORD", value = aws_db_instance.postgres.password },
+        { name = "DB_PASSWORD", value = var.db_password },
         { name = "DB_NAME", value = aws_db_instance.postgres.db_name },
         { name = "PORT", value = "8080" }
       ]

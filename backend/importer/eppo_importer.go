@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"path/filepath"
 
 	"agrireg/backend/database"
 )
@@ -32,7 +33,8 @@ type XMLCode struct {
 func ImportEPPOCodesFromXML(filePath string) (int, error) {
 	log.Printf("Starting EPPO XML import from file: %s", filePath)
 
-	file, err := os.Open(filePath)
+	cleanPath := filepath.Clean(filePath)
+	file, err := os.Open(cleanPath) // #nosec G304 - internal administrative batch import file
 	if err != nil {
 		return 0, fmt.Errorf("could not open XML file: %w", err)
 	}
@@ -161,7 +163,7 @@ func ImportEPPOCodesFromXML(filePath string) (int, error) {
 
 				// Eseguiamo il commit periodico ogni 1000 record per non riempire la RAM
 				if count%1000 == 0 {
-					stmt.Close()
+					_ = stmt.Close()
 					err = tx.Commit()
 					if err != nil {
 						return count, fmt.Errorf("failed to commit batch: %w", err)
