@@ -10,7 +10,7 @@ require (
 	github.com/dslipak/pdf v0.0.2
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/lib/pq v1.12.3
-	golang.org/x/crypto v0.58.1-0.20261009181718-2f1f834330b2
+	golang.org/x/crypto v0.60.0
 )
 
 require (
