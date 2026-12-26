@@ -20,6 +20,8 @@ const translations = {
     
     // Tabs
     tabDashboard: 'Dashboard',
+    tabFieldLogbook: 'Field Logbook',
+    tabCompliance: 'Compliance',
     tabTreatments: 'Treatment Log',
     tabInventory: 'Inventory & Stock',
     tabWasteDisposals: 'Waste Disposal (FIR)',
@@ -434,6 +436,8 @@ const translations = {
     
     // Tabs
     tabDashboard: 'Cruscotto',
+    tabFieldLogbook: 'Quaderno di Campagna',
+    tabCompliance: 'Adempimenti',
     tabTreatments: 'Registro Trattamenti',
     tabInventory: 'Inventario e Scorte',
     tabWasteDisposals: 'Registro Rifiuti (FIR)',
@@ -6057,21 +6061,13 @@ function selectPesticideForMapping(p) {
             {{ complianceAlerts.length }}
           </span>
         </div>
-        <div class="nav-item" :class="{ active: activeTab === 'treatments' }" @click="activeTab = 'treatments'; isSidebarOpen = false">
+        <div class="nav-item" :class="{ active: activeTab === 'treatments' || activeTab === 'pesticides' }" @click="if (activeTab !== 'treatments' && activeTab !== 'pesticides') { activeTab = 'treatments'; } isSidebarOpen = false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-          <span>{{ t('tabTreatments') }}</span>
+          <span>{{ t('tabFieldLogbook') }}</span>
         </div>
-        <div class="nav-item" :class="{ active: activeTab === 'pesticides' }" @click="activeTab = 'pesticides'; isSidebarOpen = false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.586l-4 4V19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5.414l-4-4V2z"></path><path d="M6 14h12"></path></svg>
-          <span>{{ t('tabInventory') }}</span>
-        </div>
-        <div class="nav-item" :class="{ active: activeTab === 'waste_disposals' }" @click="activeTab = 'waste_disposals'; isSidebarOpen = false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-          <span>{{ t('tabWasteDisposals') }}</span>
-        </div>
-        <div class="nav-item" :class="{ active: activeTab === 'masterdata_sian' }" @click="activeTab = 'masterdata_sian'; isSidebarOpen = false">
+        <div class="nav-item" :class="{ active: activeTab === 'waste_disposals' || activeTab === 'masterdata_sian' }" @click="if (activeTab !== 'waste_disposals' && activeTab !== 'masterdata_sian') { activeTab = 'waste_disposals'; } isSidebarOpen = false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6h14"></path><path d="M4 10v11"></path><path d="M20 10v11"></path><path d="M8 14v3"></path><path d="M12 14v3"></path><path d="M16 14v3"></path></svg>
-          <span>{{ t('tabSian') }}</span>
+          <span>{{ t('tabCompliance') }}</span>
         </div>
         <div class="nav-item" :class="{ active: activeTab.startsWith('masterdata_') && activeTab !== 'masterdata_sian' }" @click="if (!activeTab.startsWith('masterdata_') || activeTab === 'masterdata_sian') { activeTab = 'masterdata_plots'; } isSidebarOpen = false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
@@ -6112,6 +6108,30 @@ function selectPesticideForMapping(p) {
         <span style="background: rgba(33, 150, 243, 0.15); border: 1px solid rgba(33, 150, 243, 0.4); color: #0d47a1; font-weight: 700; font-size: 11px; letter-spacing: 0.5px; padding: 4px 10px; border-radius: 12px;">
           DEMO • READ-ONLY
         </span>
+      </div>
+
+      <!-- Horizontal Field Logbook Submenu (inside main-content) -->
+      <div v-if="activeTab === 'treatments' || activeTab === 'pesticides'" class="masterdata-subnav">
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'treatments' }" @click="activeTab = 'treatments'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <span>{{ t('tabTreatments') }}</span>
+        </div>
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'pesticides' }" @click="activeTab = 'pesticides'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.586l-4 4V19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5.414l-4-4V2z"></path><path d="M6 14h12"></path></svg>
+          <span>{{ t('tabInventory') }}</span>
+        </div>
+      </div>
+
+      <!-- Horizontal Compliance Submenu (inside main-content) -->
+      <div v-if="activeTab === 'waste_disposals' || activeTab === 'masterdata_sian'" class="masterdata-subnav">
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'waste_disposals' }" @click="activeTab = 'waste_disposals'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+          <span>{{ t('tabWasteDisposals') }}</span>
+        </div>
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_sian' }" @click="activeTab = 'masterdata_sian'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6h14"></path><path d="M4 10v11"></path><path d="M20 10v11"></path><path d="M8 14v3"></path><path d="M12 14v3"></path><path d="M16 14v3"></path></svg>
+          <span>{{ t('tabSian') }}</span>
+        </div>
       </div>
 
       <!-- Horizontal Master Data Submenu (inside main-content) -->
