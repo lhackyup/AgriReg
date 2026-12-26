@@ -45,6 +45,7 @@ const translations = {
     tabCompliance: 'Compliance',
     tabTreatments: 'Treatment Log',
     tabInventory: 'Inventory & Stock',
+    tabAgronomicDiary: 'Agronomic Diary',
     tabHarvests: 'Harvests & Yields',
     tabWasteDisposals: 'Waste Disposal (FIR)',
     tabMasterData: 'Master Data',
@@ -465,6 +466,7 @@ const translations = {
     tabCompliance: 'Adempimenti',
     tabTreatments: 'Registro Trattamenti',
     tabInventory: 'Inventario e Scorte',
+    tabAgronomicDiary: 'Diario Agronomico',
     tabHarvests: 'Raccolte e Rese',
     tabWasteDisposals: 'Registro Rifiuti (FIR)',
     tabMasterData: 'Anagrafiche',
@@ -1232,6 +1234,110 @@ const harvestModalYieldPreview = computed(() => {
 const harvestPlotCropsOptions = computed(() => {
   if (!harvestForm.value.plot_id) return []
   return plotCrops.value.filter(c => c.plot_id === harvestForm.value.plot_id)
+})
+
+// --- AGRONOMIC DIARY ---
+const agronomicLogs = ref([])
+const agronomicSearch = ref('')
+const agronomicYearFilter = ref('all')
+const agronomicCategoryFilter = ref('all')
+const agronomicPlotFilter = ref('all')
+const showAgronomicModal = ref(false)
+const editingAgronomicId = ref('')
+const agronomicForm = ref({
+  log_date: '',
+  category: 'fertilization',
+  operation_name: '',
+  plot_id: '',
+  operator_id: '',
+  tractor_id: '',
+  product_or_material: '',
+  quantity: null,
+  unit: 'kg',
+  nitrogen_pct: null,
+  duration_hours: null,
+  update_tractor_hours: true,
+  notes: ''
+})
+
+const agronomicCategories = [
+  { value: 'fertilization', icon: '🌱', it: 'Concimazione', en: 'Fertilization', presets: ['Concimazione organica', 'Concimazione minerale NPK', 'Concimazione fogliare', 'Ammendamento'] },
+  { value: 'tillage', icon: '🚜', it: 'Lavorazione Terreno', en: 'Tillage', presets: ['Trinciatura', 'Fresatura', 'Aratura', 'Erpicatura', 'Sarchiatura'] },
+  { value: 'pruning', icon: '✂️', it: 'Potatura & Verde', en: 'Pruning & Canopy', presets: ['Potatura invernale', 'Potatura verde', 'Sfalcio erba', 'Spollonatura'] },
+  { value: 'irrigation', icon: '💧', it: 'Irrigazione', en: 'Irrigation', presets: ['Irrigazione a goccia', 'Irrigazione a pioggia', 'Irrigazione di soccorso'] },
+  { value: 'sowing', icon: '🌿', it: 'Semina & Impianto', en: 'Sowing & Planting', presets: ['Semina', 'Trapianto', 'Sovescio', 'Inerbimento'] },
+  { value: 'observation', icon: '👁️', it: 'Osservazione Campo', en: 'Field Observation', presets: ['Monitoraggio parassiti', 'Fioritura', 'Allegagione', 'Danno meteo'] }
+]
+
+function getAgronomicCategoryInfo(cat) {
+  return agronomicCategories.find(c => c.value === cat) || { value: cat, icon: '📝', it: cat, en: cat, presets: [] }
+}
+
+const agronomicCategoryPresets = computed(() => {
+  return getAgronomicCategoryInfo(agronomicForm.value.category).presets || []
+})
+
+const agronomicYears = computed(() => {
+  const years = new Set()
+  for (const a of agronomicLogs.value) {
+    if (a.log_date && a.log_date.length >= 4) years.add(a.log_date.slice(0, 4))
+  }
+  return Array.from(years).sort((a, b) => b.localeCompare(a))
+})
+
+const filteredAgronomicLogs = computed(() => {
+  const q = agronomicSearch.value.trim().toLowerCase()
+  return agronomicLogs.value.filter(a => {
+    if (agronomicYearFilter.value !== 'all' && !(a.log_date || '').startsWith(agronomicYearFilter.value)) return false
+    if (agronomicCategoryFilter.value !== 'all' && a.category !== agronomicCategoryFilter.value) return false
+    if (agronomicPlotFilter.value !== 'all' && a.plot_id !== agronomicPlotFilter.value) return false
+    if (!q) return true
+    const plotName = (plots.value.find(p => p.id === a.plot_id)?.name || '').toLowerCase()
+    return (
+      (a.operation_name || '').toLowerCase().includes(q) ||
+      (a.product_or_material || '').toLowerCase().includes(q) ||
+      (a.notes || '').toLowerCase().includes(q) ||
+      plotName.includes(q)
+    )
+  })
+})
+
+function computeLogNitrogenKg(a) {
+  if (!a || !a.quantity || !a.nitrogen_pct) return null
+  const qty = Number(a.quantity)
+  const pct = Number(a.nitrogen_pct)
+  if (qty <= 0 || pct <= 0) return null
+  const kgMat = a.unit === 'quintali' ? qty * 100 : (a.unit === 'tonnellate' ? qty * 1000 : qty)
+  return (kgMat * pct) / 100
+}
+
+const agronomicSummaryMetrics = computed(() => {
+  let totalHours = 0
+  let totalNitrogenKg = 0
+  let totalWaterM3 = 0
+  for (const a of filteredAgronomicLogs.value) {
+    if (a.duration_hours) totalHours += Number(a.duration_hours)
+    const nKg = computeLogNitrogenKg(a)
+    if (nKg) totalNitrogenKg += nKg
+    if (a.category === 'irrigation' && a.quantity) {
+      if (a.unit === 'm3') totalWaterM3 += Number(a.quantity)
+      else if (a.unit === 'lt') totalWaterM3 += Number(a.quantity) / 1000
+    }
+  }
+  return {
+    count: filteredAgronomicLogs.value.length,
+    totalHours: totalHours.toFixed(1),
+    totalNitrogenKg: totalNitrogenKg.toFixed(1),
+    totalWaterM3: totalWaterM3.toFixed(1)
+  }
+})
+
+const agronomicModalNitrogenPreview = computed(() => {
+  const nKg = computeLogNitrogenKg(agronomicForm.value)
+  if (!nKg) return null
+  const p = plots.value.find(pl => pl.id === agronomicForm.value.plot_id)
+  const perHa = p && p.area_hectares > 0 ? (nKg / p.area_hectares).toFixed(1) : null
+  return { totalKg: nKg.toFixed(1), perHa, isZvn: p?.is_nitrate_vulnerable }
 })
 const tractorSearch = ref('')
 const filteredTractors = computed(() => {
@@ -2716,7 +2822,7 @@ async function fetchData() {
 
     if (selectedFarmId.value) {
       const farmParam = `?farm_id=${selectedFarmId.value}`
-      const [resOps, resSprayers, resTractors, resPlots, resPurchases, resTreatments, resWastes, resHarvests] = await Promise.all([
+      const [resOps, resSprayers, resTractors, resPlots, resPurchases, resTreatments, resWastes, resHarvests, resAgronomic] = await Promise.all([
         fetch(`${API_URL}/operators${farmParam}`),
         fetch(`${API_URL}/sprayers${farmParam}`),
         fetch(`${API_URL}/tractors${farmParam}`),
@@ -2724,7 +2830,8 @@ async function fetchData() {
         fetch(`${API_URL}/purchases${farmParam}`),
         fetch(`${API_URL}/treatments${farmParam}`),
         fetch(`${API_URL}/waste-disposals${farmParam}`),
-        fetch(`${API_URL}/harvests${farmParam}`)
+        fetch(`${API_URL}/harvests${farmParam}`),
+        fetch(`${API_URL}/agronomic-logs${farmParam}`)
       ])
 
       if (resOps.ok) operators.value = (await resOps.json()) || []
@@ -2736,6 +2843,7 @@ async function fetchData() {
       if (resTreatments.ok) treatments.value = (await resTreatments.json()) || []
       if (resWastes.ok) wasteDisposals.value = (await resWastes.json()) || []
       if (resHarvests.ok) harvests.value = (await resHarvests.json()) || []
+      if (resAgronomic.ok) agronomicLogs.value = (await resAgronomic.json()) || []
       await fetchSianHistory()
     }
 
@@ -4125,6 +4233,132 @@ function exportHarvestsCSV() {
   const link = document.createElement('a')
   link.href = url
   link.download = `raccolte_${new Date().toISOString().slice(0, 10)}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function openAddAgronomicModal() {
+  editingAgronomicId.value = ''
+  agronomicForm.value = {
+    log_date: new Date().toISOString().slice(0, 10),
+    category: 'fertilization',
+    operation_name: '',
+    plot_id: '',
+    operator_id: '',
+    tractor_id: '',
+    product_or_material: '',
+    quantity: null,
+    unit: 'kg',
+    nitrogen_pct: null,
+    duration_hours: null,
+    update_tractor_hours: true,
+    notes: ''
+  }
+  showAgronomicModal.value = true
+}
+
+function editAgronomicLog(a) {
+  editingAgronomicId.value = a.id
+  agronomicForm.value = {
+    log_date: a.log_date,
+    category: a.category || 'fertilization',
+    operation_name: a.operation_name || '',
+    plot_id: a.plot_id || '',
+    operator_id: a.operator_id || '',
+    tractor_id: a.tractor_id || '',
+    product_or_material: a.product_or_material || '',
+    quantity: a.quantity || null,
+    unit: a.unit || 'kg',
+    nitrogen_pct: a.nitrogen_pct || null,
+    duration_hours: a.duration_hours || null,
+    update_tractor_hours: false,
+    notes: a.notes || ''
+  }
+  showAgronomicModal.value = true
+}
+
+function onAgronomicCategoryChange() {
+  if (agronomicForm.value.category === 'irrigation') {
+    agronomicForm.value.unit = 'm3'
+  } else if (agronomicForm.value.unit === 'm3') {
+    agronomicForm.value.unit = 'kg'
+  }
+}
+
+async function submitAgronomicLog() {
+  try {
+    const data = {
+      ...agronomicForm.value,
+      farm_id: selectedFarmId.value,
+      quantity: agronomicForm.value.quantity ? Number(agronomicForm.value.quantity) : 0,
+      nitrogen_pct: agronomicForm.value.nitrogen_pct ? Number(agronomicForm.value.nitrogen_pct) : 0,
+      duration_hours: agronomicForm.value.duration_hours ? Number(agronomicForm.value.duration_hours) : 0
+    }
+    let res
+    if (editingAgronomicId.value) {
+      data.id = editingAgronomicId.value
+      res = await fetch(`${API_URL}/agronomic-logs`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    } else {
+      res = await fetch(`${API_URL}/agronomic-logs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    }
+    if (res.ok) {
+      showAgronomicModal.value = false
+      editingAgronomicId.value = ''
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+async function deleteAgronomicLog(id) {
+  if (!confirm(currentLang.value === 'it' ? 'Sei sicuro di voler eliminare questa operazione?' : 'Are you sure you want to delete this entry?')) return
+  try {
+    const res = await fetch(`${API_URL}/agronomic-logs?id=${id}&farm_id=${selectedFarmId.value}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+function exportAgronomicLogsCSV() {
+  const headers = ['Data', 'Categoria', 'Operazione', 'Appezzamento', 'Operatore', 'Trattore', 'Prodotto/Materiale', 'Quantita', 'Unita', 'Azoto %', 'Ore Lavoro', 'Note']
+  const rows = filteredAgronomicLogs.value.map(a => {
+    const catLabel = getAgronomicCategoryInfo(a.category).it
+    const plotName = plots.value.find(p => p.id === a.plot_id)?.name || ''
+    const opName = operators.value.find(o => o.id === a.operator_id)?.name || ''
+    const tr = tractors.value.find(t => t.id === a.tractor_id)
+    const trName = tr ? `${tr.brand} ${tr.model}` : ''
+    return [
+      a.log_date, catLabel, a.operation_name, plotName, opName, trName,
+      a.product_or_material || '', a.quantity || '', a.unit || '', a.nitrogen_pct || '', a.duration_hours || '',
+      (a.notes || '').replace(/\r?\n/g, ' ')
+    ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(',')
+  })
+  const csvContent = [headers.join(','), ...rows].join('\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `diario_agronomico_${new Date().toISOString().slice(0, 10)}.csv`
   link.click()
   URL.revokeObjectURL(url)
 }
@@ -6976,7 +7210,7 @@ function selectPesticideForMapping(p) {
             {{ complianceAlerts.length }}
           </span>
         </div>
-        <div class="nav-item" :class="{ active: activeTab === 'treatments' || activeTab === 'pesticides' }" @click="if (activeTab !== 'treatments' && activeTab !== 'pesticides') { activeTab = 'treatments'; } isSidebarOpen = false">
+        <div class="nav-item" :class="{ active: activeTab === 'treatments' || activeTab === 'pesticides' || activeTab === 'agronomic_logs' }" @click="if (activeTab !== 'treatments' && activeTab !== 'pesticides' && activeTab !== 'agronomic_logs') { activeTab = 'treatments'; } isSidebarOpen = false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
           <span>{{ t('tabFieldLogbook') }}</span>
         </div>
@@ -7042,7 +7276,7 @@ function selectPesticideForMapping(p) {
       </div>
 
       <!-- Horizontal Field Logbook Submenu (inside main-content) -->
-      <div v-if="activeTab === 'treatments' || activeTab === 'pesticides'" class="masterdata-subnav">
+      <div v-if="activeTab === 'treatments' || activeTab === 'pesticides' || activeTab === 'agronomic_logs'" class="masterdata-subnav">
         <div class="masterdata-subnav-item" :class="{ active: activeTab === 'treatments' }" @click="activeTab = 'treatments'">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
           <span>{{ t('tabTreatments') }}</span>
@@ -7050,6 +7284,10 @@ function selectPesticideForMapping(p) {
         <div class="masterdata-subnav-item" :class="{ active: activeTab === 'pesticides' }" @click="activeTab = 'pesticides'">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.586l-4 4V19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5.414l-4-4V2z"></path><path d="M6 14h12"></path></svg>
           <span>{{ t('tabInventory') }}</span>
+        </div>
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'agronomic_logs' }" @click="activeTab = 'agronomic_logs'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+          <span>{{ t('tabAgronomicDiary') }}</span>
         </div>
       </div>
 
@@ -7638,6 +7876,138 @@ function selectPesticideForMapping(p) {
             {{ currentLang === 'it' ? 'Nessun acquisto da visualizzare.' : 'No purchases to display.' }}
           </p>
         </Card>
+      </div>
+
+      <!-- TAB: AGRONOMIC DIARY -->
+      <div v-if="activeTab === 'agronomic_logs'" class="animated-fade-in">
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">
+              📒 {{ currentLang === 'it' ? 'Diario Agronomico' : 'Agronomic Diary' }}
+            </h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">
+              {{ currentLang === 'it' ? 'Concimazioni, lavorazioni del terreno, potature, irrigazioni, semine e osservazioni di campo' : 'Fertilization, tillage, pruning, irrigation, sowing and field observations' }}
+            </p>
+          </div>
+          <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+            <button v-if="filteredAgronomicLogs.length > 0" @click="exportAgronomicLogsCSV" class="btn-secondary" style="background: rgba(255,255,255,0.14); color: white; border-color: rgba(255,255,255,0.3); margin: 0;">
+              📥 {{ currentLang === 'it' ? 'Esporta CSV' : 'Export CSV' }}
+            </button>
+            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="openAddAgronomicModal" class="btn-primary" style="margin: 0;">
+              + {{ currentLang === 'it' ? 'Nuova Attività' : 'Log Activity' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Summary Cards -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 24px;">
+          <div class="glass-panel" style="padding: 16px;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Attività' : 'Activities' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: var(--primary-dark); margin-top: 4px;">{{ agronomicSummaryMetrics.count }}</div>
+          </div>
+          <div class="glass-panel" style="padding: 16px;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Ore Lavorate' : 'Working Hours' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: var(--primary); margin-top: 4px;">{{ agronomicSummaryMetrics.totalHours }} <span style="font-size: 14px; font-weight: 600;">h</span></div>
+          </div>
+          <div class="glass-panel" style="padding: 16px;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Azoto Distribuito' : 'Nitrogen Applied' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: #15803d; margin-top: 4px;">{{ agronomicSummaryMetrics.totalNitrogenKg }} <span style="font-size: 14px; font-weight: 600;">kg N</span></div>
+          </div>
+          <div class="glass-panel" style="padding: 16px;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Acqua Irrigazione' : 'Irrigation Water' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: #0369a1; margin-top: 4px;">{{ agronomicSummaryMetrics.totalWaterM3 }} <span style="font-size: 14px; font-weight: 600;">m³</span></div>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="glass-panel" style="margin-bottom: 24px; padding: 18px;">
+          <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+            <div style="flex: 2; min-width: 200px; position: relative;">
+              <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-light)">🔍</span>
+              <input
+                v-model="agronomicSearch"
+                type="text"
+                :placeholder="currentLang === 'it' ? 'Cerca operazione, concime, appezzamento, note...' : 'Search operation, material, plot, notes...'"
+                style="width: 100%; padding: 10px 12px 10px 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); outline: none; font-size: 14px;"
+              />
+            </div>
+            <select v-model="agronomicCategoryFilter" style="flex: 1; min-width: 150px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; font-size: 14px;">
+              <option value="all">{{ currentLang === 'it' ? 'Tutte le categorie' : 'All Categories' }}</option>
+              <option v-for="cat in agronomicCategories" :key="cat.value" :value="cat.value">{{ cat.icon }} {{ currentLang === 'it' ? cat.it : cat.en }}</option>
+            </select>
+            <select v-model="agronomicPlotFilter" style="flex: 1; min-width: 150px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; font-size: 14px;">
+              <option value="all">{{ currentLang === 'it' ? 'Tutti gli appezzamenti' : 'All Plots' }}</option>
+              <option v-for="p in plots" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+            <select v-model="agronomicYearFilter" style="flex: 0.8; min-width: 120px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; font-size: 14px;">
+              <option value="all">{{ currentLang === 'it' ? 'Tutti gli anni' : 'All Years' }}</option>
+              <option v-for="y in agronomicYears" :key="y" :value="y">{{ y }}</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Agronomic Logs Table -->
+        <div class="glass-panel">
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ currentLang === 'it' ? 'Data' : 'Date' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Categoria & Operazione' : 'Category & Operation' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Appezzamento' : 'Plot' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Dettagli / Quantità' : 'Details / Qty' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Mezzo & Ore' : 'Machinery & Hours' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Note' : 'Notes' }}</th>
+                  <th v-if="currentUser && currentUser.role !== 'read_only'">{{ t('colActions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="a in filteredAgronomicLogs" :key="a.id">
+                  <td style="white-space: nowrap;"><strong>{{ a.log_date }}</strong></td>
+                  <td>
+                    <span class="badge" style="background: rgba(46, 125, 50, 0.1); color: var(--primary-dark); margin-bottom: 4px; display: inline-block;">
+                      {{ getAgronomicCategoryInfo(a.category).icon }} {{ currentLang === 'it' ? getAgronomicCategoryInfo(a.category).it : getAgronomicCategoryInfo(a.category).en }}
+                    </span>
+                    <div style="font-weight: 600; color: var(--text);">{{ a.operation_name }}</div>
+                  </td>
+                  <td>
+                    <span v-if="a.plot_id">
+                      📍 {{ plots.find(p => p.id === a.plot_id)?.name || '' }}
+                      <span v-if="plots.find(p => p.id === a.plot_id)?.is_nitrate_vulnerable" class="badge badge-warning" style="margin-left: 4px; font-size: 10px;">ZVN</span>
+                    </span>
+                    <span v-else style="color: var(--text-light);">—</span>
+                  </td>
+                  <td>
+                    <div v-if="a.product_or_material"><strong>{{ a.product_or_material }}</strong></div>
+                    <div v-if="a.quantity">
+                      {{ a.quantity }} {{ a.unit }}
+                      <span v-if="computeLogNitrogenKg(a) !== null" class="badge badge-success" style="margin-left: 4px;">
+                        {{ computeLogNitrogenKg(a).toFixed(1) }} kg N
+                      </span>
+                    </div>
+                    <span v-if="!a.product_or_material && !a.quantity" style="color: var(--text-light);">—</span>
+                  </td>
+                  <td>
+                    <div v-if="a.tractor_id">🚜 {{ (() => { const tr = tractors.find(t => t.id === a.tractor_id); return tr ? tr.brand + ' ' + tr.model : ''; })() }}</div>
+                    <div v-if="a.duration_hours" style="font-size: 12px; color: var(--text-light);">⏱️ {{ a.duration_hours }} h</div>
+                    <div v-if="a.operator_id" style="font-size: 12px; color: var(--text-light);">👤 {{ operators.find(o => o.id === a.operator_id)?.name || '' }}</div>
+                    <span v-if="!a.tractor_id && !a.duration_hours && !a.operator_id" style="color: var(--text-light);">—</span>
+                  </td>
+                  <td style="max-width: 220px; font-size: 12px; color: var(--text-light);">{{ a.notes || '—' }}</td>
+                  <td v-if="currentUser && currentUser.role !== 'read_only'" style="white-space: nowrap;">
+                    <button @click="editAgronomicLog(a)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="t('btnEdit')">✏️</button>
+                    <button @click="deleteAgronomicLog(a.id)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="t('btnDelete')">🗑️</button>
+                  </td>
+                </tr>
+                <tr v-if="filteredAgronomicLogs.length === 0">
+                  <td :colspan="currentUser && currentUser.role !== 'read_only' ? 7 : 6" style="text-align: center; padding: 30px; color: var(--text-light);">
+                    {{ currentLang === 'it' ? 'Nessuna attività registrata nel diario agronomico.' : 'No activities recorded in the agronomic diary.' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <!-- TAB: HARVESTS & TRANSFORMATIONS -->
@@ -9599,6 +9969,138 @@ function selectPesticideForMapping(p) {
         </form>
       </DialogContent>
     </Dialog>
+
+    <!-- MODAL: ADD / EDIT AGRONOMIC LOG -->
+    <div v-if="showAgronomicModal" class="modal-overlay">
+      <div class="modal-content glass-panel" style="width: 600px; max-width: 95vw; max-height: 90vh; overflow-y: auto;">
+        <h2 style="color: var(--primary-dark); margin-bottom: 16px;">
+          📒 {{ editingAgronomicId ? (currentLang === 'it' ? 'Modifica Attività Agronomica' : 'Edit Agronomic Activity') : (currentLang === 'it' ? 'Nuova Attività Agronomica' : 'Log Agronomic Activity') }}
+        </h2>
+
+        <form @submit.prevent="submitAgronomicLog">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ currentLang === 'it' ? 'Data *' : 'Date *' }}</label>
+              <input v-model="agronomicForm.log_date" type="date" required />
+            </div>
+            <div>
+              <label>{{ currentLang === 'it' ? 'Categoria *' : 'Category *' }}</label>
+              <select v-model="agronomicForm.category" @change="onAgronomicCategoryChange" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                <option v-for="cat in agronomicCategories" :key="cat.value" :value="cat.value">
+                  {{ cat.icon }} {{ currentLang === 'it' ? cat.it : cat.en }}
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-bottom: 12px;">
+            <label>{{ currentLang === 'it' ? 'Operazione *' : 'Operation *' }}</label>
+            <input v-model="agronomicForm.operation_name" type="text" required :placeholder="currentLang === 'it' ? 'es. Concimazione organica, Trinciatura, Potatura...' : 'e.g. Organic fertilization, Mowing, Pruning...'" />
+            <div v-if="agronomicCategoryPresets.length > 0" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;">
+              <button
+                v-for="preset in agronomicCategoryPresets"
+                :key="preset"
+                type="button"
+                @click="agronomicForm.operation_name = preset"
+                style="font-size: 11px; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--border); background: rgba(46,125,50,0.06); color: var(--primary-dark); cursor: pointer;"
+              >
+                + {{ preset }}
+              </button>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ currentLang === 'it' ? 'Appezzamento (opzionale)' : 'Plot (optional)' }}</label>
+              <select v-model="agronomicForm.plot_id" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                <option value="">{{ currentLang === 'it' ? '-- Nessuno / Generico --' : '-- None / Generic --' }}</option>
+                <option v-for="p in plots" :key="p.id" :value="p.id">{{ p.name }} ({{ p.area_hectares }} ha)</option>
+              </select>
+            </div>
+            <div>
+              <label>{{ currentLang === 'it' ? 'Operatore (opzionale)' : 'Operator (optional)' }}</label>
+              <select v-model="agronomicForm.operator_id" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                <option value="">{{ currentLang === 'it' ? '-- Nessuno --' : '-- None --' }}</option>
+                <option v-for="op in operators" :key="op.id" :value="op.id">{{ op.name }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Campi per Concimazione / Irrigazione / Semina -->
+          <div v-if="['fertilization', 'irrigation', 'sowing'].includes(agronomicForm.category)" style="border-top: 1px dashed var(--border); padding-top: 12px; margin-bottom: 12px;">
+            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin-bottom: 10px;">
+              <div v-if="agronomicForm.category !== 'irrigation'">
+                <label>{{ agronomicForm.category === 'fertilization' ? (currentLang === 'it' ? 'Concime / Ammendante' : 'Fertilizer') : (currentLang === 'it' ? 'Seme / Materiale' : 'Seed / Material') }}</label>
+                <input v-model="agronomicForm.product_or_material" type="text" :placeholder="agronomicForm.category === 'fertilization' ? 'es. Stallatico, NPK 20-10-10' : 'es. Favino da sovescio'" />
+              </div>
+              <div :style="{ gridColumn: agronomicForm.category === 'irrigation' ? '1 / 3' : 'auto' }">
+                <label>{{ agronomicForm.category === 'irrigation' ? (currentLang === 'it' ? 'Volume Acqua' : 'Water Volume') : (currentLang === 'it' ? 'Quantità' : 'Quantity') }}</label>
+                <input v-model.number="agronomicForm.quantity" type="number" step="0.01" min="0" />
+              </div>
+              <div>
+                <label>{{ currentLang === 'it' ? 'Unità' : 'Unit' }}</label>
+                <select v-model="agronomicForm.unit" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                  <option value="kg">kg</option>
+                  <option value="quintali">quintali</option>
+                  <option value="tonnellate">tonnellate</option>
+                  <option value="lt">litri</option>
+                  <option value="m3">m³</option>
+                </select>
+              </div>
+            </div>
+
+            <div v-if="agronomicForm.category === 'fertilization'" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <div style="width: 160px;">
+                <label>{{ currentLang === 'it' ? 'Titolo Azoto (% N)' : 'Nitrogen (% N)' }}</label>
+                <input v-model.number="agronomicForm.nitrogen_pct" type="number" step="0.1" min="0" max="100" placeholder="es. 20" />
+              </div>
+              <div v-if="agronomicModalNitrogenPreview" style="margin-top: 16px; font-size: 13px;">
+                <span class="badge badge-success">
+                  {{ agronomicModalNitrogenPreview.totalKg }} kg N
+                  <span v-if="agronomicModalNitrogenPreview.perHa"> ({{ agronomicModalNitrogenPreview.perHa }} kg N/ha)</span>
+                </span>
+                <span v-if="agronomicModalNitrogenPreview.isZvn" class="badge badge-warning" style="margin-left: 6px;">
+                  ZVN
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mezzo & Ore (utile per Lavorazioni, Potature, Irrigazioni, Semine) -->
+          <div v-if="agronomicForm.category !== 'observation'" style="border-top: 1px dashed var(--border); padding-top: 12px; margin-bottom: 12px;">
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
+              <div>
+                <label>{{ currentLang === 'it' ? 'Trattore (opzionale)' : 'Tractor (optional)' }}</label>
+                <select v-model="agronomicForm.tractor_id" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                  <option value="">{{ currentLang === 'it' ? '-- Nessuno --' : '-- None --' }}</option>
+                  <option v-for="tr in tractors" :key="tr.id" :value="tr.id">{{ tr.brand }} {{ tr.model }} ({{ tr.working_hours || 0 }} h)</option>
+                </select>
+              </div>
+              <div>
+                <label>{{ currentLang === 'it' ? 'Ore Lavorate' : 'Hours' }}</label>
+                <input v-model.number="agronomicForm.duration_hours" type="number" step="0.5" min="0" placeholder="es. 2.5" />
+              </div>
+            </div>
+            <div v-if="!editingAgronomicId && agronomicForm.tractor_id && agronomicForm.duration_hours > 0" style="display: flex; align-items: center; gap: 8px; margin-top: 8px;">
+              <input type="checkbox" id="update-tractor-hours-cb" v-model="agronomicForm.update_tractor_hours" style="width: auto; margin: 0; cursor: pointer;" />
+              <label for="update-tractor-hours-cb" style="margin: 0; font-size: 13px; cursor: pointer; color: var(--primary-dark);">
+                {{ currentLang === 'it' ? 'Aggiorna automaticamente il contaore del trattore' : 'Automatically add hours to tractor working hours' }}
+              </label>
+            </div>
+          </div>
+
+          <div style="margin-bottom: 16px;">
+            <label>{{ t('fieldNotes') || 'Note' }}</label>
+            <textarea v-model="agronomicForm.notes" rows="2" style="width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; outline: none; background: white; resize: vertical;"></textarea>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 12px;">
+            <button type="button" @click="showAgronomicModal = false" class="btn-secondary">{{ t('btnCancel') }}</button>
+            <button type="submit" class="btn-primary">{{ t('btnSave') }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <!-- MODAL: ADD / EDIT HARVEST -->
     <Dialog v-model:open="showHarvestModal">

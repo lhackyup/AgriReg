@@ -263,3 +263,22 @@ type Harvest struct {
 	Notes                  string    `json:"notes,omitempty"`
 	CreatedAt              time.Time `json:"created_at"`
 }
+
+type AgronomicLog struct {
+	ID                 string    `json:"id"`
+	FarmID             string    `json:"farm_id"`
+	PlotID             string    `json:"plot_id,omitempty"`
+	OperatorID         string    `json:"operator_id,omitempty"`
+	TractorID          string    `json:"tractor_id,omitempty"`
+	LogDate            string    `json:"log_date"` // YYYY-MM-DD
+	Category           string    `json:"category"` // fertilization, tillage, pruning, irrigation, sowing, observation
+	OperationName      string    `json:"operation_name"`
+	ProductOrMaterial  string    `json:"product_or_material,omitempty"`
+	Quantity           float64   `json:"quantity,omitempty"`
+	Unit               string    `json:"unit,omitempty"`
+	NitrogenPct        float64   `json:"nitrogen_pct,omitempty"`
+	DurationHours      float64   `json:"duration_hours,omitempty"`
+	UpdateTractorHours bool      `json:"update_tractor_hours,omitempty"`
+	Notes              string    `json:"notes,omitempty"`
+	CreatedAt          time.Time `json:"created_at"`
+}

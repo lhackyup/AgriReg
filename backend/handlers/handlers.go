@@ -3495,4 +3495,178 @@ func HandleHarvests(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func HandleAgronomicLogs(w http.ResponseWriter, r *http.Request) {
+	db := database.DB
+	switch r.Method {
+	case http.MethodGet:
+		farmID := r.URL.Query().Get("farm_id")
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator", "read_only"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		var rows *sql.Rows
+		baseSelect := `SELECT id, farm_id, plot_id, operator_id, tractor_id, log_date, category, operation_name, product_or_material, quantity, unit, nitrogen_pct, duration_hours, notes, created_at FROM agronomic_logs`
+		if farmID != "" {
+			rows, err = db.Query(baseSelect+" WHERE farm_id = $1 ORDER BY log_date DESC, created_at DESC", farmID)
+		} else {
+			rows, err = db.Query(baseSelect + " ORDER BY log_date DESC, created_at DESC")
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		defer rows.Close()
+
+		logs := []models.AgronomicLog{}
+		for rows.Next() {
+			var a models.AgronomicLog
+			var lDate time.Time
+			var plotID, opID, trID, prod, unit, notes sql.NullString
+			var qty, nPct, dur sql.NullFloat64
+			err := rows.Scan(
+				&a.ID, &a.FarmID, &plotID, &opID, &trID, &lDate, &a.Category, &a.OperationName,
+				&prod, &qty, &unit, &nPct, &dur, &notes, &a.CreatedAt,
+			)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			a.LogDate = lDate.Format("2006-01-02")
+			a.PlotID = plotID.String
+			a.OperatorID = opID.String
+			a.TractorID = trID.String
+			a.ProductOrMaterial = prod.String
+			if qty.Valid {
+				a.Quantity = qty.Float64
+			}
+			a.Unit = unit.String
+			if nPct.Valid {
+				a.NitrogenPct = nPct.Float64
+			}
+			if dur.Valid {
+				a.DurationHours = dur.Float64
+			}
+			a.Notes = notes.String
+			logs = append(logs, a)
+		}
+		writeJSON(w, http.StatusOK, logs)
+
+	case http.MethodPost:
+		var a models.AgronomicLog
+		if err := json.NewDecoder(r.Body).Decode(&a); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+		if a.FarmID == "" || a.LogDate == "" || strings.TrimSpace(a.Category) == "" || strings.TrimSpace(a.OperationName) == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory agronomic log fields")
+			return
+		}
+
+		_, err := checkFarmAccess(r, a.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		lDate, err := time.Parse("2006-01-02", a.LogDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid log date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		err = db.QueryRow(`
+			INSERT INTO agronomic_logs (farm_id, plot_id, operator_id, tractor_id, log_date, category, operation_name, product_or_material, quantity, unit, nitrogen_pct, duration_hours, notes)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			RETURNING id, created_at
+		`, a.FarmID, nullableUUID(a.PlotID), nullableUUID(a.OperatorID), nullableUUID(a.TractorID), lDate, strings.TrimSpace(a.Category), strings.TrimSpace(a.OperationName), a.ProductOrMaterial, a.Quantity, a.Unit, a.NitrogenPct, a.DurationHours, a.Notes).Scan(&a.ID, &a.CreatedAt)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+
+		if a.UpdateTractorHours && strings.TrimSpace(a.TractorID) != "" && a.DurationHours > 0 {
+			_, _ = db.Exec("UPDATE tractors SET working_hours = COALESCE(working_hours, 0) + $1 WHERE id = $2 AND farm_id = $3", a.DurationHours, a.TractorID, a.FarmID)
+		}
+
+		writeJSON(w, http.StatusCreated, a)
+
+	case http.MethodPut:
+		var a models.AgronomicLog
+		if err := json.NewDecoder(r.Body).Decode(&a); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+		if a.ID == "" || a.FarmID == "" || a.LogDate == "" || strings.TrimSpace(a.Category) == "" || strings.TrimSpace(a.OperationName) == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory agronomic log fields")
+			return
+		}
+
+		_, err := checkFarmAccess(r, a.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		lDate, err := time.Parse("2006-01-02", a.LogDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid log date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		_, err = db.Exec(`
+			UPDATE agronomic_logs
+			SET plot_id = $1, operator_id = $2, tractor_id = $3, log_date = $4, category = $5, operation_name = $6,
+			    product_or_material = $7, quantity = $8, unit = $9, nitrogen_pct = $10, duration_hours = $11, notes = $12
+			WHERE id = $13 AND farm_id = $14
+		`, nullableUUID(a.PlotID), nullableUUID(a.OperatorID), nullableUUID(a.TractorID), lDate, strings.TrimSpace(a.Category), strings.TrimSpace(a.OperationName), a.ProductOrMaterial, a.Quantity, a.Unit, a.NitrogenPct, a.DurationHours, a.Notes, a.ID, a.FarmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, a)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		farmID := r.URL.Query().Get("farm_id")
+		if id == "" || farmID == "" {
+			writeError(w, http.StatusBadRequest, "Missing id or farm_id parameter")
+			return
+		}
+
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		_, err = db.Exec("DELETE FROM agronomic_logs WHERE id = $1 AND farm_id = $2", id, farmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
 
