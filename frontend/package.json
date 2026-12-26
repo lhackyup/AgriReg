@@ -9,10 +9,18 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "html5-qrcode": "^2.3.8",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
-    "vue": "^3.5.39"
+    "lucide-vue-next": "^1.0.0",
+    "reka-ui": "^2.13.1",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.39",
+    "vue-sonner": "^2.1.0"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.7",

@@ -245,3 +245,21 @@ type SianImport struct {
 	PdfFilePath         string    `json:"pdf_file_path"`
 	CreatedAt           time.Time `json:"created_at"`
 }
+
+type Harvest struct {
+	ID                     string    `json:"id"`
+	FarmID                 string    `json:"farm_id"`
+	PlotID                 string    `json:"plot_id,omitempty"`
+	PlotCropID             string    `json:"plot_crop_id,omitempty"`
+	HarvestDate            string    `json:"harvest_date"` // YYYY-MM-DD
+	CropName               string    `json:"crop_name"`
+	RawQuantity            float64   `json:"raw_quantity"`
+	RawUnit                string    `json:"raw_unit"`
+	TransformedProduct     string    `json:"transformed_product,omitempty"`
+	TransformedQuantity    float64   `json:"transformed_quantity,omitempty"`
+	TransformedUnit        string    `json:"transformed_unit,omitempty"`
+	TransformationLocation string    `json:"transformation_location,omitempty"`
+	LotNumber              string    `json:"lot_number,omitempty"`
+	Notes                  string    `json:"notes,omitempty"`
+	CreatedAt              time.Time `json:"created_at"`
+}

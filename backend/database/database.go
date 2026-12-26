@@ -229,6 +229,30 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to create waste_disposals table: %w", err)
 	}
 
+	// Create harvests table if not exists
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS harvests (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			farm_id UUID NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+			plot_id UUID REFERENCES plots(id) ON DELETE SET NULL,
+			plot_crop_id UUID REFERENCES plot_crops(id) ON DELETE SET NULL,
+			harvest_date DATE NOT NULL,
+			crop_name VARCHAR(255) NOT NULL,
+			raw_quantity NUMERIC(10,2) NOT NULL,
+			raw_unit VARCHAR(20) NOT NULL DEFAULT 'kg',
+			transformed_product VARCHAR(255),
+			transformed_quantity NUMERIC(10,2),
+			transformed_unit VARCHAR(20) DEFAULT 'kg',
+			transformation_location VARCHAR(255),
+			lot_number VARCHAR(100),
+			notes TEXT,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+		)
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create harvests table: %w", err)
+	}
+
 	// Upgrade farms table with SIAN metadata if not exists
 	_, err = db.Exec(`
 		ALTER TABLE farms ADD COLUMN IF NOT EXISTS sian_status VARCHAR(50);
@@ -342,6 +366,7 @@ func ensureIndexes(db *sql.DB) {
 		"CREATE INDEX IF NOT EXISTS idx_treatments_farm_id_date ON treatments(farm_id, treatment_date DESC)",
 		"CREATE INDEX IF NOT EXISTS idx_treatments_plot_id ON treatments(plot_id)",
 		"CREATE INDEX IF NOT EXISTS idx_waste_disposals_farm_id ON waste_disposals(farm_id)",
+		"CREATE INDEX IF NOT EXISTS idx_harvests_farm_id_date ON harvests(farm_id, harvest_date DESC)",
 		"CREATE INDEX IF NOT EXISTS idx_sian_imports_farm_id ON sian_imports(farm_id)",
 		"CREATE INDEX IF NOT EXISTS idx_eppo_codes_eppo_type_sci ON eppo_codes(eppo_type, scientific_name)",
 	}

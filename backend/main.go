@@ -115,6 +115,12 @@ func main() {
 	mux.HandleFunc("PUT /api/v1/waste-disposals", protect(handlers.HandleWasteDisposals))
 	mux.HandleFunc("DELETE /api/v1/waste-disposals", protect(handlers.HandleWasteDisposals))
 
+	// Harvest & Transformation Register (Protected & Licensed)
+	mux.HandleFunc("GET /api/v1/harvests", protect(handlers.HandleHarvests))
+	mux.HandleFunc("POST /api/v1/harvests", protect(handlers.HandleHarvests))
+	mux.HandleFunc("PUT /api/v1/harvests", protect(handlers.HandleHarvests))
+	mux.HandleFunc("DELETE /api/v1/harvests", protect(handlers.HandleHarvests))
+
 	// SIAN/Fascicolo Aziendale Integration (Protected & Licensed)
 	mux.HandleFunc("POST /api/v1/sian/import-pdf", protect(handlers.HandleSIANImportPDF))
 	mux.HandleFunc("POST /api/v1/sian/confirm-sync", protect(handlers.HandleSIANConfirmSync))

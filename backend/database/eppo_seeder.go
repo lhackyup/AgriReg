@@ -27,15 +27,11 @@ func SeedEPPOCodes(db *sql.DB) error {
 	_, _ = db.Exec("ALTER TABLE eppo_codes ADD COLUMN IF NOT EXISTS eppo_type VARCHAR(10) DEFAULT 'PFL' NOT NULL")
 
 
-	// 2. Check if already seeded
-	var count int
-	err = db.QueryRow("SELECT COUNT(*) FROM eppo_codes").Scan(&count)
-	if err == nil && count >= 1000 {
-		log.Printf("EPPO codes table already seeded with %d records", count)
-		return nil
-	}
-
-	log.Println("Seeding 1000+ EPPO codes into database...")
+	// 2. Check if crops are already seeded
+	var cropCount int
+	err = db.QueryRow("SELECT COUNT(*) FROM eppo_codes WHERE eppo_type = 'PFL'").Scan(&cropCount)
+	if err != nil || cropCount < 1000 {
+		log.Println("Seeding 1000+ EPPO crop codes into database...")
 
 	// 3. Define base crops & genera
 	type BaseCrop struct {
@@ -192,10 +188,91 @@ func SeedEPPOCodes(db *sql.DB) error {
 		}
 	}
 
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+
+		log.Printf("Successfully seeded %d EPPO crop codes", len(rows))
+	} else {
+		log.Printf("EPPO crop codes already seeded with %d records", cropCount)
+	}
+
+	// 5. Seed common agricultural pests (PEST) idempotently
+	return seedEPPOPests(db)
+}
+
+func seedEPPOPests(db *sql.DB) error {
+	type pestRow struct {
+		code   string
+		scName string
+		enName string
+		itName string
+	}
+
+	pests := []pestRow{
+		// Vite
+		{"PLASVI", "Plasmopara viticola", "Grapevine downy mildew", "Peronospora della vite"},
+		{"UNCINE", "Erysiphe necator", "Grapevine powdery mildew", "Oidio della vite (Mal bianco)"},
+		{"BOTRCI", "Botrytis cinerea", "Grey mould", "Muffa grigia / Botrite"},
+		{"POLYBO", "Lobesia botrana", "European grapevine moth", "Tignoletta della vite"},
+		{"EUPCAM", "Eupoecilia ambiguella", "Vine moth", "Tignola della vite"},
+		{"SCAPTI", "Scaphoideus titanus", "American grapevine leafhopper", "Cicalina della flavescenza dorata"},
+		{"EMPOVI", "Empoasca vitis", "Grapevine leafhopper", "Cicalina verde della vite"},
+		{"GUIGBI", "Phyllosticta ampelicida", "Black rot of grapevine", "Marciume nero della vite (Black rot)"},
+		{"PLADFI", "Planococcus ficus", "Vine mealybug", "Cocciniglia farinosa della vite"},
+		// Olivo
+		{"DACUOL", "Bactrocera oleae", "Olive fruit fly", "Mosca dell'olivo"},
+		{"PRAYOL", "Prays oleae", "Olive moth", "Tignola dell'olivo"},
+		{"CYCLOL", "Venturia oleaginea", "Olive peacock spot", "Occhio di pavone dell'olivo"},
+		{"SAISOL", "Saissetia oleae", "Mediterranean black scale", "Cocciniglia mezzo grano di pepe"},
+		{"XYLEFA", "Xylella fastidiosa", "Pierce's disease / Olive quick decline", "Xylella / Complesso del disseccamento rapido dell'olivo"},
+		// Fruttiferi (Melo, Pero, Drupacee, Agrumi)
+		{"VENTIN", "Venturia inaequalis", "Apple scab", "Ticchiolatura del melo"},
+		{"VENTPI", "Venturia pyrina", "Pear scab", "Ticchiolatura del pero"},
+		{"CARPPO", "Cydia pomonella", "Codling moth", "Carpocapsa del melo e pero"},
+		{"LASPMO", "Grapholita molesta", "Oriental fruit moth", "Tignola orientale del pesco"},
+		{"TAPHDE", "Taphrina deformans", "Peach leaf curl", "Bolla del pesco"},
+		{"MONILA", "Monilinia laxa", "Brown rot", "Monilia / Marciume bruno delle drupacee"},
+		{"ERWIAM", "Erwinia amylovora", "Fire blight", "Colpo di fuoco batterico"},
+		{"CERTCA", "Ceratitis capitata", "Mediterranean fruit fly", "Mosca mediterranea della frutta"},
+		{"DROSSU", "Drosophila suzukii", "Spotted-wing drosophila", "Moscerino dei piccoli frutti"},
+		{"HALYHA", "Halyomorpha halys", "Brown marmorated stink bug", "Cimice asiatica"},
+		{"PANUUL", "Panonychus ulmi", "European red mite", "Ragnetto rosso dei fruttiferi"},
+		{"TETRUR", "Tetranychus urticae", "Two-spotted spider mite", "Ragnetto rosso comune"},
+		// Orticole e Cereali
+		{"PHYTIN", "Phytophthora infestans", "Late blight", "Peronospora della patata e pomodoro"},
+		{"GNORAB", "Phthorimaea absoluta", "Tomato leafminer", "Tignola del pomodoro (Tuta absoluta)"},
+		{"PUCCRT", "Puccinia triticina", "Wheat leaf rust", "Ruggine bruna del frumento"},
+		{"FUSAGR", "Fusarium graminum", "Fusarium head blight", "Fusariosi dei cereali"},
+	}
+
+	// Always ensure core agricultural pests are present (idempotent single-batch upsert)
+
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	placeholders := make([]string, 0, len(pests))
+	args := make([]interface{}, 0, len(pests)*4)
+	for i, p := range pests {
+		baseIdx := i * 4
+		placeholders = append(placeholders, fmt.Sprintf("($%d, $%d, $%d, $%d, 'PEST')", baseIdx+1, baseIdx+2, baseIdx+3, baseIdx+4))
+		args = append(args, p.code, p.scName, p.enName, p.itName)
+	}
+
+	query := "INSERT INTO eppo_codes (code, scientific_name, english_name, italian_name, eppo_type) VALUES " + // #nosec G202 - placeholders contain only positional parameter indices ($1, $2, ...), values are passed via args
+		strings.Join(placeholders, ", ") +
+		" ON CONFLICT (code) DO NOTHING"
+	if _, err := tx.Exec(query, args...); err != nil {
+		return fmt.Errorf("failed to seed EPPO pest codes: %w", err)
+	}
+
 	if err := tx.Commit(); err != nil {
 		return err
 	}
 
-	log.Printf("Successfully seeded %d EPPO codes", len(rows))
+	log.Printf("Successfully seeded %d EPPO pest codes", len(pests))
 	return nil
 }

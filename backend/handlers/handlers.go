@@ -3310,4 +3310,189 @@ func HandleWasteDisposals(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func nullableUUID(s string) interface{} {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	return s
+}
+
+func HandleHarvests(w http.ResponseWriter, r *http.Request) {
+	db := database.DB
+	switch r.Method {
+	case http.MethodGet:
+		farmID := r.URL.Query().Get("farm_id")
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator", "read_only"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		var rows *sql.Rows
+		baseSelect := `SELECT id, farm_id, plot_id, plot_crop_id, harvest_date, crop_name, raw_quantity, raw_unit, transformed_product, transformed_quantity, transformed_unit, transformation_location, lot_number, notes, created_at FROM harvests`
+		if farmID != "" {
+			rows, err = db.Query(baseSelect+" WHERE farm_id = $1 ORDER BY harvest_date DESC, created_at DESC", farmID)
+		} else {
+			rows, err = db.Query(baseSelect + " ORDER BY harvest_date DESC, created_at DESC")
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		defer rows.Close()
+
+		harvests := []models.Harvest{}
+		for rows.Next() {
+			var h models.Harvest
+			var hDate time.Time
+			var plotID, plotCropID, transProd, transUnit, transLoc, lotNum, notes sql.NullString
+			var transQty sql.NullFloat64
+			err := rows.Scan(
+				&h.ID, &h.FarmID, &plotID, &plotCropID, &hDate, &h.CropName,
+				&h.RawQuantity, &h.RawUnit, &transProd, &transQty, &transUnit,
+				&transLoc, &lotNum, &notes, &h.CreatedAt,
+			)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			h.HarvestDate = hDate.Format("2006-01-02")
+			h.PlotID = plotID.String
+			h.PlotCropID = plotCropID.String
+			h.TransformedProduct = transProd.String
+			if transQty.Valid {
+				h.TransformedQuantity = transQty.Float64
+			}
+			h.TransformedUnit = transUnit.String
+			h.TransformationLocation = transLoc.String
+			h.LotNumber = lotNum.String
+			h.Notes = notes.String
+			harvests = append(harvests, h)
+		}
+		writeJSON(w, http.StatusOK, harvests)
+
+	case http.MethodPost:
+		var h models.Harvest
+		if err := json.NewDecoder(r.Body).Decode(&h); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+		if h.FarmID == "" || h.HarvestDate == "" || strings.TrimSpace(h.CropName) == "" || h.RawQuantity <= 0 {
+			writeError(w, http.StatusBadRequest, "Missing mandatory harvest fields")
+			return
+		}
+		if strings.TrimSpace(h.RawUnit) == "" {
+			h.RawUnit = "kg"
+		}
+		if strings.TrimSpace(h.TransformedUnit) == "" {
+			h.TransformedUnit = "kg"
+		}
+
+		_, err := checkFarmAccess(r, h.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		hDate, err := time.Parse("2006-01-02", h.HarvestDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid harvest date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		err = db.QueryRow(`
+			INSERT INTO harvests (farm_id, plot_id, plot_crop_id, harvest_date, crop_name, raw_quantity, raw_unit, transformed_product, transformed_quantity, transformed_unit, transformation_location, lot_number, notes)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			RETURNING id, created_at
+		`, h.FarmID, nullableUUID(h.PlotID), nullableUUID(h.PlotCropID), hDate, strings.TrimSpace(h.CropName), h.RawQuantity, h.RawUnit, h.TransformedProduct, h.TransformedQuantity, h.TransformedUnit, h.TransformationLocation, h.LotNumber, h.Notes).Scan(&h.ID, &h.CreatedAt)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, h)
+
+	case http.MethodPut:
+		var h models.Harvest
+		if err := json.NewDecoder(r.Body).Decode(&h); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+		if h.ID == "" || h.FarmID == "" || h.HarvestDate == "" || strings.TrimSpace(h.CropName) == "" || h.RawQuantity <= 0 {
+			writeError(w, http.StatusBadRequest, "Missing mandatory harvest fields")
+			return
+		}
+		if strings.TrimSpace(h.RawUnit) == "" {
+			h.RawUnit = "kg"
+		}
+		if strings.TrimSpace(h.TransformedUnit) == "" {
+			h.TransformedUnit = "kg"
+		}
+
+		_, err := checkFarmAccess(r, h.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		hDate, err := time.Parse("2006-01-02", h.HarvestDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid harvest date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		_, err = db.Exec(`
+			UPDATE harvests
+			SET plot_id = $1, plot_crop_id = $2, harvest_date = $3, crop_name = $4, raw_quantity = $5, raw_unit = $6,
+			    transformed_product = $7, transformed_quantity = $8, transformed_unit = $9, transformation_location = $10,
+			    lot_number = $11, notes = $12
+			WHERE id = $13 AND farm_id = $14
+		`, nullableUUID(h.PlotID), nullableUUID(h.PlotCropID), hDate, strings.TrimSpace(h.CropName), h.RawQuantity, h.RawUnit, h.TransformedProduct, h.TransformedQuantity, h.TransformedUnit, h.TransformationLocation, h.LotNumber, h.Notes, h.ID, h.FarmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, h)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		farmID := r.URL.Query().Get("farm_id")
+		if id == "" || farmID == "" {
+			writeError(w, http.StatusBadRequest, "Missing id or farm_id parameter")
+			return
+		}
+
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		_, err = db.Exec("DELETE FROM harvests WHERE id = $1 AND farm_id = $2", id, farmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
 
