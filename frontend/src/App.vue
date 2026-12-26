@@ -911,6 +911,7 @@ const selfRegSuccess = ref('')
 const selfRegError = ref('')
 
 const showMustChangePasswordModal = ref(false)
+const isInitialLoading = ref(true)
 const mcpNewPassword = ref('')
 const mcpConfirmPassword = ref('')
 const mcpError = ref('')
@@ -2077,6 +2078,7 @@ async function login() {
       
       if (data.user.must_change_password) {
         showMustChangePasswordModal.value = true
+        isInitialLoading.value = false
         return
       }
       
@@ -2406,6 +2408,8 @@ async function fetchData() {
   } catch (err) {
     console.error('Fetch error:', err)
     apiError.value = 'Failed to sync with Go backend. Operating in local/offline mode.'
+  } finally {
+    isInitialLoading.value = false
   }
 }
 
@@ -2788,13 +2792,18 @@ onMounted(async () => {
   if (token.value) {
     if (currentUser.value && currentUser.value.must_change_password) {
       showMustChangePasswordModal.value = true
+      isInitialLoading.value = false
     } else {
       await checkLicenseStatus()
       if (licenseValid.value) {
         await fetchData()
         await fetchMasterdataEPPOCodes()
+      } else {
+        isInitialLoading.value = false
       }
     }
+  } else {
+    isInitialLoading.value = false
   }
   
   // Try importing html5-qrcode dynamically
@@ -5891,8 +5900,16 @@ function selectPesticideForMapping(p) {
 
   <!-- 4. Authenticated Application UI -->
   <div v-else class="app-container" style="width: 100%;">
+    <!-- CASE 0: Initial Data Loading -->
+    <div v-if="isInitialLoading && !currentUser?.must_change_password" style="display: flex; align-items: center; justify-content: center; min-height: 100vh; width: 100%; color: white; font-size: 18px; background: radial-gradient(circle at center, #1b4324, #0a1c10);">
+      <div style="text-align: center;">
+        <div style="font-size: 40px; animation: spin 1s linear infinite; margin-bottom: 12px; display: inline-block;">⏳</div>
+        <div style="font-weight: 500;">{{ currentLang === 'it' ? 'Caricamento dati aziendali...' : 'Loading farm data...' }}</div>
+      </div>
+    </div>
+
     <!-- CASE A: Admin must create the first farm -->
-    <div v-if="currentUser && currentUser.role === 'admin' && farms.length === 0" class="setup-farm-container" style="display: flex; align-items: center; justify-content: center; min-height: 100vh; width: 100%; background: radial-gradient(circle at center, #1b4324, #0a1c10); padding: 20px; box-sizing: border-box;">
+    <div v-else-if="!isInitialLoading && !currentUser?.must_change_password && currentUser && currentUser.role === 'admin' && farms.length === 0" class="setup-farm-container" style="display: flex; align-items: center; justify-content: center; min-height: 100vh; width: 100%; background: radial-gradient(circle at center, #1b4324, #0a1c10); padding: 20px; box-sizing: border-box;">
       <div class="glass-panel animated-fade-in" style="width: 100%; max-width: 500px; padding: 32px; color: white;">
         <h2 style="color: var(--secondary); margin-bottom: 12px; text-align: center;">{{ t('setupFirstFarmTitle') }}</h2>
         <p style="font-size: 14px; color: rgba(255,255,255,0.8); margin-bottom: 24px; text-align: center; line-height: 1.5;">
@@ -5945,7 +5962,7 @@ function selectPesticideForMapping(p) {
     </div>
 
     <!-- CASE B: Non-admin user with no farms associated -->
-    <div v-else-if="currentUser && farms.length === 0" class="no-farms-container" style="display: flex; align-items: center; justify-content: center; min-height: 100vh; width: 100%; background: radial-gradient(circle at center, #5c2a2a, #230b0b); padding: 20px; box-sizing: border-box;">
+    <div v-else-if="!isInitialLoading && !currentUser?.must_change_password && currentUser && farms.length === 0" class="no-farms-container" style="display: flex; align-items: center; justify-content: center; min-height: 100vh; width: 100%; background: radial-gradient(circle at center, #5c2a2a, #230b0b); padding: 20px; box-sizing: border-box;">
       <div class="glass-panel animated-fade-in" style="width: 100%; max-width: 450px; padding: 32px; color: white; text-align: center; border-color: rgba(239, 83, 80, 0.4);">
         <svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="#ff8a80" stroke-width="2" style="margin-bottom: 20px; display: inline-block;">
           <circle cx="12" cy="12" r="10"></circle>

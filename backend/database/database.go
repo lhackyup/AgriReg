@@ -18,30 +18,33 @@ var DB *sql.DB
 
 // InitDB initializes the connection to the PostgreSQL database and applies migrations
 func InitDB() (*sql.DB, error) {
-	host := getEnv("DB_HOST", "localhost")
-	port := getEnv("DB_PORT", "5435") // Changed default port to 5435 to match our docker-compose config
-	user := getEnv("DB_USER", "agrireg")
-	password := os.Getenv("DB_PASSWORD")
-	appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
-	if password == "" {
-		if appEnv == "production" {
-			return nil, fmt.Errorf("FATAL SECURITY CONFIGURATION: DB_PASSWORD environment variable is mandatory in production")
+	connStr := strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	if connStr == "" {
+		host := getEnv("DB_HOST", "localhost")
+		port := getEnv("DB_PORT", "5435") // Changed default port to 5435 to match our docker-compose config
+		user := getEnv("DB_USER", "agrireg")
+		password := os.Getenv("DB_PASSWORD")
+		appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+		if password == "" {
+			if appEnv == "production" {
+				return nil, fmt.Errorf("FATAL SECURITY CONFIGURATION: DB_PASSWORD or DATABASE_URL environment variable is mandatory in production")
+			}
+			password = "agrireg_pass" // #nosec G101 - fallback only used in local development mode
 		}
-		password = "agrireg_pass" // #nosec G101 - fallback only used in local development mode
-	}
-	dbname := getEnv("DB_NAME", "agrireg")
+		dbname := getEnv("DB_NAME", "agrireg")
 
-	sslmode := getEnv("DB_SSLMODE", "")
-	if sslmode == "" {
-		if appEnv == "production" {
-			sslmode = "require"
-		} else {
-			sslmode = "disable"
+		sslmode := getEnv("DB_SSLMODE", "")
+		if sslmode == "" {
+			if appEnv == "production" {
+				sslmode = "require"
+			} else {
+				sslmode = "disable"
+			}
 		}
-	}
 
-	connStr := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
-		host, port, user, password, dbname, sslmode)
+		connStr = fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
+			host, port, user, password, dbname, sslmode)
+	}
 
 	var db *sql.DB
 	var err error
@@ -349,12 +352,17 @@ func seedInitialData(db *sql.DB) error {
 			return fmt.Errorf("failed to hash admin password: %w", err)
 		}
 
+		mustChange := isGenerated
+		if appEnv == "development" {
+			mustChange = false
+		}
+
 		err = db.QueryRow(`
 			INSERT INTO users (email, phone_number, password_hash, role, is_verified, must_change_password, is_approved)
-			VALUES ('admin', '+390000000000', $1, 'admin', TRUE, TRUE, TRUE)
+			VALUES ('admin', '+390000000000', $1, 'admin', TRUE, $2, TRUE)
 			ON CONFLICT (email) DO NOTHING
 			RETURNING id
-		`, string(adminHashBytes)).Scan(&adminUserID)
+		`, string(adminHashBytes), mustChange).Scan(&adminUserID)
 		if err != nil {
 			if err == sql.ErrNoRows {
 				_ = db.QueryRow("SELECT id FROM users WHERE email = 'admin'").Scan(&adminUserID)
@@ -371,6 +379,10 @@ func seedInitialData(db *sql.DB) error {
 		}
 	} else if err != nil {
 		return fmt.Errorf("failed to check existing admin user: %w", err)
+	}
+
+	if strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV"))) == "development" {
+		_, _ = db.Exec("UPDATE users SET must_change_password = FALSE WHERE email = 'admin'")
 	}
 
 	// 2. Seed read_only demo user: only in development or if explicitly enabled
@@ -429,16 +441,16 @@ func generateSecureRandomPassword(length int) string {
 }
 
 func seedSampleFarmData(db *sql.DB, adminID string, demoIDs []string) error {
-	var farmCount int
-	err := db.QueryRow("SELECT COUNT(*) FROM farms").Scan(&farmCount)
+	var demoFarmExists bool
+	err := db.QueryRow("SELECT EXISTS(SELECT 1 FROM farms WHERE vat_number = 'IT01234567890')").Scan(&demoFarmExists)
 	if err != nil {
 		return err
 	}
-	if farmCount > 0 {
+	if demoFarmExists {
 		return nil
 	}
 
-	log.Println("Seeding sample showcase farm data for public demonstration...")
+	log.Println("Seeding sample showcase farm data (Azienda Agricola Demo - Le Colline)...")
 
 	// 1. Create sample Farm
 	var farmID string
@@ -517,10 +529,11 @@ func seedSampleFarmData(db *sql.DB, adminID string, demoIDs []string) error {
 	_ = db.QueryRow(`
 		INSERT INTO plots (
 			farm_id, gsaa_code, name, municipality, cadastral_sheet, cadastral_parcel,
-			area_hectares, soil_type, irrigation_type, cultivation_regime, is_nitrate_vulnerable
+			area_hectares, soil_type, irrigation_type, cultivation_regime, is_nitrate_vulnerable, geom
 		) VALUES (
 			$1, 'GSAA-001', 'Vigna Vecchia (Collina Sud)', 'San Gimignano', '14', '235',
-			2.45, 'Argilloso-Calcareo', 'Goccia', 'Biologico', FALSE
+			2.45, 'Argilloso-Calcareo', 'Goccia', 'Biologico', FALSE,
+			ST_GeomFromText('POLYGON((11.0425 43.4680, 11.0450 43.4680, 11.0450 43.4700, 11.0425 43.4700, 11.0425 43.4680))', 4326)
 		) RETURNING id
 	`, farmID).Scan(&plot1ID)
 
