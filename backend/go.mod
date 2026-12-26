@@ -9,7 +9,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.107.1
 	github.com/dslipak/pdf v0.0.2
 	github.com/golang-jwt/jwt/v5 v5.3.1
-	github.com/lib/pq v1.12.3
+	github.com/jackc/pgx/v5 v5.14.0
 	golang.org/x/crypto v0.58.1-0.20261009181718-2f1f834330b2
 )
 
@@ -28,4 +28,9 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.38.5 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sts v1.45.5 // indirect
 	github.com/aws/smithy-go v1.27.7 // indirect
+	github.com/jackc/pgpassfile v1.0.0 // indirect
+	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
+	github.com/jackc/puddle/v2 v2.2.4 // indirect
+	golang.org/x/sync v0.24.0 // indirect
+	golang.org/x/text v0.43.0 // indirect
 )

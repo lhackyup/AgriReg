@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	_ "github.com/lib/pq"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -46,17 +46,20 @@ func InitDB() (*sql.DB, error) {
 			host, port, user, password, dbname, sslmode)
 	}
 
+	connStr = withSimpleProtocol(connStr)
+
 	var db *sql.DB
 	var err error
 
 	// Retry connection because the DB container might take a few seconds to start
 	for i := 0; i < 10; i++ {
-		db, err = sql.Open("postgres", connStr)
+		db, err = sql.Open("pgx", connStr)
 		if err == nil {
 			err = db.Ping()
 			if err == nil {
 				break
 			}
+			_ = db.Close()
 		}
 		log.Printf("Waiting for database connection (attempt %d/10)... error: %v", i+1, err)
 		time.Sleep(2 * time.Second)
@@ -65,6 +68,12 @@ func InitDB() (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
 	}
+
+	// Tune connection pool for remote PostgreSQL (e.g. Neon) to avoid repeated TLS/TCP handshakes
+	db.SetMaxOpenConns(10)
+	db.SetMaxIdleConns(10)
+	db.SetConnMaxLifetime(30 * time.Minute)
+	db.SetConnMaxIdleTime(5 * time.Minute)
 
 	log.Println("Database connection established successfully")
 	DB = db
@@ -301,7 +310,60 @@ func InitDB() (*sql.DB, error) {
 		log.Printf("Warning: failed to seed EPPO codes: %v", err)
 	}
 
+	// Ensure performance indexes exist (runs after SeedEPPOCodes so eppo_codes table exists)
+	ensureIndexes(db)
+
 	return db, nil
+}
+
+// withSimpleProtocol ensures default_query_exec_mode=simple_protocol is set so pgx works
+// seamlessly with both direct PostgreSQL and transaction-mode poolers (e.g. Neon PgBouncer).
+func withSimpleProtocol(connStr string) string {
+	if strings.Contains(connStr, "default_query_exec_mode") {
+		return connStr
+	}
+	if strings.HasPrefix(connStr, "postgres://") || strings.HasPrefix(connStr, "postgresql://") {
+		if strings.Contains(connStr, "?") {
+			return connStr + "&default_query_exec_mode=simple_protocol"
+		}
+		return connStr + "?default_query_exec_mode=simple_protocol"
+	}
+	return connStr + " default_query_exec_mode=simple_protocol"
+}
+
+func ensureIndexes(db *sql.DB) {
+	indexes := []string{
+		"CREATE INDEX IF NOT EXISTS idx_operators_farm_id ON operators(farm_id)",
+		"CREATE INDEX IF NOT EXISTS idx_sprayers_farm_id ON sprayers(farm_id)",
+		"CREATE INDEX IF NOT EXISTS idx_tractors_farm_id ON tractors(farm_id)",
+		"CREATE INDEX IF NOT EXISTS idx_plots_farm_id ON plots(farm_id)",
+		"CREATE INDEX IF NOT EXISTS idx_plot_crops_plot_id_status ON plot_crops(plot_id, status)",
+		"CREATE INDEX IF NOT EXISTS idx_purchases_farm_id ON purchases(farm_id)",
+		"CREATE INDEX IF NOT EXISTS idx_treatments_farm_id_date ON treatments(farm_id, treatment_date DESC)",
+		"CREATE INDEX IF NOT EXISTS idx_treatments_plot_id ON treatments(plot_id)",
+		"CREATE INDEX IF NOT EXISTS idx_waste_disposals_farm_id ON waste_disposals(farm_id)",
+		"CREATE INDEX IF NOT EXISTS idx_sian_imports_farm_id ON sian_imports(farm_id)",
+		"CREATE INDEX IF NOT EXISTS idx_eppo_codes_eppo_type_sci ON eppo_codes(eppo_type, scientific_name)",
+	}
+	for _, stmt := range indexes {
+		if _, err := db.Exec(stmt); err != nil {
+			log.Printf("Warning: failed to create index (%s): %v", stmt, err)
+		}
+	}
+
+	// Best-effort trigram indexes for ILIKE '%...%' autocomplete queries
+	if _, err := db.Exec("CREATE EXTENSION IF NOT EXISTS pg_trgm"); err == nil {
+		trgmIndexes := []string{
+			"CREATE INDEX IF NOT EXISTS idx_eppo_codes_sci_trgm ON eppo_codes USING gin (scientific_name gin_trgm_ops)",
+			"CREATE INDEX IF NOT EXISTS idx_eppo_codes_it_trgm ON eppo_codes USING gin (italian_name gin_trgm_ops)",
+			"CREATE INDEX IF NOT EXISTS idx_pesticides_name_trgm ON pesticides USING gin (commercial_name gin_trgm_ops)",
+		}
+		for _, stmt := range trgmIndexes {
+			if _, err := db.Exec(stmt); err != nil {
+				log.Printf("Warning: failed to create trigram index (%s): %v", stmt, err)
+			}
+		}
+	}
 }
 
 func getEnv(key, fallback string) string {

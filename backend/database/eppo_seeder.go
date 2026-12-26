@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"strings"
 )
 
 // SeedEPPOCodes creates the eppo_codes table and seeds it with 1000+ records
@@ -130,56 +131,71 @@ func SeedEPPOCodes(db *sql.DB) error {
 		{"R", "var. locale", "Varietà Locale", "Local landrace"},
 	}
 
+	type eppoRow struct {
+		code   string
+		scName string
+		enName string
+		itName string
+	}
+
+	rows := make([]eppoRow, 0, len(bases)*len(variations))
+	for _, base := range bases {
+		for _, v := range variations {
+			scName := base.Genus
+			if v.SubName != "" {
+				scName = fmt.Sprintf("%s %s", base.Genus, v.SubName)
+			}
+			itName := base.CommonIt
+			if v.NameIt != "" {
+				itName = fmt.Sprintf("%s (%s)", base.CommonIt, v.NameIt)
+			}
+			enName := base.CommonEn
+			if v.NameEn != "" {
+				enName = fmt.Sprintf("%s (%s)", base.CommonEn, v.NameEn)
+			}
+			rows = append(rows, eppoRow{
+				code:   base.CodePrefix + v.Suffix,
+				scName: scName,
+				enName: enName,
+				itName: itName,
+			})
+		}
+	}
+
 	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 
-	stmt, err := tx.Prepare(`
-		INSERT INTO eppo_codes (code, scientific_name, english_name, italian_name, eppo_type)
-		VALUES ($1, $2, $3, $4, 'PFL')
-		ON CONFLICT (code) DO NOTHING
-	`)
-	if err != nil {
-		return err
-	}
-	defer stmt.Close()
+	const batchSize = 500
+	for start := 0; start < len(rows); start += batchSize {
+		end := start + batchSize
+		if end > len(rows) {
+			end = len(rows)
+		}
+		batch := rows[start:end]
 
-	inserted := 0
-	for _, base := range bases {
-		for _, v := range variations {
-			code := base.CodePrefix + v.Suffix
-			
-			// Compute descriptions
-			scName := base.Genus
-			if v.SubName != "" {
-				scName = fmt.Sprintf("%s %s", base.Genus, v.SubName)
-			}
-			
-			itName := base.CommonIt
-			if v.NameIt != "" {
-				itName = fmt.Sprintf("%s (%s)", base.CommonIt, v.NameIt)
-			}
-			
-			enName := base.CommonEn
-			if v.NameEn != "" {
-				enName = fmt.Sprintf("%s (%s)", base.CommonEn, v.NameEn)
-			}
+		placeholders := make([]string, 0, len(batch))
+		args := make([]interface{}, 0, len(batch)*4)
+		for i, r := range batch {
+			baseIdx := i * 4
+			placeholders = append(placeholders, fmt.Sprintf("($%d, $%d, $%d, $%d, 'PFL')", baseIdx+1, baseIdx+2, baseIdx+3, baseIdx+4))
+			args = append(args, r.code, r.scName, r.enName, r.itName)
+		}
 
-			_, err = stmt.Exec(code, scName, enName, itName)
-			if err != nil {
-				return fmt.Errorf("failed to insert EPPO code: %w", err)
-			}
-			inserted++
+		query := "INSERT INTO eppo_codes (code, scientific_name, english_name, italian_name, eppo_type) VALUES " +
+			strings.Join(placeholders, ", ") +
+			" ON CONFLICT (code) DO NOTHING"
+		if _, err := tx.Exec(query, args...); err != nil {
+			return fmt.Errorf("failed to batch insert EPPO codes: %w", err)
 		}
 	}
 
-	err = tx.Commit()
-	if err != nil {
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 
-	log.Printf("Successfully seeded %d EPPO codes", inserted)
+	log.Printf("Successfully seeded %d EPPO codes", len(rows))
 	return nil
 }
