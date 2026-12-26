@@ -89,16 +89,26 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 		var err error
 
 		if authUser.Role == "admin" {
-			// Admin gets all users
-			rows, err = db.Query("SELECT id, email, phone_number, role, created_at, is_verified, is_approved FROM users ORDER BY email ASC")
+			// Admin gets all users with aggregated farm IDs (avoids N+1 queries)
+			rows, err = db.Query(`
+				SELECT u.id, u.email, u.phone_number, u.role, u.created_at, u.is_verified, u.is_approved,
+				       COALESCE(string_agg(DISTINCT uf.farm_id::text, ','), '')
+				FROM users u
+				LEFT JOIN user_farms uf ON u.id = uf.user_id
+				GROUP BY u.id, u.email, u.phone_number, u.role, u.created_at, u.is_verified, u.is_approved
+				ORDER BY u.email ASC
+			`)
 		} else {
 			// Owner gets only operator and read_only users associated with their managed farms
 			rows, err = db.Query(`
-				SELECT DISTINCT u.id, u.email, u.phone_number, u.role, u.created_at, u.is_verified, u.is_approved 
+				SELECT u.id, u.email, u.phone_number, u.role, u.created_at, u.is_verified, u.is_approved,
+				       COALESCE(string_agg(DISTINCT uf2.farm_id::text, ','), '')
 				FROM users u
 				JOIN user_farms uf ON u.id = uf.user_id
+				LEFT JOIN user_farms uf2 ON u.id = uf2.user_id
 				WHERE u.role IN ('operator', 'read_only')
 				  AND uf.farm_id IN (SELECT farm_id FROM user_farms WHERE user_id = $1)
+				GROUP BY u.id, u.email, u.phone_number, u.role, u.created_at, u.is_verified, u.is_approved
 				ORDER BY u.email ASC
 			`, authUser.UserID)
 		}
@@ -111,28 +121,20 @@ func HandleUsers(w http.ResponseWriter, r *http.Request) {
 
 		for rows.Next() {
 			var u UserResponse
-			if err := rows.Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt, &u.IsVerified, &u.IsApproved); err != nil {
+			var farmIDsCSV string
+			if err := rows.Scan(&u.ID, &u.Email, &u.PhoneNumber, &u.Role, &u.CreatedAt, &u.IsVerified, &u.IsApproved, &farmIDsCSV); err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
 
-			// Query farm associations for this user
-			farmRows, err := db.Query("SELECT farm_id FROM user_farms WHERE user_id = $1", u.ID)
-			if err != nil {
-				writeError(w, http.StatusInternalServerError, err.Error())
-				return
-			}
 			u.FarmIDs = []string{}
-			for farmRows.Next() {
-				var fID string
-				if err := farmRows.Scan(&fID); err == nil {
-					// Owner only sees associations with their managed farms
-					if authUser.Role == "admin" || managedFarms[fID] {
+			if farmIDsCSV != "" {
+				for _, fID := range strings.Split(farmIDsCSV, ",") {
+					if fID != "" && (authUser.Role == "admin" || managedFarms[fID]) {
 						u.FarmIDs = append(u.FarmIDs, fID)
 					}
 				}
 			}
-			_ = farmRows.Close()
 
 			users = append(users, u)
 		}

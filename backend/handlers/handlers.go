@@ -1504,9 +1504,10 @@ func HandlePlotCrops(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		// Retrieve farm_id to verify access
+		// Retrieve farm_id and area_hectares in a single query
 		var farmID string
-		err := db.QueryRow("SELECT farm_id FROM plots WHERE id = $1", c.PlotID).Scan(&farmID)
+		var totalArea float64
+		err := db.QueryRow("SELECT farm_id, area_hectares FROM plots WHERE id = $1", c.PlotID).Scan(&farmID, &totalArea)
 		if err != nil {
 			if err == sql.ErrNoRows {
 				writeError(w, http.StatusNotFound, "Plot not found")
@@ -1527,13 +1528,6 @@ func HandlePlotCrops(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Check area constraint: sum of active crops + new crop area <= total plot area
-		var totalArea float64
-		err = db.QueryRow("SELECT area_hectares FROM plots WHERE id = $1", c.PlotID).Scan(&totalArea)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-
 		var activeCropsArea float64
 		err = db.QueryRow("SELECT COALESCE(SUM(area_hectares), 0) FROM plot_crops WHERE plot_id = $1 AND status = 'active'", c.PlotID).Scan(&activeCropsArea)
 		if err != nil {
@@ -1594,9 +1588,10 @@ func HandlePlotCrops(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		// Retrieve farm_id to verify access
+		// Retrieve farm_id and area_hectares in a single query
 		var farmID string
-		err := db.QueryRow("SELECT farm_id FROM plots WHERE id = $1", c.PlotID).Scan(&farmID)
+		var totalArea float64
+		err := db.QueryRow("SELECT farm_id, area_hectares FROM plots WHERE id = $1", c.PlotID).Scan(&farmID, &totalArea)
 		if err != nil {
 			if err == sql.ErrNoRows {
 				writeError(w, http.StatusNotFound, "Plot not found")
@@ -1617,13 +1612,6 @@ func HandlePlotCrops(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Check area constraint: sum of other active crops + updated crop area <= total plot area
-		var totalArea float64
-		err = db.QueryRow("SELECT area_hectares FROM plots WHERE id = $1", c.PlotID).Scan(&totalArea)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-
 		if c.Status == "active" {
 			var otherActiveArea float64
 			err = db.QueryRow("SELECT COALESCE(SUM(area_hectares), 0) FROM plot_crops WHERE plot_id = $1 AND status = 'active' AND id != $2", c.PlotID, c.ID).Scan(&otherActiveArea)
@@ -2550,9 +2538,10 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 
 		// --- COMPLIANCE VALIDATIONS ---
 
-		// 1. Check if pesticide is revoked/banned as of treatment date
+		// 1. Check if pesticide is revoked/banned and fetch safety_interval_days in a single query
 		var revocationDate sql.NullTime
-		err = db.QueryRow("SELECT revocation_date FROM pesticides WHERE registration_number = $1", t.RegistrationNumber).Scan(&revocationDate)
+		var safetyIntervalDays int
+		err = db.QueryRow("SELECT revocation_date, safety_interval_days FROM pesticides WHERE registration_number = $1", t.RegistrationNumber).Scan(&revocationDate, &safetyIntervalDays)
 		if err == sql.ErrNoRows {
 			writeError(w, http.StatusBadRequest, "Pesticide not found in reference database")
 			return
@@ -2645,10 +2634,6 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		// Fetch safety interval to populate safe harvest date in response
-		var safetyIntervalDays int
-		_ = db.QueryRow("SELECT safety_interval_days FROM pesticides WHERE registration_number = $1", t.RegistrationNumber).Scan(&safetyIntervalDays)
-		
 		t.SafeHarvestDate = treatDate.AddDate(0, 0, safetyIntervalDays).Format("2006-01-02")
 		
 		writeJSON(w, http.StatusCreated, t)
@@ -2932,9 +2917,10 @@ func HandleTreatmentByID(w http.ResponseWriter, r *http.Request) {
 
 		// --- COMPLIANCE VALIDATIONS ---
 
-		// 1. Check if pesticide is revoked/banned as of treatment date
+		// 1. Check if pesticide is revoked/banned and fetch safety_interval_days in a single query
 		var revocationDate sql.NullTime
-		err = db.QueryRow("SELECT revocation_date FROM pesticides WHERE registration_number = $1", t.RegistrationNumber).Scan(&revocationDate)
+		var safetyIntervalDays int
+		err = db.QueryRow("SELECT revocation_date, safety_interval_days FROM pesticides WHERE registration_number = $1", t.RegistrationNumber).Scan(&revocationDate, &safetyIntervalDays)
 		if err == sql.ErrNoRows {
 			writeError(w, http.StatusBadRequest, "Pesticide not found in reference database")
 			return
