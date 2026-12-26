@@ -5981,58 +5981,79 @@ function selectPesticideForMapping(p) {
 
     <!-- CASE C: Normal application layout -->
     <template v-else>
+      <!-- Full-width Top Horizontal Navbar -->
+      <header class="top-navbar">
+        <div class="top-navbar-left">
+          <button class="top-hamburger-btn" @click="isSidebarOpen = !isSidebarOpen" aria-label="Menu">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div class="top-navbar-brand">
+            <svg viewBox="0 0 40 40" width="32" height="32" style="color: var(--secondary); fill: none; flex-shrink: 0;">
+              <circle cx="20" cy="15" r="8" fill="#DCFCE7" opacity="0.25" />
+              <path d="M 28,12 C 28,12 34,10 32,4 C 32,4 26,6 28,12 Z" fill="#86EFAC" />
+              <path d="M 8,24 L 20,24 L 20,16 L 32,16 L 32,24 L 34,24" stroke="white" stroke-width="2" stroke-linecap="round" />
+              <path d="M 20,16 L 24,8 L 30,8 L 32,16" stroke="white" stroke-width="2" stroke-linecap="round" />
+              <circle cx="28" cy="28" r="7" stroke="white" stroke-width="2" fill="#14532D" />
+              <circle cx="28" cy="28" r="2" fill="white" />
+              <circle cx="12" cy="29" r="4" stroke="white" stroke-width="2" fill="#14532D" />
+              <circle cx="12" cy="29" r="1.5" fill="white" />
+              <line x1="14" y1="24" x2="14" y2="14" stroke="white" stroke-width="2" />
+            </svg>
+            <span class="logo-text" style="font-size: 20px;">{{ t('appName') }}</span>
+          </div>
+        </div>
+
+        <!-- Farm Selector -->
+        <div class="top-navbar-farm">
+          <select v-model="selectedFarmId" @change="fetchData(); isSidebarOpen = false" class="top-farm-select" :aria-label="t('selectFarm')">
+            <option v-for="f in farms" :key="f.id" :value="f.id" style="color: black;">
+              {{ f.company_name }}
+            </option>
+          </select>
+          <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="showFarmModal = true; isSidebarOpen = false" class="top-add-farm-btn">
+            + {{ t('addNewFarm') }}
+          </button>
+        </div>
+
+        <!-- Right Controls: Language, Status, User, Logout -->
+        <div class="top-navbar-right">
+          <div class="top-lang-switch">
+            <button @click="changeLanguage('it')" class="top-lang-btn" :class="{ active: currentLang === 'it' }">🇮🇹 IT</button>
+            <button @click="changeLanguage('en')" class="top-lang-btn" :class="{ active: currentLang === 'en' }">🇬🇧 EN</button>
+          </div>
+
+          <div class="top-status-pill" :class="isOnline ? 'badge-success' : 'badge-danger'">
+            {{ isOnline ? '🟢 ' + t('connected') : '🔴 ' + t('workingOffline') }}
+          </div>
+
+          <div v-if="currentUser" class="top-user-chip">
+            <span>👤</span>
+            <span class="top-user-email">{{ currentUser.email }}</span>
+            <span class="top-user-role">({{ currentUser.role }})</span>
+          </div>
+
+          <button v-if="currentUser" @click="logout(); isSidebarOpen = false" class="top-logout-btn">
+            ↩️ {{ t('btnLogout') }}
+          </button>
+        </div>
+      </header>
+
       <!-- Mobile overlay for sidebar -->
       <div v-if="isSidebarOpen" class="sidebar-overlay" @click="isSidebarOpen = false"></div>
 
     <!-- Sidebar Navigation -->
     <div class="sidebar" :class="{ 'sidebar-open': isSidebarOpen }">
-      <div class="logo-container">
-        <!-- Styled Tractor Logo Vector SVG -->
-        <svg viewBox="0 0 40 40" width="40" height="40" style="color: var(--secondary); fill: none;">
-          <circle cx="20" cy="15" r="8" fill="#FFF9C4" opacity="0.3" />
-          <path d="M 28,12 C 28,12 34,10 32,4 C 32,4 26,6 28,12 Z" fill="#81C784" />
-          <path d="M 8,24 L 20,24 L 20,16 L 32,16 L 32,24 L 34,24" stroke="white" stroke-width="2" stroke-linecap="round" />
-          <path d="M 20,16 L 24,8 L 30,8 L 32,16" stroke="white" stroke-width="2" stroke-linecap="round" />
-          <circle cx="28" cy="28" r="7" stroke="white" stroke-width="2" fill="#2A5C37" />
-          <circle cx="28" cy="28" r="2" fill="white" />
-          <circle cx="12" cy="29" r="4" stroke="white" stroke-width="2" fill="#2A5C37" />
-          <circle cx="12" cy="29" r="1.5" fill="white" />
-          <line x1="14" y1="24" x2="14" y2="14" stroke="white" stroke-width="2" />
-        </svg>
-        <span class="logo-text">{{ t('appName') }}</span>
-      </div>
-
-      <!-- Language Selector -->
-      <div style="display: flex; gap: 8px; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1)">
-        <button @click="changeLanguage('it')" :style="{ color: currentLang === 'it' ? 'var(--secondary)' : 'white', fontWeight: currentLang === 'it' ? 'bold' : 'normal' }" style="background: none; font-size: 14px;">
-          🇮🇹 IT
-        </button>
-        <span style="color: rgba(255,255,255,0.3)">|</span>
-        <button @click="changeLanguage('en')" :style="{ color: currentLang === 'en' ? 'var(--secondary)' : 'white', fontWeight: currentLang === 'en' ? 'bold' : 'normal' }" style="background: none; font-size: 14px;">
-          🇬🇧 EN
-        </button>
-      </div>
-
-      <!-- Farm Selector -->
-      <div style="margin-bottom: 24px;">
-        <label style="color: white; opacity: 0.8;">{{ t('selectFarm') }}</label>
-        <select v-model="selectedFarmId" @change="fetchData(); isSidebarOpen = false" style="background: rgba(255,255,255,0.1); color: white; border-color: rgba(255,255,255,0.2);">
-          <option v-for="f in farms" :key="f.id" :value="f.id" style="color: black;">
-            {{ f.company_name }}
-          </option>
-        </select>
-        <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="showFarmModal = true; isSidebarOpen = false" style="margin-top: 8px; font-size: 13px; color: var(--secondary); background: none; text-align: left; border: none; cursor: pointer;">
-          + {{ t('addNewFarm') }}
-        </button>
-      </div>
-
       <nav>
         <div class="nav-item" :class="{ active: activeTab === 'dashboard' }" @click="activeTab = 'dashboard'; isSidebarOpen = false" style="display: flex; justify-content: space-between; align-items: center;">
           <div style="display: flex; align-items: center; gap: 12px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
             <span>{{ t('tabDashboard') }}</span>
           </div>
-          <span v-if="complianceAlerts.length > 0" style="background-color: #e05a47; color: white; padding: 2px 6px; border-radius: 10px; font-size: 11px; font-weight: bold; margin-left: auto;">
+          <span v-if="complianceAlerts.length > 0" style="background-color: #DC2626; color: white; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: bold; margin-left: auto;">
             {{ complianceAlerts.length }}
           </span>
         </div>
@@ -6052,40 +6073,9 @@ function selectPesticideForMapping(p) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6h14"></path><path d="M4 10v11"></path><path d="M20 10v11"></path><path d="M8 14v3"></path><path d="M12 14v3"></path><path d="M16 14v3"></path></svg>
           <span>{{ t('tabSian') }}</span>
         </div>
-        <!-- Master Data Parent Menu -->
-        <div class="nav-item-parent">
-          <div class="nav-item" :class="{ active: activeTab.startsWith('masterdata_') && activeTab !== 'masterdata_sian' }" @click="isMasterDataMenuOpen = !isMasterDataMenuOpen; if (isMasterDataMenuOpen && (!activeTab.startsWith('masterdata_') || activeTab === 'masterdata_sian')) { activeTab = 'masterdata_plots'; }">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-            <span>{{ t('tabMasterData') }}</span>
-            <span style="margin-left: auto; font-size: 11px;">{{ isMasterDataMenuOpen ? '▼' : '▶' }}</span>
-          </div>
-          
-          <div v-show="isMasterDataMenuOpen" class="nav-sub-items" style="padding-left: 16px; margin-top: 4px; margin-bottom: 8px;">
-            <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_plots' }" @click="activeTab = 'masterdata_plots'; isSidebarOpen = false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg>
-              <span>{{ t('plotsLabel') }}</span>
-            </div>
-            <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_operators' }" @click="activeTab = 'masterdata_operators'; isSidebarOpen = false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-              <span>{{ t('operatorsLabel') }}</span>
-            </div>
-            <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_sprayers' }" @click="activeTab = 'masterdata_sprayers'; isSidebarOpen = false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-              <span>{{ t('sprayersLabel') }}</span>
-            </div>
-            <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_tractors' }" @click="activeTab = 'masterdata_tractors'; isSidebarOpen = false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-              <span>{{ t('tractorsLabel') }}</span>
-            </div>
-            <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_catalog' }" @click="activeTab = 'masterdata_catalog'; isSidebarOpen = false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
-              <span>{{ t('catalogTitle') }}</span>
-            </div>
-            <div class="nav-item sub-item" :class="{ active: activeTab === 'masterdata_eppo' }" @click="activeTab = 'masterdata_eppo'; isSidebarOpen = false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 0 1 10 10c0 5.523-4.477 10-10 10S2 17.523 2 12c0-2.4 1.35-4.7 3.5-6"></path><path d="M12 6a6 6 0 0 1 6 6c0 3.3-2.7 6-6 6s-6-2.7-6-6"></path><circle cx="12" cy="12" r="2"></circle></svg>
-              <span>{{ t('eppoCatalogTitle') }}</span>
-            </div>
-          </div>
+        <div class="nav-item" :class="{ active: activeTab.startsWith('masterdata_') && activeTab !== 'masterdata_sian' }" @click="if (!activeTab.startsWith('masterdata_') || activeTab === 'masterdata_sian') { activeTab = 'masterdata_plots'; } isSidebarOpen = false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+          <span>{{ t('tabMasterData') }}</span>
         </div>
         <div v-if="currentUser && currentUser.role === 'admin'" class="nav-item" :class="{ active: activeTab === 'settings' }" @click="activeTab = 'settings'; isSidebarOpen = false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
@@ -6096,35 +6086,10 @@ function selectPesticideForMapping(p) {
           <span>{{ t('tabAdmin') }}</span>
         </div>
       </nav>
-
-      <!-- Offline Indicator -->
-      <div style="margin-top: auto; padding: 12px; border-radius: var(--radius-sm); text-align: center; font-size: 13px;" :class="isOnline ? 'badge-success' : 'badge-danger'">
-        {{ isOnline ? '🟢 ' + t('connected') : '🔴 ' + t('workingOffline') }}
-      </div>
-
-      <!-- User profile & Logout -->
-      <div v-if="currentUser" style="margin-top: 16px; padding: 12px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 13px; color: white;">
-        <div style="font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">👤 {{ currentUser.email }}</div>
-        <div style="font-size: 11px; opacity: 0.7; margin-top: 2px;">{{ t('userRoleLabel') }} {{ currentUser.role }}</div>
-        <button @click="logout(); isSidebarOpen = false" style="margin-top: 12px; width: 100%; padding: 8px; font-size: 12px; font-weight: 600; border-radius: 4px; background: rgba(239, 83, 80, 0.2); color: #ff8a80; border: 1px solid rgba(239, 83, 80, 0.4); cursor: pointer;">
-          ↩️ {{ t('btnLogout') }}
-        </button>
-      </div>
     </div>
 
     <!-- Main Content Area -->
     <div class="main-content">
-      <!-- Mobile Top Bar -->
-      <div class="mobile-header">
-        <button class="hamburger-btn" @click="isSidebarOpen = true">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-        </button>
-        <span class="mobile-logo-text">{{ t('appName') }}</span>
-      </div>
       <!-- Error/Success Feedbacks -->
       <div v-if="apiError" class="alert alert-danger animated-fade-in" @click="apiError = ''">
         <span>⚠️ {{ apiError }}</span>
@@ -6149,23 +6114,85 @@ function selectPesticideForMapping(p) {
         </span>
       </div>
 
+      <!-- Horizontal Master Data Submenu (inside main-content) -->
+      <div v-if="activeTab.startsWith('masterdata_') && activeTab !== 'masterdata_sian'" class="masterdata-subnav">
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_plots' }" @click="activeTab = 'masterdata_plots'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg>
+          <span>{{ t('plotsLabel') }}</span>
+        </div>
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_operators' }" @click="activeTab = 'masterdata_operators'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          <span>{{ t('operatorsLabel') }}</span>
+        </div>
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_sprayers' }" @click="activeTab = 'masterdata_sprayers'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>{{ t('sprayersLabel') }}</span>
+        </div>
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_tractors' }" @click="activeTab = 'masterdata_tractors'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+          <span>{{ t('tractorsLabel') }}</span>
+        </div>
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_catalog' }" @click="activeTab = 'masterdata_catalog'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+          <span>{{ t('catalogTitle') }}</span>
+        </div>
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_eppo' }" @click="activeTab = 'masterdata_eppo'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 0 1 10 10c0 5.523-4.477 10-10 10S2 17.523 2 12c0-2.4 1.35-4.7 3.5-6"></path><path d="M12 6a6 6 0 0 1 6 6c0 3.3-2.7 6-6 6s-6-2.7-6-6"></path><circle cx="12" cy="12" r="2"></circle></svg>
+          <span>{{ t('eppoCatalogTitle') }}</span>
+        </div>
+      </div>
+
       <!-- TAB 1: DASHBOARD -->
       <div v-if="activeTab === 'dashboard'" class="animated-fade-in">
-        <h1 style="margin-bottom: 8px; color: var(--primary-dark)">{{ t('dashboardTitle') }}</h1>
-        <p style="color: var(--text-light); margin-bottom: 30px;">{{ t('dashboardSubtitle') }} <strong>{{ activeFarm ? activeFarm.company_name : t('noFarmSelected') }}</strong></p>
+        <div class="dashboard-hero">
+          <div style="position: relative; z-index: 1;">
+            <div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(52, 211, 153, 0.16); border: 1px solid rgba(52, 211, 153, 0.35); color: #A7F3D0; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 99px; margin-bottom: 10px; letter-spacing: 0.04em; text-transform: uppercase;">
+              <span>🌿</span>
+              <span>{{ activeFarm ? `${activeFarm.municipality || ''} (${activeFarm.province || ''})` : t('noFarmSelected') }}</span>
+            </div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(24px, 3vw, 32px); font-weight: 800;">{{ t('dashboardTitle') }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.8); font-size: 15px;">
+              {{ t('dashboardSubtitle') }} <strong style="color: #6EE7B7;">{{ activeFarm ? activeFarm.company_name : t('noFarmSelected') }}</strong>
+            </p>
+          </div>
+          <div style="display: flex; gap: 12px; flex-wrap: wrap; position: relative; z-index: 1;">
+            <button @click="activeTab = 'treatments'" class="btn-accent" style="padding: 11px 20px; font-size: 14px;">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <span>{{ t('tabTreatments') }}</span>
+            </button>
+            <button @click="activeTab = 'masterdata_plots'; isMasterDataMenuOpen = true" style="background: rgba(255,255,255,0.12); color: white; border: 1px solid rgba(255,255,255,0.24); padding: 11px 18px; border-radius: 12px; font-size: 14px;">
+              <span>{{ t('plotsLabel') }}</span>
+            </button>
+          </div>
+        </div>
         
         <div class="grid-dashboard">
-          <div class="glass-panel" style="border-left: 5px solid var(--primary)">
-            <h3 style="color: var(--text-light); font-size: 14px; text-transform: uppercase;">{{ t('totalPlots') }}</h3>
-            <p style="font-size: 32px; font-weight: 700; color: var(--primary-dark)">{{ plots.length }}</p>
+          <div class="glass-panel kpi-card">
+            <div>
+              <h3 class="kpi-label">{{ t('totalPlots') }}</h3>
+              <p class="kpi-value">{{ plots.length }}</p>
+            </div>
+            <div class="kpi-icon">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg>
+            </div>
           </div>
-          <div class="glass-panel" style="border-left: 5px solid var(--secondary)">
-            <h3 style="color: var(--text-light); font-size: 14px; text-transform: uppercase;">{{ t('loggedTreatments') }}</h3>
-            <p style="font-size: 32px; font-weight: 700; color: var(--primary-dark)">{{ treatments.length }}</p>
+          <div class="glass-panel kpi-card kpi-mint">
+            <div>
+              <h3 class="kpi-label">{{ t('loggedTreatments') }}</h3>
+              <p class="kpi-value">{{ treatments.length }}</p>
+            </div>
+            <div class="kpi-icon">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            </div>
           </div>
-          <div class="glass-panel" style="border-left: 5px solid var(--success)">
-            <h3 style="color: var(--text-light); font-size: 14px; text-transform: uppercase;">{{ t('licensedOperators') }}</h3>
-            <p style="font-size: 32px; font-weight: 700; color: var(--primary-dark)">{{ operators.length }}</p>
+          <div class="glass-panel kpi-card kpi-lime">
+            <div>
+              <h3 class="kpi-label">{{ t('licensedOperators') }}</h3>
+              <p class="kpi-value">{{ operators.length }}</p>
+            </div>
+            <div class="kpi-icon">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            </div>
           </div>
         </div>
 
@@ -6386,16 +6413,16 @@ function selectPesticideForMapping(p) {
 
       <!-- TAB 2: TREATMENTS LOG (CAMPANIA JOURNAL) -->
       <div v-if="activeTab === 'treatments'" class="animated-fade-in">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+        <div class="dashboard-hero">
           <div>
-            <h1 style="color: var(--primary-dark)">{{ t('treatmentLogTitle') }}</h1>
-            <p style="color: var(--text-light)">{{ t('treatmentLogSubtitle') }}</p>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">{{ t('treatmentLogTitle') }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">{{ t('treatmentLogSubtitle') }}</p>
           </div>
-          <div style="display: flex; gap: 12px;">
+          <div style="display: flex; gap: 12px; flex-wrap: wrap;">
             <button v-if="currentUser && currentUser.role !== 'read_only'" @click="startBarcodeScanner('treatment')" class="btn-accent">
               📷 {{ t('btnScanBarcode') }}
             </button>
-            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="showTreatmentModal = true" class="btn-primary">
+            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="showTreatmentModal = true" style="background: rgba(255,255,255,0.14); color: white; border: 1px solid rgba(255,255,255,0.28); padding: 12px 22px; border-radius: 10px; font-size: 14.5px;">
               + {{ t('btnLogTreatment') }}
             </button>
           </div>
@@ -6512,16 +6539,16 @@ function selectPesticideForMapping(p) {
 
       <!-- TAB 3: PESTICIDES STOCK & PURCHASES -->
       <div v-if="activeTab === 'pesticides'" class="animated-fade-in">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+        <div class="dashboard-hero">
           <div>
-            <h1 style="color: var(--primary-dark)">{{ t('inventoryTitle') }}</h1>
-            <p style="color: var(--text-light)">{{ t('inventorySubtitle') }}</p>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">{{ t('inventoryTitle') }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">{{ t('inventorySubtitle') }}</p>
           </div>
           <div style="display: flex; gap: 12px; flex-wrap: wrap;">
             <button v-if="currentUser && currentUser.role !== 'read_only'" @click="startBarcodeScanner('purchase')" class="btn-accent" style="display: inline-flex; align-items: center; gap: 8px;">
               📷 {{ currentLang === 'it' ? 'Registra Acquisto con barcode' : 'Register Purchase with barcode' }}
             </button>
-            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="editingPurchaseId = ''; showPurchaseModal = true; purchaseModalError = ''; purchaseModalSuccess = ''; purchaseForm = { purchase_date: new Date().toISOString().split('T')[0], registration_number: null, purchased_quantity: 0, invoice_number: '', expiration_date: '' }; pesticideSearch = ''" class="btn-primary">
+            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="editingPurchaseId = ''; showPurchaseModal = true; purchaseModalError = ''; purchaseModalSuccess = ''; purchaseForm = { purchase_date: new Date().toISOString().split('T')[0], registration_number: null, purchased_quantity: 0, invoice_number: '', expiration_date: '' }; pesticideSearch = ''" style="background: rgba(255,255,255,0.14); color: white; border: 1px solid rgba(255,255,255,0.28); padding: 12px 22px; border-radius: 10px; font-size: 14.5px;">
               + {{ t('btnLogPurchase') }}
             </button>
           </div>
@@ -6673,10 +6700,10 @@ function selectPesticideForMapping(p) {
 
       <!-- TAB 3.5: WASTE DISPOSALS REGISTER -->
       <div v-if="activeTab === 'waste_disposals'" class="animated-fade-in">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; flex-wrap: wrap; gap: 12px;">
+        <div class="dashboard-hero">
           <div>
-            <h1 style="color: var(--primary-dark)">🗑️ {{ currentLang === 'it' ? 'Registro Rifiuti Speciali (FIR)' : 'Special Waste Register (FIR)' }}</h1>
-            <p style="color: var(--text-light)">{{ currentLang === 'it' ? 'Registro degli smaltimenti e formulari FIR obbligatori per legge' : 'Official register of waste disposals and FIR forms' }}</p>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">🗑️ {{ currentLang === 'it' ? 'Registro Rifiuti Speciali (FIR)' : 'Special Waste Register (FIR)' }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">{{ currentLang === 'it' ? 'Registro degli smaltimenti e formulari FIR obbligatori per legge' : 'Official register of waste disposals and FIR forms' }}</p>
           </div>
           <div style="display: flex; gap: 12px; align-items: center; position: relative;">
             <!-- Dropdown per smaltimento vuoti magazzino -->
@@ -6780,9 +6807,12 @@ function selectPesticideForMapping(p) {
 
       <!-- TAB 4.1: MASTER DATA - PLOTS -->
       <div v-if="activeTab === 'masterdata_plots'" class="animated-fade-in">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
-          <h1 style="color: var(--primary-dark); margin: 0;">🗺️ {{ t('plotsLabel') }}</h1>
-          <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddPlotModal" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: var(--radius-sm); background: var(--primary); color: white; cursor: pointer; font-weight: 600;">+ {{ t('btnAdd') }}</button>
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">🗺️ {{ t('plotsLabel') }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">{{ currentLang === 'it' ? 'Gestione terreni, particelle catastali, colture e mappe' : 'Manage plots, cadastral parcels, crops and maps' }} ({{ plots.length }})</p>
+          </div>
+          <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddPlotModal" class="btn-accent">+ {{ t('btnAdd') }}</button>
         </div>
         
         <!-- Search Bar -->
@@ -6891,9 +6921,12 @@ function selectPesticideForMapping(p) {
 
       <!-- TAB 4.2: MASTER DATA - OPERATORS -->
       <div v-if="activeTab === 'masterdata_operators'" class="animated-fade-in">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
-          <h1 style="color: var(--primary-dark); margin: 0;">👥 {{ t('operatorsLabel') }}</h1>
-          <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddOperatorModal" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: var(--radius-sm); background: var(--primary); color: white; cursor: pointer; font-weight: 600;">+ {{ t('btnAdd') }}</button>
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">👥 {{ t('operatorsLabel') }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">{{ currentLang === 'it' ? 'Operatori abilitati, patentini fitosanitari e scadenze' : 'Licensed operators, certificates and expiration dates' }} ({{ operators.length }})</p>
+          </div>
+          <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddOperatorModal" class="btn-accent">+ {{ t('btnAdd') }}</button>
         </div>
 
         <!-- Search Bar -->
@@ -7019,9 +7052,12 @@ function selectPesticideForMapping(p) {
 
       <!-- TAB 4.3: MASTER DATA - SPRAYERS -->
       <div v-if="activeTab === 'masterdata_sprayers'" class="animated-fade-in">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
-          <h1 style="color: var(--primary-dark); margin: 0;">⚙️ {{ t('sprayersLabel') }}</h1>
-          <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddSprayerModal" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: var(--radius-sm); background: var(--primary); color: white; cursor: pointer; font-weight: 600;">+ {{ t('btnAdd') }}</button>
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">⚙️ {{ t('sprayersLabel') }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">{{ currentLang === 'it' ? 'Atomizzatori, barre irroratrici e tarature periodiche' : 'Sprayers, boom equipment and calibration certificates' }} ({{ sprayers.length }})</p>
+          </div>
+          <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddSprayerModal" class="btn-accent">+ {{ t('btnAdd') }}</button>
         </div>
 
         <div class="glass-panel">
@@ -7082,11 +7118,14 @@ function selectPesticideForMapping(p) {
 
       <!-- TAB 4.3b: MASTER DATA - TRACTORS -->
       <div v-if="activeTab === 'masterdata_tractors'" class="animated-fade-in">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
-          <h1 style="color: var(--primary-dark); margin: 0;">🚜 {{ t('tractorsLabel') }}</h1>
-          <div style="display: flex; gap: 12px;">
-            <input v-model="tractorSearch" type="text" :placeholder="currentLang === 'it' ? 'Cerca trattore...' : 'Search tractor...'" style="margin: 0; padding: 8px 12px; width: 220px; border: 1px solid var(--border); border-radius: 4px;" />
-            <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddTractorModal" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: var(--radius-sm); background: var(--primary); color: white; cursor: pointer; font-weight: 600; border: none;">+ {{ t('btnAdd') }}</button>
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">🚜 {{ t('tractorsLabel') }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">{{ currentLang === 'it' ? 'Parco macchine agricole, revisioni, assicurazioni e ore lavoro' : 'Farm fleet, inspections, insurance and working hours' }} ({{ tractors.length }})</p>
+          </div>
+          <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+            <input v-model="tractorSearch" type="text" :placeholder="currentLang === 'it' ? 'Cerca trattore...' : 'Search tractor...'" style="margin: 0; padding: 9px 12px; width: 220px; border: 1px solid rgba(255,255,255,0.28); border-radius: 8px;" />
+            <button v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" @click="openAddTractorModal" class="btn-accent">+ {{ t('btnAdd') }}</button>
           </div>
         </div>
 
@@ -7181,15 +7220,17 @@ function selectPesticideForMapping(p) {
 
       <!-- TAB 4.4: MASTER DATA - CATALOG -->
       <div v-if="activeTab === 'masterdata_catalog'" class="animated-fade-in">
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">🧪 {{ t('catalogTitle') }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">
+              {{ t('catalogTotal', { total: totalPesticidesCount }) }} - {{ t('catalogShowing', { count: limitedCatalog.length }) }}
+            </p>
+          </div>
+        </div>
         <div class="glass-panel">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
-            <div>
-              <h1 style="color: var(--primary-dark); margin: 0;">🧪 {{ t('catalogTitle') }}</h1>
-              <p style="color: var(--text-light); font-size: 13px; margin-top: 6px;">
-                {{ t('catalogTotal', { total: totalPesticidesCount }) }} - {{ t('catalogShowing', { count: limitedCatalog.length }) }}
-              </p>
-            </div>
-            <div style="display: flex; gap: 12px; flex-wrap: wrap; width: 700px; max-width: 100%;">
+            <div style="display: flex; gap: 12px; flex-wrap: wrap; width: 100%;">
               <input v-model="catalogSearch" type="text" :placeholder="t('catalogSearchPlaceholder')" style="flex: 2; min-width: 200px; margin: 0; padding: 10px 14px;" />
               
               <!-- Filtro Stato -->
@@ -7251,15 +7292,17 @@ function selectPesticideForMapping(p) {
 
       <!-- TAB 4.5: MASTER DATA - EPPO -->
       <div v-if="activeTab === 'masterdata_eppo'" class="animated-fade-in">
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">🌱 {{ t('eppoCatalogTitle') }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">
+              {{ t('catalogTotal', { total: masterdataEppoResults.length }) }} {{ currentLang === 'it' ? 'codici EPPO trovati' : 'EPPO codes found' }}
+            </p>
+          </div>
+        </div>
         <div class="glass-panel">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
-            <div>
-              <h1 style="color: var(--primary-dark); margin: 0;">🌱 {{ t('eppoCatalogTitle') }}</h1>
-              <p style="color: var(--text-light); font-size: 13px; margin-top: 6px;">
-                {{ t('catalogTotal', { total: masterdataEppoResults.length }) }} {{ currentLang === 'it' ? 'codici EPPO trovati' : 'EPPO codes found' }}
-              </p>
-            </div>
-            <div style="display: flex; gap: 10px; width: 500px; max-width: 100%; flex-wrap: wrap;">
+            <div style="display: flex; gap: 10px; width: 100%; flex-wrap: wrap;">
               <select v-model="masterdataEppoType" style="flex: 1; min-width: 160px; margin: 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background-color: var(--bg-input); font-size: 14px;">
                 <option value="">{{ currentLang === 'it' ? 'Tutte le tipologie' : 'All types' }}</option>
                 <option value="crop">{{ currentLang === 'it' ? 'Colture (🌱)' : 'Crops (🌱)' }}</option>
@@ -7298,8 +7341,11 @@ function selectPesticideForMapping(p) {
 
       <!-- TAB: FASCICOLO SIAN -->
       <div v-if="activeTab === 'masterdata_sian'" class="animated-fade-in">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
-          <h1 style="color: var(--primary-dark); margin: 0;">🏛️ {{ t('tabSian') }}</h1>
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">🏛️ {{ t('tabSian') }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">{{ currentLang === 'it' ? 'Importazione Fascicolo Aziendale PDF ed esportazione tracciati GSAA' : 'Import Farm Dossier PDF and export GSAA files' }}</p>
+          </div>
         </div>
 
         <!-- Schermata di Preview dell'importazione se sianPreviewData è valorizzato -->
@@ -7587,7 +7633,12 @@ function selectPesticideForMapping(p) {
 
       <!-- TAB 5: DATA IMPORT -->
       <div v-if="activeTab === 'settings' && currentUser && currentUser.role === 'admin'" class="animated-fade-in">
-        <h1 style="color: var(--primary-dark); margin-bottom: 30px;">{{ t('settingsTitle') }}</h1>
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">{{ t('settingsTitle') }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">{{ currentLang === 'it' ? 'Sincronizzazione Open Data ministeriali, codici EPPO ed email' : 'Ministry Open Data sync, EPPO codes and email configuration' }}</p>
+          </div>
+        </div>
         
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 30px;">
@@ -7711,7 +7762,12 @@ function selectPesticideForMapping(p) {
 
       <!-- TAB 6: ADMINISTRATION -->
       <div v-if="activeTab === 'admin' && currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="animated-fade-in">
-        <h1 style="color: var(--primary-dark); margin-bottom: 30px;">{{ t('adminTitle') }}</h1>
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">{{ t('adminTitle') }}</h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">{{ t('adminSubtitle') }}</p>
+          </div>
+        </div>
         
         <div style="display: flex; flex-direction: column; gap: 30px;">
           <!-- Sezione 1: Profilo Azienda Attiva -->

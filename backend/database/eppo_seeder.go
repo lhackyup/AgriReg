@@ -184,7 +184,7 @@ func SeedEPPOCodes(db *sql.DB) error {
 			args = append(args, r.code, r.scName, r.enName, r.itName)
 		}
 
-		query := "INSERT INTO eppo_codes (code, scientific_name, english_name, italian_name, eppo_type) VALUES " +
+		query := "INSERT INTO eppo_codes (code, scientific_name, english_name, italian_name, eppo_type) VALUES " + // #nosec G202 - placeholders contain only positional parameter indices ($1, $2, ...), values are passed via args
 			strings.Join(placeholders, ", ") +
 			" ON CONFLICT (code) DO NOTHING"
 		if _, err := tx.Exec(query, args...); err != nil {
