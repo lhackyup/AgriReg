@@ -47,6 +47,9 @@ const translations = {
     tabInventory: 'Inventory & Stock',
     tabAgronomicDiary: 'Agronomic Diary',
     tabHarvests: 'Harvests & Yields',
+    tabDeadlines: 'Deadlines',
+    tabMaintenance: 'Maintenance',
+    tabFinances: 'Finances',
     tabWasteDisposals: 'Waste Disposal (FIR)',
     tabMasterData: 'Master Data',
     tabSettings: 'Data Import',
@@ -468,6 +471,9 @@ const translations = {
     tabInventory: 'Inventario e Scorte',
     tabAgronomicDiary: 'Diario Agronomico',
     tabHarvests: 'Raccolte e Rese',
+    tabDeadlines: 'Scadenzario',
+    tabMaintenance: 'Manutenzioni',
+    tabFinances: 'Bilancio',
     tabWasteDisposals: 'Registro Rifiuti (FIR)',
     tabMasterData: 'Anagrafiche',
     tabSettings: 'Importazione Dati',
@@ -1339,6 +1345,340 @@ const agronomicModalNitrogenPreview = computed(() => {
   const perHa = p && p.area_hectares > 0 ? (nKg / p.area_hectares).toFixed(1) : null
   return { totalKg: nKg.toFixed(1), perHa, isZvn: p?.is_nitrate_vulnerable }
 })
+
+// --- MACHINERY MAINTENANCE & UNIFIED DEADLINES ---
+const machineryMaintenance = ref([])
+const maintenanceSearch = ref('')
+const maintenanceTypeFilter = ref('all')
+const maintenanceAssetFilter = ref('all')
+const showMaintenanceModal = ref(false)
+const editingMaintenanceId = ref('')
+const maintenanceAssetChoice = ref('') // 'tractor:<id>' or 'sprayer:<id>'
+const maintenanceForm = ref({
+  tractor_id: '',
+  sprayer_id: '',
+  maintenance_date: '',
+  maintenance_type: 'service',
+  description: '',
+  hours_at_maintenance: null,
+  next_service_hours: null,
+  next_due_date: '',
+  cost_eur: null,
+  provider: '',
+  notes: '',
+  update_machinery: true
+})
+
+const maintenanceTypes = [
+  { value: 'service', icon: '🔧', it: 'Tagliando Ordinario', en: 'Routine Service' },
+  { value: 'repair', icon: '🛠️', it: 'Riparazione / Ricambi', en: 'Repair / Parts' },
+  { value: 'inspection', icon: '📋', it: 'Revisione Periodica', en: 'Periodic Inspection' },
+  { value: 'insurance', icon: '🛡️', it: 'Assicurazione', en: 'Insurance' },
+  { value: 'calibration', icon: '🎯', it: 'Taratura Atomizzatore', en: 'Sprayer Calibration' }
+]
+
+function getMaintenanceTypeInfo(type) {
+  return maintenanceTypes.find(t => t.value === type) || { value: type, icon: '🔧', it: type, en: type }
+}
+
+function getMaintenanceAssetName(m) {
+  if (m.tractor_id) {
+    const tr = tractors.value.find(t => t.id === m.tractor_id)
+    return tr ? `🚜 ${tr.brand} ${tr.model}` : '🚜 Trattore'
+  }
+  if (m.sprayer_id) {
+    const sp = sprayers.value.find(s => s.id === m.sprayer_id)
+    return sp ? `💨 ${sp.brand} ${sp.model}` : '💨 Atomizzatore'
+  }
+  return '—'
+}
+
+const filteredMaintenance = computed(() => {
+  const q = maintenanceSearch.value.trim().toLowerCase()
+  return machineryMaintenance.value.filter(m => {
+    if (maintenanceTypeFilter.value !== 'all' && m.maintenance_type !== maintenanceTypeFilter.value) return false
+    if (maintenanceAssetFilter.value !== 'all') {
+      const [kind, id] = maintenanceAssetFilter.value.split(':')
+      if (kind === 'tractor' && m.tractor_id !== id) return false
+      if (kind === 'sprayer' && m.sprayer_id !== id) return false
+    }
+    if (!q) return true
+    const assetName = getMaintenanceAssetName(m).toLowerCase()
+    return (
+      (m.description || '').toLowerCase().includes(q) ||
+      (m.provider || '').toLowerCase().includes(q) ||
+      (m.notes || '').toLowerCase().includes(q) ||
+      assetName.includes(q)
+    )
+  })
+})
+
+const maintenanceSummaryMetrics = computed(() => {
+  let totalCost = 0
+  let serviceCount = 0
+  for (const m of filteredMaintenance.value) {
+    if (m.cost_eur) totalCost += Number(m.cost_eur)
+    if (m.maintenance_type === 'service') serviceCount++
+  }
+  const nearServiceTractors = tractors.value.filter(t => t.next_service_hours > 0 && (Number(t.next_service_hours) - Number(t.working_hours || 0)) <= 25).length
+  return {
+    count: filteredMaintenance.value.length,
+    totalCost: totalCost.toFixed(2),
+    serviceCount,
+    nearServiceTractors
+  }
+})
+
+// Unified Deadlines
+const deadlineCategoryFilter = ref('all') // all, machinery, operator, plot
+const deadlineStatusFilter = ref('all')   // all, expired, soon, ok
+
+const unifiedDeadlines = computed(() => {
+  const items = []
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  const addDateDeadline = (id, category, itemName, label, dateStr, actionFn) => {
+    if (!dateStr) return
+    const d = new Date(dateStr)
+    if (isNaN(d.getTime())) return
+    d.setHours(0, 0, 0, 0)
+    const diffDays = Math.ceil((d - today) / (1000 * 60 * 60 * 24))
+    let status = 'ok'
+    if (diffDays <= 0) status = 'expired'
+    else if (diffDays <= 60) status = 'soon'
+    items.push({ id, category, itemName, label, dueLabel: dateStr, diffDays, sortKey: diffDays, status, actionFn })
+  }
+
+  for (const t of tractors.value) {
+    const name = `🚜 ${t.brand} ${t.model}`
+    addDateDeadline(`tr-ins-${t.id}`, 'machinery', name, currentLang.value === 'it' ? 'Assicurazione' : 'Insurance', t.insurance_expiration_date, () => openQuickMaintenanceForDeadline('tractor', t.id, 'insurance'))
+    addDateDeadline(`tr-rev-${t.id}`, 'machinery', name, currentLang.value === 'it' ? 'Revisione Periodica' : 'Inspection', t.next_revision_date, () => openQuickMaintenanceForDeadline('tractor', t.id, 'inspection'))
+    if (t.next_service_hours && Number(t.next_service_hours) > 0) {
+      const rem = Number(t.next_service_hours) - Number(t.working_hours || 0)
+      let status = 'ok'
+      if (rem <= 0) status = 'expired'
+      else if (rem <= 25) status = 'soon'
+      items.push({
+        id: `tr-srv-${t.id}`,
+        category: 'machinery',
+        itemName: name,
+        label: currentLang.value === 'it' ? 'Tagliando a Ore' : 'Service Hours',
+        dueLabel: `${t.working_hours || 0} / ${t.next_service_hours} h`,
+        diffDays: Math.round(rem),
+        isHours: true,
+        sortKey: rem <= 0 ? -1 : (rem <= 25 ? rem : 120 + rem),
+        status,
+        actionFn: () => openQuickMaintenanceForDeadline('tractor', t.id, 'service')
+      })
+    }
+  }
+
+  if (!isHobbyist.value) {
+    for (const s of sprayers.value) {
+      const name = `💨 ${s.brand} ${s.model}`
+      addDateDeadline(`sp-cal-${s.id}`, 'machinery', name, currentLang.value === 'it' ? 'Taratura Atomizzatore' : 'Calibration', s.next_calibration_date, () => openQuickMaintenanceForDeadline('sprayer', s.id, 'calibration'))
+    }
+  }
+
+  for (const o of operators.value) {
+    const name = `👤 ${o.name}`
+    if (!o.no_license_pfnpo) {
+      addDateDeadline(`op-lic-${o.id}`, 'operator', name, currentLang.value === 'it' ? 'Patentino Fitosanitario' : 'Pesticide License', o.license_expiration_date, () => editOperator(o))
+    }
+    if (!isHobbyist.value) {
+      addDateDeadline(`op-med-${o.id}`, 'operator', name, currentLang.value === 'it' ? 'Visita Medica' : 'Medical Check', o.medical_expiration_date, () => editOperator(o))
+      addDateDeadline(`op-saf-${o.id}`, 'operator', name, currentLang.value === 'it' ? 'Corso Sicurezza' : 'Safety Course', o.safety_course_expiration_date, () => editOperator(o))
+    }
+  }
+
+  if (!isHobbyist.value) {
+    for (const p of plots.value) {
+      if (p.contract_end_date) {
+        addDateDeadline(`pl-ctr-${p.id}`, 'plot', `📍 ${p.name}`, currentLang.value === 'it' ? 'Scadenza Contratto Affitto' : 'Lease End Date', p.contract_end_date, () => editPlot(p))
+      }
+    }
+  }
+
+  return items.sort((a, b) => a.sortKey - b.sortKey)
+})
+
+const filteredUnifiedDeadlines = computed(() => {
+  return unifiedDeadlines.value.filter(d => {
+    if (deadlineCategoryFilter.value !== 'all' && d.category !== deadlineCategoryFilter.value) return false
+    if (deadlineStatusFilter.value !== 'all' && d.status !== deadlineStatusFilter.value) return false
+    return true
+  })
+})
+
+const urgentDeadlinesCount = computed(() => {
+  return unifiedDeadlines.value.filter(d => d.status === 'expired' || d.status === 'soon').length
+})
+
+// --- SIMPLIFIED FARM FINANCES ---
+const farmTransactions = ref([])
+const financeSearch = ref('')
+const financeYearFilter = ref('all')
+const financeTypeFilter = ref('all') // all, income, expense
+const financeCategoryFilter = ref('all')
+const showTransactionModal = ref(false)
+const editingTransactionId = ref('')
+const transactionForm = ref({
+  transaction_date: '',
+  transaction_type: 'expense',
+  category: 'pesticides_fertilizers',
+  description: '',
+  amount_eur: null,
+  plot_id: '',
+  crop_name: '',
+  counterparty: '',
+  notes: ''
+})
+
+const expenseCategories = [
+  { value: 'pesticides_fertilizers', icon: '🧪', it: 'Fitofarmaci & Concimi', en: 'Pesticides & Fertilizers' },
+  { value: 'fuel', icon: '⛽', it: 'Gasolio & Carburanti', en: 'Fuel' },
+  { value: 'maintenance', icon: '🔧', it: 'Manutenzione Mezzi', en: 'Machinery Maintenance' },
+  { value: 'transformation', icon: '🏭', it: 'Frantoio / Cantina / Trasformazione', en: 'Mill / Winery / Processing' },
+  { value: 'contractor_labor', icon: '👷', it: 'Contoterzista / Manodopera', en: 'Contractor / Labor' },
+  { value: 'seeds_plants', icon: '🌱', it: 'Semi & Piantine', en: 'Seeds & Plants' },
+  { value: 'water_energy', icon: '💧', it: 'Acqua & Energia', en: 'Water & Energy' },
+  { value: 'insurance_taxes', icon: '🛡️', it: 'Assicurazioni & Tasse', en: 'Insurance & Taxes' },
+  { value: 'other', icon: '📦', it: 'Altre Spese', en: 'Other Expenses' }
+]
+
+const incomeCategories = [
+  { value: 'direct_sale', icon: '🛒', it: 'Vendita Diretta', en: 'Direct Sale' },
+  { value: 'delivery_cooperative', icon: '🚚', it: 'Conferimento / Ingrosso', en: 'Cooperative / Wholesale' },
+  { value: 'pac_subsidies', icon: '🏛️', it: 'Contributi / PAC', en: 'Subsidies / PAC', proOnly: true },
+  { value: 'self_consumption', icon: '🏡', it: 'Valore Autoconsumo', en: 'Self-Consumption Value' },
+  { value: 'other', icon: '💰', it: 'Altre Entrate', en: 'Other Income' }
+]
+
+const availableModalFinanceCategories = computed(() => {
+  const list = transactionForm.value.transaction_type === 'income' ? incomeCategories : expenseCategories
+  return list.filter(c => !(isHobbyist.value && c.proOnly))
+})
+
+function getFinanceCategoryInfo(type, cat) {
+  const list = type === 'income' ? incomeCategories : expenseCategories
+  return list.find(c => c.value === cat) || { value: cat, icon: '💶', it: cat, en: cat }
+}
+
+const combinedFinancialEntries = computed(() => {
+  const manual = farmTransactions.value.map(t => ({ ...t, isAutoMaintenance: false }))
+  const maint = machineryMaintenance.value
+    .filter(m => m.cost_eur && Number(m.cost_eur) > 0)
+    .map(m => ({
+      id: `maint-${m.id}`,
+      rawMaintId: m.id,
+      farm_id: m.farm_id,
+      plot_id: '',
+      transaction_date: m.maintenance_date,
+      transaction_type: 'expense',
+      category: 'maintenance',
+      description: `${getMaintenanceAssetName(m)} — ${m.description}`,
+      amount_eur: Number(m.cost_eur),
+      crop_name: '',
+      counterparty: m.provider || '',
+      notes: m.notes || '',
+      isAutoMaintenance: true
+    }))
+  return [...manual, ...maint].sort((a, b) => (b.transaction_date || '').localeCompare(a.transaction_date || ''))
+})
+
+const financeYears = computed(() => {
+  const years = new Set()
+  for (const e of combinedFinancialEntries.value) {
+    if (e.transaction_date && e.transaction_date.length >= 4) years.add(e.transaction_date.slice(0, 4))
+  }
+  return Array.from(years).sort((a, b) => b.localeCompare(a))
+})
+
+const filteredFinancialEntries = computed(() => {
+  const q = financeSearch.value.trim().toLowerCase()
+  return combinedFinancialEntries.value.filter(e => {
+    if (financeYearFilter.value !== 'all' && !(e.transaction_date || '').startsWith(financeYearFilter.value)) return false
+    if (financeTypeFilter.value !== 'all' && e.transaction_type !== financeTypeFilter.value) return false
+    if (financeCategoryFilter.value !== 'all' && e.category !== financeCategoryFilter.value) return false
+    if (!q) return true
+    const plotName = (plots.value.find(p => p.id === e.plot_id)?.name || '').toLowerCase()
+    return (
+      (e.description || '').toLowerCase().includes(q) ||
+      (e.counterparty || '').toLowerCase().includes(q) ||
+      (e.crop_name || '').toLowerCase().includes(q) ||
+      plotName.includes(q)
+    )
+  })
+})
+
+const financeSummaryMetrics = computed(() => {
+  let totalIncome = 0
+  let totalExpense = 0
+  for (const e of filteredFinancialEntries.value) {
+    if (e.transaction_type === 'income') totalIncome += Number(e.amount_eur || 0)
+    else totalExpense += Number(e.amount_eur || 0)
+  }
+  const netMargin = totalIncome - totalExpense
+
+  // Compute unit cost against harvests (matching year filter if set)
+  let totalHarvestTransKg = 0
+  let totalHarvestRawKg = 0
+  for (const h of harvests.value) {
+    if (financeYearFilter.value !== 'all' && !(h.harvest_date || '').startsWith(financeYearFilter.value)) continue
+    const tKg = toKgEquivalent(h.transformed_quantity, h.transformed_unit || 'kg')
+    if (tKg) totalHarvestTransKg += tKg
+    const rKg = toKgEquivalent(h.raw_quantity, h.raw_unit || 'kg')
+    if (rKg) totalHarvestRawKg += rKg
+  }
+  let unitCostLabel = null
+  if (totalExpense > 0 && totalHarvestTransKg > 0) {
+    unitCostLabel = `€ ${(totalExpense / totalHarvestTransKg).toFixed(2)} / kg-lt trasf.`
+  } else if (totalExpense > 0 && totalHarvestRawKg > 0) {
+    unitCostLabel = `€ ${(totalExpense / totalHarvestRawKg).toFixed(2)} / kg grezzo`
+  }
+
+  return {
+    totalIncome: totalIncome.toFixed(2),
+    totalExpense: totalExpense.toFixed(2),
+    netMargin: netMargin.toFixed(2),
+    netMarginPositive: netMargin >= 0,
+    unitCostLabel
+  }
+})
+
+const financeExpenseBreakdown = computed(() => {
+  const map = new Map()
+  let total = 0
+  for (const e of filteredFinancialEntries.value) {
+    if (e.transaction_type !== 'expense') continue
+    const amt = Number(e.amount_eur || 0)
+    total += amt
+    map.set(e.category, (map.get(e.category) || 0) + amt)
+  }
+  return Array.from(map.entries())
+    .map(([cat, amount]) => ({
+      category: cat,
+      info: getFinanceCategoryInfo('expense', cat),
+      amount: amount.toFixed(2),
+      pct: total > 0 ? Math.round((amount / total) * 100) : 0
+    }))
+    .sort((a, b) => Number(b.amount) - Number(a.amount))
+})
+
+const financeYearlyComparison = computed(() => {
+  const map = new Map()
+  for (const e of combinedFinancialEntries.value) {
+    const y = (e.transaction_date || '').slice(0, 4) || '—'
+    if (!map.has(y)) map.set(y, { year: y, income: 0, expense: 0 })
+    const g = map.get(y)
+    if (e.transaction_type === 'income') g.income += Number(e.amount_eur || 0)
+    else g.expense += Number(e.amount_eur || 0)
+  }
+  return Array.from(map.values())
+    .map(g => ({ ...g, margin: g.income - g.expense }))
+    .sort((a, b) => b.year.localeCompare(a.year))
+})
 const tractorSearch = ref('')
 const filteredTractors = computed(() => {
   const query = tractorSearch.value.trim().toLowerCase()
@@ -1458,6 +1798,32 @@ const complianceAlerts = computed(() => {
         });
       }
     }
+
+    // Service Hours
+    if (t.next_service_hours && Number(t.next_service_hours) > 0) {
+      const remHours = Number(t.next_service_hours) - Number(t.working_hours || 0);
+      if (remHours <= 0) {
+        list.push({
+          id: `tractor-srv-${t.id}`,
+          severity: 'danger',
+          category: 'tractor',
+          itemName: `${t.brand} ${t.model}`,
+          message: currentLang.value === 'it' ? `Tagliando ore superato (${t.working_hours || 0}/${t.next_service_hours} h)` : `Service hours exceeded (${t.working_hours || 0}/${t.next_service_hours} h)`,
+          date: `${t.working_hours || 0} h`,
+          action: () => openQuickMaintenanceForDeadline('tractor', t.id, 'service')
+        });
+      } else if (remHours <= 25) {
+        list.push({
+          id: `tractor-srv-${t.id}`,
+          severity: 'warning',
+          category: 'tractor',
+          itemName: `${t.brand} ${t.model}`,
+          message: currentLang.value === 'it' ? `Tagliando tra ${remHours.toFixed(1)} ore` : `Service due in ${remHours.toFixed(1)} h`,
+          date: `${t.next_service_hours} h`,
+          action: () => openQuickMaintenanceForDeadline('tractor', t.id, 'service')
+        });
+      }
+    }
   });
 
   // 2. Operators
@@ -1492,8 +1858,8 @@ const complianceAlerts = computed(() => {
       }
     }
 
-    // Medical Check
-    if (o.medical_expiration_date) {
+    // Medical Check (only for professional farms)
+    if (!isHobbyist.value && o.medical_expiration_date) {
       const exp = new Date(o.medical_expiration_date);
       exp.setHours(0,0,0,0);
       const diffTime = exp - today;
@@ -1521,8 +1887,8 @@ const complianceAlerts = computed(() => {
       }
     }
 
-    // Safety Course
-    if (o.safety_course_expiration_date) {
+    // Safety Course (only for professional farms)
+    if (!isHobbyist.value && o.safety_course_expiration_date) {
       const exp = new Date(o.safety_course_expiration_date);
       exp.setHours(0,0,0,0);
       const diffTime = exp - today;
@@ -1551,8 +1917,8 @@ const complianceAlerts = computed(() => {
     }
   });
 
-  // 3. Sprayers
-  const spList = sprayers.value || [];
+  // 3. Sprayers (only for professional farms)
+  const spList = isHobbyist.value ? [] : (sprayers.value || []);
   spList.forEach(s => {
     if (s.next_calibration_date) {
       const exp = new Date(s.next_calibration_date);
@@ -1861,8 +2227,8 @@ const userForm = ref({
 })
 
 // Forms data models
-const farmForm = ref({ company_name: '', vat_number: '', tax_code: '', owner_name: '', address: '', municipality: '', postal_code: '', province: '' })
-const editFarmForm = ref({ id: '', company_name: '', vat_number: '', tax_code: '', owner_name: '', address: '', municipality: '', postal_code: '', province: '' })
+const farmForm = ref({ company_name: '', vat_number: '', tax_code: '', owner_name: '', address: '', municipality: '', postal_code: '', province: '', farm_type: 'professional' })
+const editFarmForm = ref({ id: '', company_name: '', vat_number: '', tax_code: '', owner_name: '', address: '', municipality: '', postal_code: '', province: '', farm_type: 'professional' })
 const operatorForm = ref({
   name: '',
   license_number: '',
@@ -1875,6 +2241,7 @@ const operatorForm = ref({
   license_attachment_path: '',
   medical_expiration_date: '',
   safety_course_expiration_date: '',
+  no_license_pfnpo: false,
   is_active: true
 })
 const sprayerForm = ref({ brand: '', model: '', last_calibration_date: '', average_water_volume: 300, sprayer_type: '', tank_capacity_liters: null, serial_number: '', calibration_certificate_num: '', next_calibration_date: '' })
@@ -2081,6 +2448,10 @@ const activeFarm = computed(() => {
   return farms.value.find(f => f.id === selectedFarmId.value) || null
 })
 
+const isHobbyist = computed(() => {
+  return activeFarm.value?.farm_type === 'hobbyist'
+})
+
 const activeInventory = computed(() => {
   const activeMap = {}
   purchases.value.forEach(p => {
@@ -2266,9 +2637,15 @@ const isPesticideRevoked = computed(() => {
 
 const isOperatorLicenseExpired = computed(() => {
   if (!selectedOperator.value || !treatmentForm.value.treatment_date) return false
+  if (selectedOperator.value.no_license_pfnpo) return false
+  if (!selectedOperator.value.license_expiration_date) return false
   const expDate = new Date(selectedOperator.value.license_expiration_date)
   const treatDate = new Date(treatmentForm.value.treatment_date)
   return treatDate > expDate
+})
+
+const isOperatorPfnpoWarning = computed(() => {
+  return Boolean(selectedOperator.value && selectedOperator.value.no_license_pfnpo)
 })
 
 const hasNoValidLicensedOperator = computed(() => {
@@ -2277,6 +2654,7 @@ const hasNoValidLicensedOperator = computed(() => {
   const refDate = new Date(refDateStr)
   return !operators.value.some(o => {
     if (o.is_active === false) return false
+    if (isHobbyist.value && o.no_license_pfnpo) return true
     if (!o.license_number || !o.license_expiration_date) return false
     return new Date(o.license_expiration_date) >= refDate
   })
@@ -2822,7 +3200,7 @@ async function fetchData() {
 
     if (selectedFarmId.value) {
       const farmParam = `?farm_id=${selectedFarmId.value}`
-      const [resOps, resSprayers, resTractors, resPlots, resPurchases, resTreatments, resWastes, resHarvests, resAgronomic] = await Promise.all([
+      const [resOps, resSprayers, resTractors, resPlots, resPurchases, resTreatments, resWastes, resHarvests, resAgronomic, resMaint, resTx] = await Promise.all([
         fetch(`${API_URL}/operators${farmParam}`),
         fetch(`${API_URL}/sprayers${farmParam}`),
         fetch(`${API_URL}/tractors${farmParam}`),
@@ -2831,7 +3209,9 @@ async function fetchData() {
         fetch(`${API_URL}/treatments${farmParam}`),
         fetch(`${API_URL}/waste-disposals${farmParam}`),
         fetch(`${API_URL}/harvests${farmParam}`),
-        fetch(`${API_URL}/agronomic-logs${farmParam}`)
+        fetch(`${API_URL}/agronomic-logs${farmParam}`),
+        fetch(`${API_URL}/machinery-maintenance${farmParam}`),
+        fetch(`${API_URL}/transactions${farmParam}`)
       ])
 
       if (resOps.ok) operators.value = (await resOps.json()) || []
@@ -2844,6 +3224,8 @@ async function fetchData() {
       if (resWastes.ok) wasteDisposals.value = (await resWastes.json()) || []
       if (resHarvests.ok) harvests.value = (await resHarvests.json()) || []
       if (resAgronomic.ok) agronomicLogs.value = (await resAgronomic.json()) || []
+      if (resMaint.ok) machineryMaintenance.value = (await resMaint.json()) || []
+      if (resTx.ok) farmTransactions.value = (await resTx.json()) || []
       await fetchSianHistory()
     }
 
@@ -3736,13 +4118,14 @@ function openEditFarmModal() {
   editFarmForm.value = {
     id: activeFarm.value.id,
     company_name: activeFarm.value.company_name,
-    vat_number: activeFarm.value.vat_number,
+    vat_number: activeFarm.value.vat_number || '',
     tax_code: activeFarm.value.tax_code || '',
     owner_name: activeFarm.value.owner_name,
     address: activeFarm.value.address || '',
     municipality: activeFarm.value.municipality,
     postal_code: activeFarm.value.postal_code,
-    province: activeFarm.value.province
+    province: activeFarm.value.province,
+    farm_type: activeFarm.value.farm_type || 'professional'
   }
   showEditFarmModal.value = true
 }
@@ -3786,6 +4169,7 @@ function openAddOperatorModal() {
     license_attachment_path: '',
     medical_expiration_date: '',
     safety_course_expiration_date: '',
+    no_license_pfnpo: false,
     is_active: true
   }
   isUploadingLicense.value = false
@@ -3807,6 +4191,7 @@ function editOperator(o) {
     license_attachment_path: o.license_attachment_path || '',
     medical_expiration_date: o.medical_expiration_date || '',
     safety_course_expiration_date: o.safety_course_expiration_date || '',
+    no_license_pfnpo: Boolean(o.no_license_pfnpo),
     is_active: o.is_active !== undefined ? o.is_active : true
   }
   isUploadingLicense.value = false
@@ -4359,6 +4744,274 @@ function exportAgronomicLogsCSV() {
   const link = document.createElement('a')
   link.href = url
   link.download = `diario_agronomico_${new Date().toISOString().slice(0, 10)}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function onMaintenanceAssetChange() {
+  const val = maintenanceAssetChoice.value || ''
+  if (val.startsWith('tractor:')) {
+    const id = val.slice(8)
+    maintenanceForm.value.tractor_id = id
+    maintenanceForm.value.sprayer_id = ''
+    const tr = tractors.value.find(t => t.id === id)
+    if (tr) {
+      maintenanceForm.value.hours_at_maintenance = tr.working_hours || 0
+      if (maintenanceForm.value.maintenance_type === 'service' && !maintenanceForm.value.next_service_hours) {
+        maintenanceForm.value.next_service_hours = Number(tr.working_hours || 0) + 250
+      }
+    }
+  } else if (val.startsWith('sprayer:')) {
+    maintenanceForm.value.sprayer_id = val.slice(8)
+    maintenanceForm.value.tractor_id = ''
+    maintenanceForm.value.hours_at_maintenance = null
+  } else {
+    maintenanceForm.value.tractor_id = ''
+    maintenanceForm.value.sprayer_id = ''
+  }
+}
+
+function openAddMaintenanceModal() {
+  editingMaintenanceId.value = ''
+  maintenanceAssetChoice.value = tractors.value.length > 0 ? `tractor:${tractors.value[0].id}` : (sprayers.value.length > 0 ? `sprayer:${sprayers.value[0].id}` : '')
+  maintenanceForm.value = {
+    tractor_id: '',
+    sprayer_id: '',
+    maintenance_date: new Date().toISOString().slice(0, 10),
+    maintenance_type: 'service',
+    description: '',
+    hours_at_maintenance: null,
+    next_service_hours: null,
+    next_due_date: '',
+    cost_eur: null,
+    provider: '',
+    notes: '',
+    update_machinery: true
+  }
+  onMaintenanceAssetChange()
+  showMaintenanceModal.value = true
+}
+
+function openQuickMaintenanceForDeadline(kind, id, type) {
+  openAddMaintenanceModal()
+  maintenanceAssetChoice.value = `${kind}:${id}`
+  maintenanceForm.value.maintenance_type = type
+  if (type === 'service') maintenanceForm.value.description = currentLang.value === 'it' ? 'Tagliando periodico (olio e filtri)' : 'Routine service'
+  else if (type === 'inspection') maintenanceForm.value.description = currentLang.value === 'it' ? 'Rinnovo revisione periodica' : 'Periodic inspection renewal'
+  else if (type === 'insurance') maintenanceForm.value.description = currentLang.value === 'it' ? 'Rinnovo polizza assicurativa' : 'Insurance renewal'
+  else if (type === 'calibration') maintenanceForm.value.description = currentLang.value === 'it' ? 'Taratura funzionale atomizzatore' : 'Sprayer calibration'
+  onMaintenanceAssetChange()
+}
+
+function editMaintenance(m) {
+  editingMaintenanceId.value = m.id
+  maintenanceAssetChoice.value = m.tractor_id ? `tractor:${m.tractor_id}` : (m.sprayer_id ? `sprayer:${m.sprayer_id}` : '')
+  maintenanceForm.value = {
+    tractor_id: m.tractor_id || '',
+    sprayer_id: m.sprayer_id || '',
+    maintenance_date: m.maintenance_date,
+    maintenance_type: m.maintenance_type || 'service',
+    description: m.description || '',
+    hours_at_maintenance: m.hours_at_maintenance || null,
+    next_service_hours: m.next_service_hours || null,
+    next_due_date: m.next_due_date || '',
+    cost_eur: m.cost_eur || null,
+    provider: m.provider || '',
+    notes: m.notes || '',
+    update_machinery: false
+  }
+  showMaintenanceModal.value = true
+}
+
+async function submitMaintenance() {
+  try {
+    const data = {
+      ...maintenanceForm.value,
+      farm_id: selectedFarmId.value,
+      hours_at_maintenance: maintenanceForm.value.hours_at_maintenance ? Number(maintenanceForm.value.hours_at_maintenance) : 0,
+      next_service_hours: maintenanceForm.value.next_service_hours ? Number(maintenanceForm.value.next_service_hours) : 0,
+      cost_eur: maintenanceForm.value.cost_eur ? Number(maintenanceForm.value.cost_eur) : 0
+    }
+    let res
+    if (editingMaintenanceId.value) {
+      data.id = editingMaintenanceId.value
+      res = await fetch(`${API_URL}/machinery-maintenance`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    } else {
+      res = await fetch(`${API_URL}/machinery-maintenance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    }
+    if (res.ok) {
+      showMaintenanceModal.value = false
+      editingMaintenanceId.value = ''
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+async function deleteMaintenance(id) {
+  if (!confirm(currentLang.value === 'it' ? 'Sei sicuro di voler eliminare questo intervento?' : 'Are you sure you want to delete this maintenance record?')) return
+  try {
+    const res = await fetch(`${API_URL}/machinery-maintenance?id=${id}&farm_id=${selectedFarmId.value}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+function exportMaintenanceCSV() {
+  const headers = ['Data', 'Mezzo', 'Tipo', 'Descrizione', 'Ore Mezzo', 'Prossimo Tagliando (h)', 'Prossima Scadenza', 'Costo EUR', 'Officina/Fornitore', 'Note']
+  const rows = filteredMaintenance.value.map(m => [
+    m.maintenance_date,
+    getMaintenanceAssetName(m),
+    getMaintenanceTypeInfo(m.maintenance_type).it,
+    m.description,
+    m.hours_at_maintenance || '',
+    m.next_service_hours || '',
+    m.next_due_date || '',
+    m.cost_eur || '',
+    m.provider || '',
+    (m.notes || '').replace(/\r?\n/g, ' ')
+  ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(','))
+  const csvContent = [headers.join(','), ...rows].join('\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `manutenzioni_${new Date().toISOString().slice(0, 10)}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function openAddTransactionModal(defaultType = 'expense') {
+  editingTransactionId.value = ''
+  transactionForm.value = {
+    transaction_date: new Date().toISOString().slice(0, 10),
+    transaction_type: defaultType,
+    category: defaultType === 'income' ? 'direct_sale' : 'pesticides_fertilizers',
+    description: '',
+    amount_eur: null,
+    plot_id: '',
+    crop_name: '',
+    counterparty: '',
+    notes: ''
+  }
+  showTransactionModal.value = true
+}
+
+function onTransactionTypeChange() {
+  transactionForm.value.category = transactionForm.value.transaction_type === 'income' ? 'direct_sale' : 'pesticides_fertilizers'
+}
+
+function editTransaction(t) {
+  editingTransactionId.value = t.id
+  transactionForm.value = {
+    transaction_date: t.transaction_date,
+    transaction_type: t.transaction_type,
+    category: t.category,
+    description: t.description || '',
+    amount_eur: t.amount_eur,
+    plot_id: t.plot_id || '',
+    crop_name: t.crop_name || '',
+    counterparty: t.counterparty || '',
+    notes: t.notes || ''
+  }
+  showTransactionModal.value = true
+}
+
+async function submitTransaction() {
+  try {
+    const data = {
+      ...transactionForm.value,
+      farm_id: selectedFarmId.value,
+      amount_eur: Number(transactionForm.value.amount_eur || 0)
+    }
+    let res
+    if (editingTransactionId.value) {
+      data.id = editingTransactionId.value
+      res = await fetch(`${API_URL}/transactions`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    } else {
+      res = await fetch(`${API_URL}/transactions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+    }
+    if (res.ok) {
+      showTransactionModal.value = false
+      editingTransactionId.value = ''
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+async function deleteTransaction(id) {
+  if (!confirm(currentLang.value === 'it' ? 'Sei sicuro di voler eliminare questo movimento?' : 'Are you sure you want to delete this transaction?')) return
+  try {
+    const res = await fetch(`${API_URL}/transactions?id=${id}&farm_id=${selectedFarmId.value}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      await fetchData()
+    } else {
+      const errData = await res.json()
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+function exportTransactionsCSV() {
+  const headers = ['Data', 'Tipo', 'Categoria', 'Descrizione', 'Importo EUR', 'Appezzamento', 'Coltura', 'Fornitore/Cliente', 'Origine', 'Note']
+  const rows = filteredFinancialEntries.value.map(e => {
+    const plotName = plots.value.find(p => p.id === e.plot_id)?.name || ''
+    return [
+      e.transaction_date,
+      e.transaction_type === 'income' ? 'Entrata' : 'Uscita',
+      getFinanceCategoryInfo(e.transaction_type, e.category).it,
+      e.description,
+      Number(e.amount_eur).toFixed(2),
+      plotName,
+      e.crop_name || '',
+      e.counterparty || '',
+      e.isAutoMaintenance ? 'Manutenzione Mezzi' : 'Manuale',
+      (e.notes || '').replace(/\r?\n/g, ' ')
+    ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(',')
+  })
+  const csvContent = [headers.join(','), ...rows].join('\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `bilancio_${new Date().toISOString().slice(0, 10)}.csv`
   link.click()
   URL.revokeObjectURL(url)
 }
@@ -7218,11 +7871,24 @@ function selectPesticideForMapping(p) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
           <span>{{ t('tabHarvests') }}</span>
         </div>
+        <div class="nav-item" :class="{ active: activeTab === 'deadlines' }" @click="activeTab = 'deadlines'; isSidebarOpen = false" style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            <span>{{ t('tabDeadlines') }}</span>
+          </div>
+          <span v-if="urgentDeadlinesCount > 0" style="background-color: #D97706; color: white; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: bold; margin-left: auto;">
+            {{ urgentDeadlinesCount }}
+          </span>
+        </div>
 
         <div class="sidebar-section-label">{{ currentLang === 'it' ? 'Gestione' : 'Management' }}</div>
-        <div class="nav-item" :class="{ active: activeTab === 'waste_disposals' || activeTab === 'masterdata_sian' }" @click="if (activeTab !== 'waste_disposals' && activeTab !== 'masterdata_sian') { activeTab = 'waste_disposals'; } isSidebarOpen = false">
+        <div v-if="!isHobbyist" class="nav-item" :class="{ active: activeTab === 'waste_disposals' || activeTab === 'masterdata_sian' }" @click="if (activeTab !== 'waste_disposals' && activeTab !== 'masterdata_sian') { activeTab = 'waste_disposals'; } isSidebarOpen = false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6h14"></path><path d="M4 10v11"></path><path d="M20 10v11"></path><path d="M8 14v3"></path><path d="M12 14v3"></path><path d="M16 14v3"></path></svg>
           <span>{{ t('tabCompliance') }}</span>
+        </div>
+        <div class="nav-item" :class="{ active: activeTab === 'finances' }" @click="activeTab = 'finances'; isSidebarOpen = false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+          <span>{{ t('tabFinances') }}</span>
         </div>
         <div class="nav-item" :class="{ active: activeTab.startsWith('masterdata_') && activeTab !== 'masterdata_sian' }" @click="if (!activeTab.startsWith('masterdata_') || activeTab === 'masterdata_sian') { activeTab = 'masterdata_plots'; } isSidebarOpen = false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
@@ -7313,7 +7979,7 @@ function selectPesticideForMapping(p) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
           <span>{{ t('operatorsLabel') }}</span>
         </div>
-        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_sprayers' }" @click="activeTab = 'masterdata_sprayers'">
+        <div v-if="!isHobbyist" class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_sprayers' }" @click="activeTab = 'masterdata_sprayers'">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
           <span>{{ t('sprayersLabel') }}</span>
         </div>
@@ -7321,11 +7987,15 @@ function selectPesticideForMapping(p) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
           <span>{{ t('tractorsLabel') }}</span>
         </div>
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_maintenance' }" @click="activeTab = 'masterdata_maintenance'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+          <span>{{ t('tabMaintenance') }}</span>
+        </div>
         <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_catalog' }" @click="activeTab = 'masterdata_catalog'">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
           <span>{{ t('catalogTitle') }}</span>
         </div>
-        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_eppo' }" @click="activeTab = 'masterdata_eppo'">
+        <div v-if="!isHobbyist" class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_eppo' }" @click="activeTab = 'masterdata_eppo'">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 0 1 10 10c0 5.523-4.477 10-10 10S2 17.523 2 12c0-2.4 1.35-4.7 3.5-6"></path><path d="M12 6a6 6 0 0 1 6 6c0 3.3-2.7 6-6 6s-6-2.7-6-6"></path><circle cx="12" cy="12" r="2"></circle></svg>
           <span>{{ t('eppoCatalogTitle') }}</span>
         </div>
@@ -8674,6 +9344,368 @@ function selectPesticideForMapping(p) {
         </div>
       </div>
 
+      <!-- TAB: SIMPLIFIED FINANCES -->
+      <div v-if="activeTab === 'finances'" class="animated-fade-in">
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">
+              💶 {{ currentLang === 'it' ? 'Bilancio Semplificato' : 'Simplified Farm Finances' }}
+            </h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">
+              {{ currentLang === 'it' ? 'Costi, ricavi, autoconsumo e costo reale di produzione (include automaticamente le spese di manutenzione mezzi)' : 'Expenses, income and real production unit cost (automatically includes machinery maintenance costs)' }}
+            </p>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <button v-if="filteredFinancialEntries.length > 0" @click="exportTransactionsCSV" class="btn-secondary" style="background: rgba(255,255,255,0.14); color: white; border-color: rgba(255,255,255,0.3); margin: 0;">
+              📥 {{ currentLang === 'it' ? 'Esporta CSV' : 'Export CSV' }}
+            </button>
+            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="openAddTransactionModal('expense')" class="btn-primary" style="margin: 0;">
+              + {{ currentLang === 'it' ? 'Registra Movimento' : 'Add Entry' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Summary Cards -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px;">
+          <div class="glass-panel" style="padding: 16px; border-left: 4px solid #16A34A;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Entrate Totali' : 'Total Income' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: #16A34A; margin-top: 4px;">€ {{ financeSummaryMetrics.totalIncome }}</div>
+          </div>
+          <div class="glass-panel" style="padding: 16px; border-left: 4px solid #DC2626;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Uscite Totali' : 'Total Expenses' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: #DC2626; margin-top: 4px;">€ {{ financeSummaryMetrics.totalExpense }}</div>
+          </div>
+          <div class="glass-panel" style="padding: 16px;" :style="{ borderLeft: '4px solid ' + (financeSummaryMetrics.netMarginPositive ? '#16A34A' : '#DC2626') }">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Margine Netto' : 'Net Margin' }}</div>
+            <div style="font-size: 26px; font-weight: 800; margin-top: 4px;" :style="{ color: financeSummaryMetrics.netMarginPositive ? '#16A34A' : '#DC2626' }">
+              € {{ financeSummaryMetrics.netMargin }}
+            </div>
+          </div>
+          <div class="glass-panel" style="padding: 16px; border-left: 4px solid #D97706;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Costo Unitario Stimato' : 'Est. Unit Cost' }}</div>
+            <div style="font-size: 18px; font-weight: 800; color: #b45309; margin-top: 8px;">{{ financeSummaryMetrics.unitCostLabel || '—' }}</div>
+          </div>
+        </div>
+
+        <!-- Breakdown + Yearly Comparison -->
+        <div v-if="financeExpenseBreakdown.length > 0 || financeYearlyComparison.length > 0" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-bottom: 24px;">
+          <div v-if="financeExpenseBreakdown.length > 0" class="glass-panel" style="padding: 18px;">
+            <h3 style="margin: 0 0 12px 0; color: var(--primary-dark); font-size: 15px;">📊 {{ currentLang === 'it' ? 'Ripartizione Spese per Categoria' : 'Expenses by Category' }}</h3>
+            <div v-for="b in financeExpenseBreakdown" :key="b.category" style="margin-bottom: 10px;">
+              <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 3px;">
+                <span>{{ b.info.icon }} {{ currentLang === 'it' ? b.info.it : b.info.en }}</span>
+                <strong>€ {{ b.amount }} ({{ b.pct }}%)</strong>
+              </div>
+              <div style="width: 100%; height: 7px; background: #e2e8f0; border-radius: 99px; overflow: hidden;">
+                <div :style="{ width: b.pct + '%', height: '100%', background: 'var(--primary)', borderRadius: '99px' }"></div>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="financeYearlyComparison.length > 0" class="glass-panel" style="padding: 18px;">
+            <h3 style="margin: 0 0 12px 0; color: var(--primary-dark); font-size: 15px;">📅 {{ currentLang === 'it' ? 'Confronto Anno su Anno' : 'Year-over-Year' }}</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ currentLang === 'it' ? 'Anno' : 'Year' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Entrate' : 'Income' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Uscite' : 'Expenses' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Margine' : 'Margin' }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="y in financeYearlyComparison" :key="y.year">
+                  <td><strong>{{ y.year }}</strong></td>
+                  <td style="color: #16A34A;">€ {{ y.income.toFixed(2) }}</td>
+                  <td style="color: #DC2626;">€ {{ y.expense.toFixed(2) }}</td>
+                  <td><strong :style="{ color: y.margin >= 0 ? '#16A34A' : '#DC2626' }">€ {{ y.margin.toFixed(2) }}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="glass-panel" style="margin-bottom: 24px; padding: 18px;">
+          <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+            <div style="flex: 2; min-width: 200px; position: relative;">
+              <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-light)">🔍</span>
+              <input v-model="financeSearch" type="text" :placeholder="currentLang === 'it' ? 'Cerca descrizione, fornitore, coltura...' : 'Search description, counterparty, crop...'" style="width: 100%; padding: 10px 12px 10px 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); outline: none; font-size: 14px;" />
+            </div>
+            <select v-model="financeTypeFilter" style="flex: 1; min-width: 130px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; font-size: 14px;">
+              <option value="all">{{ currentLang === 'it' ? 'Tutti i movimenti' : 'All Types' }}</option>
+              <option value="expense">🔴 {{ currentLang === 'it' ? 'Solo Uscite' : 'Expenses Only' }}</option>
+              <option value="income">🟢 {{ currentLang === 'it' ? 'Solo Entrate' : 'Income Only' }}</option>
+            </select>
+            <select v-model="financeYearFilter" style="flex: 0.8; min-width: 120px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; font-size: 14px;">
+              <option value="all">{{ currentLang === 'it' ? 'Tutti gli anni' : 'All Years' }}</option>
+              <option v-for="y in financeYears" :key="y" :value="y">{{ y }}</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Transactions Table -->
+        <div class="glass-panel">
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ currentLang === 'it' ? 'Data' : 'Date' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Categoria & Descrizione' : 'Category & Description' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Appezzamento / Coltura' : 'Plot / Crop' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Fornitore / Cliente' : 'Counterparty' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Importo' : 'Amount' }}</th>
+                  <th v-if="currentUser && currentUser.role !== 'read_only'">{{ t('colActions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="e in filteredFinancialEntries" :key="e.id">
+                  <td style="white-space: nowrap;"><strong>{{ e.transaction_date }}</strong></td>
+                  <td>
+                    <span class="badge" :class="e.transaction_type === 'income' ? 'badge-success' : 'badge-danger'" style="margin-bottom: 4px; display: inline-block;">
+                      {{ getFinanceCategoryInfo(e.transaction_type, e.category).icon }}
+                      {{ currentLang === 'it' ? getFinanceCategoryInfo(e.transaction_type, e.category).it : getFinanceCategoryInfo(e.transaction_type, e.category).en }}
+                    </span>
+                    <span v-if="e.isAutoMaintenance" class="badge" style="margin-left: 4px; background: rgba(59,130,246,0.1); color: #1d4ed8; font-size: 10px;">
+                      Auto
+                    </span>
+                    <div style="font-weight: 600;">{{ e.description }}</div>
+                  </td>
+                  <td>
+                    <div v-if="e.plot_id">📍 {{ plots.find(p => p.id === e.plot_id)?.name || '' }}</div>
+                    <div v-if="e.crop_name" style="font-size: 12px; color: var(--primary-dark);">🌱 {{ e.crop_name }}</div>
+                    <span v-if="!e.plot_id && !e.crop_name" style="color: var(--text-light);">—</span>
+                  </td>
+                  <td>{{ e.counterparty || '—' }}</td>
+                  <td style="white-space: nowrap;">
+                    <strong :style="{ color: e.transaction_type === 'income' ? '#16A34A' : '#DC2626' }">
+                      {{ e.transaction_type === 'income' ? '+' : '-' }} € {{ Number(e.amount_eur).toFixed(2) }}
+                    </strong>
+                  </td>
+                  <td v-if="currentUser && currentUser.role !== 'read_only'" style="white-space: nowrap;">
+                    <template v-if="!e.isAutoMaintenance">
+                      <button @click="editTransaction(e)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="t('btnEdit')">✏️</button>
+                      <button @click="deleteTransaction(e.id)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="t('btnDelete')">🗑️</button>
+                    </template>
+                    <button v-else @click="activeTab = 'masterdata_maintenance'" class="btn-secondary" style="padding: 3px 8px; font-size: 11px; margin: 0;">
+                      {{ currentLang === 'it' ? 'Vedi Manut.' : 'View Maint.' }}
+                    </button>
+                  </td>
+                </tr>
+                <tr v-if="filteredFinancialEntries.length === 0">
+                  <td :colspan="currentUser && currentUser.role !== 'read_only' ? 6 : 5" style="text-align: center; padding: 30px; color: var(--text-light);">
+                    {{ currentLang === 'it' ? 'Nessun movimento registrato.' : 'No financial entries yet.' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: UNIFIED DEADLINES -->
+      <div v-if="activeTab === 'deadlines'" class="animated-fade-in">
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">
+              ⏰ {{ currentLang === 'it' ? 'Scadenzario Unificato' : 'Unified Deadlines' }}
+            </h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">
+              {{ currentLang === 'it' ? 'Tutte le scadenze di mezzi (assicurazioni, revisioni, tagliandi a ore, tarature), operatori e contratti' : 'All machinery, operator and lease deadlines in one place' }}
+            </p>
+          </div>
+          <button v-if="currentUser && currentUser.role !== 'read_only'" @click="openAddMaintenanceModal" class="btn-primary" style="margin: 0;">
+            + {{ currentLang === 'it' ? 'Registra Manutenzione' : 'Log Maintenance' }}
+          </button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 24px;">
+          <div class="glass-panel" style="padding: 16px; border-left: 4px solid #DC2626;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">🔴 {{ currentLang === 'it' ? 'Scaduti / Superati' : 'Expired / Overdue' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: #DC2626; margin-top: 4px;">{{ unifiedDeadlines.filter(d => d.status === 'expired').length }}</div>
+          </div>
+          <div class="glass-panel" style="padding: 16px; border-left: 4px solid #D97706;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">🟡 {{ currentLang === 'it' ? 'In Scadenza (≤60gg / ≤25h)' : 'Due Soon' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: #D97706; margin-top: 4px;">{{ unifiedDeadlines.filter(d => d.status === 'soon').length }}</div>
+          </div>
+          <div class="glass-panel" style="padding: 16px; border-left: 4px solid #16A34A;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">🟢 {{ currentLang === 'it' ? 'In Regola' : 'Up to Date' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: #16A34A; margin-top: 4px;">{{ unifiedDeadlines.filter(d => d.status === 'ok').length }}</div>
+          </div>
+        </div>
+
+        <div class="glass-panel" style="margin-bottom: 24px; padding: 16px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+          <select v-model="deadlineCategoryFilter" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; font-size: 14px;">
+            <option value="all">{{ currentLang === 'it' ? 'Tutte le categorie' : 'All Categories' }}</option>
+            <option value="machinery">🚜 {{ currentLang === 'it' ? 'Mezzi & Tagliandi' : 'Machinery' }}</option>
+            <option value="operator">👤 {{ currentLang === 'it' ? 'Operatori & Patentini' : 'Operators' }}</option>
+            <option v-if="!isHobbyist" value="plot">📍 {{ currentLang === 'it' ? 'Contratti Terreni' : 'Plot Leases' }}</option>
+          </select>
+          <select v-model="deadlineStatusFilter" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; font-size: 14px;">
+            <option value="all">{{ currentLang === 'it' ? 'Tutti gli stati' : 'All Statuses' }}</option>
+            <option value="expired">🔴 {{ currentLang === 'it' ? 'Scaduti' : 'Expired' }}</option>
+            <option value="soon">🟡 {{ currentLang === 'it' ? 'In scadenza' : 'Due Soon' }}</option>
+            <option value="ok">🟢 {{ currentLang === 'it' ? 'In regola' : 'Up to Date' }}</option>
+          </select>
+        </div>
+
+        <div class="glass-panel">
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ currentLang === 'it' ? 'Stato' : 'Status' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Elemento' : 'Item' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Scadenza' : 'Deadline' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Data / Soglia' : 'Due Date / Hours' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Rimanente' : 'Remaining' }}</th>
+                  <th v-if="currentUser && currentUser.role !== 'read_only'">{{ t('colActions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="d in filteredUnifiedDeadlines" :key="d.id">
+                  <td>
+                    <span v-if="d.status === 'expired'" class="badge badge-danger">🔴 {{ currentLang === 'it' ? 'Scaduto' : 'Expired' }}</span>
+                    <span v-else-if="d.status === 'soon'" class="badge badge-warning">🟡 {{ currentLang === 'it' ? 'In scadenza' : 'Due Soon' }}</span>
+                    <span v-else class="badge badge-success">🟢 {{ currentLang === 'it' ? 'OK' : 'OK' }}</span>
+                  </td>
+                  <td><strong>{{ d.itemName }}</strong></td>
+                  <td>{{ d.label }}</td>
+                  <td><strong>{{ d.dueLabel }}</strong></td>
+                  <td>
+                    <span v-if="d.isHours">{{ d.diffDays <= 0 ? (currentLang === 'it' ? 'Superato' : 'Exceeded') : `${d.diffDays} h` }}</span>
+                    <span v-else>{{ d.diffDays <= 0 ? (currentLang === 'it' ? `Da ${Math.abs(d.diffDays)} gg` : `${Math.abs(d.diffDays)}d ago`) : `${d.diffDays} gg` }}</span>
+                  </td>
+                  <td v-if="currentUser && currentUser.role !== 'read_only'">
+                    <button @click="d.actionFn()" class="btn-secondary" style="padding: 4px 10px; font-size: 12px; margin: 0;">
+                      {{ currentLang === 'it' ? 'Aggiorna / Rinnova' : 'Update / Renew' }}
+                    </button>
+                  </td>
+                </tr>
+                <tr v-if="filteredUnifiedDeadlines.length === 0">
+                  <td :colspan="currentUser && currentUser.role !== 'read_only' ? 6 : 5" style="text-align: center; padding: 30px; color: var(--text-light);">
+                    {{ currentLang === 'it' ? 'Nessuna scadenza trovata per i filtri selezionati.' : 'No deadlines found.' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: MASTER DATA -> MACHINERY MAINTENANCE -->
+      <div v-if="activeTab === 'masterdata_maintenance'" class="animated-fade-in">
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">
+              🔧 {{ currentLang === 'it' ? 'Registro Manutenzioni Mezzi' : 'Machinery Maintenance Log' }}
+            </h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">
+              {{ currentLang === 'it' ? 'Storico tagliandi, riparazioni, ricambi, revisioni, assicurazioni e costi per trattori e atomizzatori' : 'History of services, repairs, parts, inspections and costs' }}
+            </p>
+          </div>
+          <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+            <button v-if="filteredMaintenance.length > 0" @click="exportMaintenanceCSV" class="btn-secondary" style="background: rgba(255,255,255,0.14); color: white; border-color: rgba(255,255,255,0.3); margin: 0;">
+              📥 {{ currentLang === 'it' ? 'Esporta CSV' : 'Export CSV' }}
+            </button>
+            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="openAddMaintenanceModal" class="btn-primary" style="margin: 0;">
+              + {{ currentLang === 'it' ? 'Registra Intervento' : 'Log Maintenance' }}
+            </button>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 24px;">
+          <div class="glass-panel" style="padding: 16px;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Interventi' : 'Records' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: var(--primary-dark); margin-top: 4px;">{{ maintenanceSummaryMetrics.count }}</div>
+          </div>
+          <div class="glass-panel" style="padding: 16px;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Tagliandi' : 'Services' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: var(--primary); margin-top: 4px;">{{ maintenanceSummaryMetrics.serviceCount }}</div>
+          </div>
+          <div class="glass-panel" style="padding: 16px;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Spesa Totale' : 'Total Cost' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: #b45309; margin-top: 4px;">€ {{ maintenanceSummaryMetrics.totalCost }}</div>
+          </div>
+          <div class="glass-panel" style="padding: 16px;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Tagliandi Vicini' : 'Services Due Soon' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: #DC2626; margin-top: 4px;">{{ maintenanceSummaryMetrics.nearServiceTractors }}</div>
+          </div>
+        </div>
+
+        <div class="glass-panel" style="margin-bottom: 24px; padding: 18px;">
+          <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+            <div style="flex: 2; min-width: 200px; position: relative;">
+              <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-light)">🔍</span>
+              <input v-model="maintenanceSearch" type="text" :placeholder="currentLang === 'it' ? 'Cerca descrizione, officina, mezzo...' : 'Search description, provider, machinery...'" style="width: 100%; padding: 10px 12px 10px 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); outline: none; font-size: 14px;" />
+            </div>
+            <select v-model="maintenanceTypeFilter" style="flex: 1; min-width: 150px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; font-size: 14px;">
+              <option value="all">{{ currentLang === 'it' ? 'Tutti i tipi' : 'All Types' }}</option>
+              <option v-for="mt in maintenanceTypes" :key="mt.value" :value="mt.value">{{ mt.icon }} {{ currentLang === 'it' ? mt.it : mt.en }}</option>
+            </select>
+            <select v-model="maintenanceAssetFilter" style="flex: 1; min-width: 160px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; font-size: 14px;">
+              <option value="all">{{ currentLang === 'it' ? 'Tutti i mezzi' : 'All Machinery' }}</option>
+              <option v-for="tr in tractors" :key="'tr-' + tr.id" :value="'tractor:' + tr.id">🚜 {{ tr.brand }} {{ tr.model }}</option>
+              <option v-if="!isHobbyist" v-for="sp in sprayers" :key="'sp-' + sp.id" :value="'sprayer:' + sp.id">💨 {{ sp.brand }} {{ sp.model }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="glass-panel">
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ currentLang === 'it' ? 'Data' : 'Date' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Mezzo' : 'Machinery' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Tipo & Descrizione' : 'Type & Description' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Ore / Prossima Scad.' : 'Hours / Next Due' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Costo' : 'Cost' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Officina / Note' : 'Provider / Notes' }}</th>
+                  <th v-if="currentUser && currentUser.role !== 'read_only'">{{ t('colActions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="m in filteredMaintenance" :key="m.id">
+                  <td style="white-space: nowrap;"><strong>{{ m.maintenance_date }}</strong></td>
+                  <td><strong>{{ getMaintenanceAssetName(m) }}</strong></td>
+                  <td>
+                    <span class="badge" style="background: rgba(46,125,50,0.1); color: var(--primary-dark); margin-bottom: 4px; display: inline-block;">
+                      {{ getMaintenanceTypeInfo(m.maintenance_type).icon }} {{ currentLang === 'it' ? getMaintenanceTypeInfo(m.maintenance_type).it : getMaintenanceTypeInfo(m.maintenance_type).en }}
+                    </span>
+                    <div style="font-weight: 600;">{{ m.description }}</div>
+                  </td>
+                  <td>
+                    <div v-if="m.hours_at_maintenance">⏱️ {{ m.hours_at_maintenance }} h</div>
+                    <div v-if="m.next_service_hours" style="font-size: 12px; color: var(--primary);">🎯 {{ currentLang === 'it' ? 'Prossimo:' : 'Next:' }} {{ m.next_service_hours }} h</div>
+                    <div v-if="m.next_due_date" style="font-size: 12px; color: var(--primary);">📅 {{ m.next_due_date }}</div>
+                    <span v-if="!m.hours_at_maintenance && !m.next_service_hours && !m.next_due_date" style="color: var(--text-light);">—</span>
+                  </td>
+                  <td>
+                    <strong v-if="m.cost_eur">€ {{ Number(m.cost_eur).toFixed(2) }}</strong>
+                    <span v-else style="color: var(--text-light);">—</span>
+                  </td>
+                  <td style="max-width: 220px;">
+                    <div v-if="m.provider" style="font-size: 12px; font-weight: 600;">{{ m.provider }}</div>
+                    <div v-if="m.notes" style="font-size: 12px; color: var(--text-light);">{{ m.notes }}</div>
+                    <span v-if="!m.provider && !m.notes" style="color: var(--text-light);">—</span>
+                  </td>
+                  <td v-if="currentUser && currentUser.role !== 'read_only'" style="white-space: nowrap;">
+                    <button @click="editMaintenance(m)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="t('btnEdit')">✏️</button>
+                    <button @click="deleteMaintenance(m.id)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="t('btnDelete')">🗑️</button>
+                  </td>
+                </tr>
+                <tr v-if="filteredMaintenance.length === 0">
+                  <td :colspan="currentUser && currentUser.role !== 'read_only' ? 7 : 6" style="text-align: center; padding: 30px; color: var(--text-light);">
+                    {{ currentLang === 'it' ? 'Nessun intervento di manutenzione registrato.' : 'No maintenance records yet.' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <!-- TAB 4.3b: MASTER DATA - TRACTORS -->
       <div v-if="activeTab === 'masterdata_tractors'" class="animated-fade-in">
         <div class="dashboard-hero">
@@ -9620,13 +10652,20 @@ function selectPesticideForMapping(p) {
         </DialogHeader>
         <form @submit.prevent="submitFarm" class="space-y-3">
           <div>
+            <label>{{ currentLang === 'it' ? 'Profilo Gestione' : 'Farm Profile Type' }}</label>
+            <select v-model="farmForm.farm_type" class="w-full p-2 border border-border rounded-md bg-white">
+              <option value="professional">🏢 {{ currentLang === 'it' ? 'Azienda Professionale (P.IVA, SIAN, FIR)' : 'Professional Farm' }}</option>
+              <option value="hobbyist">🌿 {{ currentLang === 'it' ? 'Hobbista / Uso Privato (Semplificato)' : 'Hobbyist / Private Use (Simplified)' }}</option>
+            </select>
+          </div>
+          <div>
             <label>{{ t('fieldCompName') }}</label>
             <Input v-model="farmForm.company_name" type="text" required />
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label>{{ t('fieldVat') }}</label>
-              <Input v-model="farmForm.vat_number" type="text" required />
+              <label>{{ t('fieldVat') }} <span v-if="farmForm.farm_type === 'hobbyist'" class="text-xs text-muted-foreground">({{ currentLang === 'it' ? 'opzionale' : 'optional' }})</span></label>
+              <Input v-model="farmForm.vat_number" type="text" :required="farmForm.farm_type !== 'hobbyist'" />
             </div>
             <div>
               <label>{{ t('fieldTaxCode') }}</label>
@@ -9671,13 +10710,20 @@ function selectPesticideForMapping(p) {
         </DialogHeader>
         <form @submit.prevent="submitEditFarm" class="space-y-3">
           <div>
+            <label>{{ currentLang === 'it' ? 'Profilo Gestione' : 'Farm Profile Type' }}</label>
+            <select v-model="editFarmForm.farm_type" class="w-full p-2 border border-border rounded-md bg-white">
+              <option value="professional">🏢 {{ currentLang === 'it' ? 'Azienda Professionale (P.IVA, SIAN, FIR)' : 'Professional Farm' }}</option>
+              <option value="hobbyist">🌿 {{ currentLang === 'it' ? 'Hobbista / Uso Privato (Semplificato)' : 'Hobbyist / Private Use (Simplified)' }}</option>
+            </select>
+          </div>
+          <div>
             <label>{{ t('fieldCompName') }}</label>
             <Input v-model="editFarmForm.company_name" type="text" required />
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label>{{ t('fieldVat') }}</label>
-              <Input v-model="editFarmForm.vat_number" type="text" required />
+              <label>{{ t('fieldVat') }} <span v-if="editFarmForm.farm_type === 'hobbyist'" class="text-xs text-muted-foreground">({{ currentLang === 'it' ? 'opzionale' : 'optional' }})</span></label>
+              <Input v-model="editFarmForm.vat_number" type="text" :required="editFarmForm.farm_type !== 'hobbyist'" />
             </div>
             <div>
               <label>{{ t('fieldTaxCode') }}</label>
@@ -9753,18 +10799,30 @@ function selectPesticideForMapping(p) {
             </select>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div v-if="isHobbyist || operatorForm.no_license_pfnpo" style="margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35);">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <input v-model="operatorForm.no_license_pfnpo" type="checkbox" id="noLicensePfnpoCheck" style="width: auto; margin: 0; cursor: pointer;" />
+              <label for="noLicensePfnpoCheck" style="margin: 0; cursor: pointer; font-weight: 600; font-size: 13px; color: #92400e;">
+                {{ currentLang === 'it' ? 'Senza patentino (solo prodotti uso non professionale PFnPE / PFnPO)' : 'No license (non-professional PFnPE / PFnPO products only)' }}
+              </label>
+            </div>
+            <p style="font-size: 11.5px; color: #92400e; margin: 4px 0 0 24px;">
+              {{ currentLang === 'it' ? 'Ai sensi del D.Lgs. 150/2012, i fitofarmaci professionali richiedono sempre il patentino.' : 'Professional plant protection products always require a valid license.' }}
+            </p>
+          </div>
+
+          <div v-if="!operatorForm.no_license_pfnpo" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
             <div>
               <label>{{ t('fieldLicenseNum') }} *</label>
-              <input v-model="operatorForm.license_number" type="text" required />
+              <input v-model="operatorForm.license_number" type="text" :required="!operatorForm.no_license_pfnpo" />
             </div>
             <div>
               <label>{{ t('fieldLicenseExp') }} *</label>
-              <input v-model="operatorForm.license_expiration_date" type="date" required />
+              <input v-model="operatorForm.license_expiration_date" type="date" :required="!operatorForm.no_license_pfnpo" />
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div v-if="!operatorForm.no_license_pfnpo" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
             <div>
               <label>{{ t('fieldLicenseIssuance') }}</label>
               <input v-model="operatorForm.license_issuance_date" type="date" />
@@ -9792,7 +10850,7 @@ function selectPesticideForMapping(p) {
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div v-if="!isHobbyist" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
             <div>
               <label>{{ t('fieldMedicalExp') }}</label>
               <input v-model="operatorForm.medical_expiration_date" type="date" />
@@ -9969,6 +11027,162 @@ function selectPesticideForMapping(p) {
         </form>
       </DialogContent>
     </Dialog>
+
+    <!-- MODAL: ADD / EDIT TRANSACTION -->
+    <div v-if="showTransactionModal" class="modal-overlay">
+      <div class="modal-content glass-panel" style="width: 560px; max-width: 95vw; max-height: 90vh; overflow-y: auto;">
+        <h2 style="color: var(--primary-dark); margin-bottom: 16px;">
+          💶 {{ editingTransactionId ? (currentLang === 'it' ? 'Modifica Movimento' : 'Edit Entry') : (currentLang === 'it' ? 'Registra Movimento' : 'Log Financial Entry') }}
+        </h2>
+
+        <form @submit.prevent="submitTransaction">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ currentLang === 'it' ? 'Tipo Movimento *' : 'Type *' }}</label>
+              <select v-model="transactionForm.transaction_type" @change="onTransactionTypeChange" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                <option value="expense">🔴 {{ currentLang === 'it' ? 'Uscita / Spesa' : 'Expense' }}</option>
+                <option value="income">🟢 {{ currentLang === 'it' ? 'Entrata / Ricavo' : 'Income' }}</option>
+              </select>
+            </div>
+            <div>
+              <label>{{ currentLang === 'it' ? 'Data *' : 'Date *' }}</label>
+              <input v-model="transactionForm.transaction_date" type="date" required />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ currentLang === 'it' ? 'Categoria *' : 'Category *' }}</label>
+              <select v-model="transactionForm.category" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                <option v-for="cat in availableModalFinanceCategories" :key="cat.value" :value="cat.value">
+                  {{ cat.icon }} {{ currentLang === 'it' ? cat.it : cat.en }}
+                </option>
+              </select>
+            </div>
+            <div>
+              <label>{{ currentLang === 'it' ? 'Importo (€) *' : 'Amount (€) *' }}</label>
+              <input v-model.number="transactionForm.amount_eur" type="number" step="0.01" min="0.01" required placeholder="es. 120.00" />
+            </div>
+          </div>
+
+          <div style="margin-bottom: 12px;">
+            <label>{{ currentLang === 'it' ? 'Descrizione *' : 'Description *' }}</label>
+            <input v-model="transactionForm.description" type="text" required :placeholder="currentLang === 'it' ? 'es. Molitura olive, Acquisto gasolio, Vendita olio...' : 'e.g. Olive milling, Fuel, Oil sale...'" />
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ currentLang === 'it' ? 'Appezzamento (opzionale)' : 'Plot (optional)' }}</label>
+              <select v-model="transactionForm.plot_id" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                <option value="">{{ currentLang === 'it' ? '-- Nessuno / Generale --' : '-- None / General --' }}</option>
+                <option v-for="p in plots" :key="p.id" :value="p.id">{{ p.name }}</option>
+              </select>
+            </div>
+            <div>
+              <label>{{ currentLang === 'it' ? 'Coltura / Prodotto (opzionale)' : 'Crop / Product (optional)' }}</label>
+              <input v-model="transactionForm.crop_name" type="text" :placeholder="currentLang === 'it' ? 'es. Olive, Vino, Orto...' : 'e.g. Olives, Wine...'" />
+            </div>
+          </div>
+
+          <div style="margin-bottom: 12px;">
+            <label>{{ transactionForm.transaction_type === 'income' ? (currentLang === 'it' ? 'Cliente / Acquirente' : 'Customer') : (currentLang === 'it' ? 'Fornitore / Frantoio' : 'Supplier') }}</label>
+            <input v-model="transactionForm.counterparty" type="text" :placeholder="currentLang === 'it' ? 'es. Consorzio Agrario, Frantoio Rossi...' : 'e.g. Local Co-op'" />
+          </div>
+
+          <div style="margin-bottom: 16px;">
+            <label>{{ t('fieldNotes') || 'Note' }}</label>
+            <textarea v-model="transactionForm.notes" rows="2" style="width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; outline: none; background: white; resize: vertical;"></textarea>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 12px;">
+            <button type="button" @click="showTransactionModal = false" class="btn-secondary">{{ t('btnCancel') }}</button>
+            <button type="submit" class="btn-primary">{{ t('btnSave') }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD / EDIT MACHINERY MAINTENANCE -->
+    <div v-if="showMaintenanceModal" class="modal-overlay">
+      <div class="modal-content glass-panel" style="width: 580px; max-width: 95vw; max-height: 90vh; overflow-y: auto;">
+        <h2 style="color: var(--primary-dark); margin-bottom: 16px;">
+          🔧 {{ editingMaintenanceId ? (currentLang === 'it' ? 'Modifica Intervento' : 'Edit Maintenance') : (currentLang === 'it' ? 'Registra Manutenzione Mezzo' : 'Log Machinery Maintenance') }}
+        </h2>
+
+        <form @submit.prevent="submitMaintenance">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ currentLang === 'it' ? 'Data Intervento *' : 'Date *' }}</label>
+              <input v-model="maintenanceForm.maintenance_date" type="date" required />
+            </div>
+            <div>
+              <label>{{ currentLang === 'it' ? 'Mezzo *' : 'Machinery *' }}</label>
+              <select v-model="maintenanceAssetChoice" @change="onMaintenanceAssetChange" required style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                <option value="" disabled>{{ currentLang === 'it' ? '-- Seleziona Mezzo --' : '-- Select --' }}</option>
+                <option v-for="tr in tractors" :key="'m-tr-' + tr.id" :value="'tractor:' + tr.id">🚜 {{ tr.brand }} {{ tr.model }} ({{ tr.working_hours || 0 }} h)</option>
+                <option v-if="!isHobbyist" v-for="sp in sprayers" :key="'m-sp-' + sp.id" :value="'sprayer:' + sp.id">💨 {{ sp.brand }} {{ sp.model }}</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ currentLang === 'it' ? 'Tipo Intervento *' : 'Type *' }}</label>
+              <select v-model="maintenanceForm.maintenance_type" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                <option v-for="mt in maintenanceTypes" :key="mt.value" :value="mt.value">{{ mt.icon }} {{ currentLang === 'it' ? mt.it : mt.en }}</option>
+              </select>
+            </div>
+            <div>
+              <label>{{ currentLang === 'it' ? 'Descrizione Lavori / Ricambi *' : 'Description *' }}</label>
+              <input v-model="maintenanceForm.description" type="text" required :placeholder="currentLang === 'it' ? 'es. Cambio olio motore e filtro gasolio' : 'e.g. Oil and fuel filter change'" />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div v-if="maintenanceAssetChoice.startsWith('tractor:')">
+              <label>{{ currentLang === 'it' ? 'Ore Mezzo Attuali' : 'Hours at Maintenance' }}</label>
+              <input v-model.number="maintenanceForm.hours_at_maintenance" type="number" step="0.5" min="0" />
+            </div>
+            <div v-if="maintenanceAssetChoice.startsWith('tractor:') && maintenanceForm.maintenance_type === 'service'">
+              <label>{{ currentLang === 'it' ? 'Prossimo Tagliando (ore)' : 'Next Service (hours)' }}</label>
+              <input v-model.number="maintenanceForm.next_service_hours" type="number" step="1" min="0" placeholder="es. 500" />
+            </div>
+            <div v-if="['inspection', 'insurance', 'calibration'].includes(maintenanceForm.maintenance_type)">
+              <label>{{ currentLang === 'it' ? 'Nuova Data Scadenza' : 'Next Due Date' }}</label>
+              <input v-model="maintenanceForm.next_due_date" type="date" />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <label>{{ currentLang === 'it' ? 'Costo (€)' : 'Cost (€)' }}</label>
+              <input v-model.number="maintenanceForm.cost_eur" type="number" step="0.01" min="0" placeholder="es. 145.00" />
+            </div>
+            <div>
+              <label>{{ currentLang === 'it' ? 'Officina / Fornitore' : 'Provider / Workshop' }}</label>
+              <input v-model="maintenanceForm.provider" type="text" :placeholder="currentLang === 'it' ? 'es. Officina Rossi / Fai-da-te' : 'e.g. Local Workshop / DIY'" />
+            </div>
+          </div>
+
+          <div v-if="!editingMaintenanceId" style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+            <input type="checkbox" id="updateMachineryCb" v-model="maintenanceForm.update_machinery" style="width: auto; margin: 0; cursor: pointer;" />
+            <label for="updateMachineryCb" style="margin: 0; font-size: 13px; cursor: pointer; color: var(--primary-dark);">
+              {{ currentLang === 'it' ? 'Aggiorna automaticamente scadenza / ore tagliando sulla scheda del mezzo' : 'Automatically update next due date / service hours on machinery' }}
+            </label>
+          </div>
+
+          <div style="margin-bottom: 16px;">
+            <label>{{ t('fieldNotes') || 'Note' }}</label>
+            <textarea v-model="maintenanceForm.notes" rows="2" style="width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; outline: none; background: white; resize: vertical;"></textarea>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 12px;">
+            <button type="button" @click="showMaintenanceModal = false" class="btn-secondary">{{ t('btnCancel') }}</button>
+            <button type="submit" class="btn-primary">{{ t('btnSave') }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <!-- MODAL: ADD / EDIT AGRONOMIC LOG -->
     <div v-if="showAgronomicModal" class="modal-overlay">
@@ -10685,7 +11899,7 @@ function selectPesticideForMapping(p) {
         </DialogHeader>
         
         <!-- Live compliance checker panel & Validation errors -->
-        <div v-if="treatmentModalError || hasNoValidLicensedOperator || (showSubmitValidationErrors && treatmentValidationErrors.length > 0) || isPesticideRevoked || isOperatorLicenseExpired || isSprayerCalibrationExpired || isPlotLeaseExpired || isPlotLeaseNotStarted || isSprayerCalibrationExpiringSoon || isTractorInsuranceExpired || isTractorRevisionExpired || isTreatmentDateLate || (selectedPesticide && !isPesticideRevoked)" class="mb-4 space-y-2">
+        <div v-if="treatmentModalError || hasNoValidLicensedOperator || (showSubmitValidationErrors && treatmentValidationErrors.length > 0) || isPesticideRevoked || isOperatorLicenseExpired || isOperatorPfnpoWarning || isSprayerCalibrationExpired || isPlotLeaseExpired || isPlotLeaseNotStarted || isSprayerCalibrationExpiringSoon || isTractorInsuranceExpired || isTractorRevisionExpired || isTreatmentDateLate || (selectedPesticide && !isPesticideRevoked)" class="mb-4 space-y-2">
           <div v-if="hasNoValidLicensedOperator" class="alert alert-danger !mb-0 !py-2.5 text-[13px]">
             ⚠️ <strong>{{ currentLang === 'it' ? 'Nessun operatore abilitato con patentino valido disponibile per la data selezionata. Registra o aggiorna un operatore in Anagrafiche → Operatori prima di salvare.' : 'No active operator with a valid license is available for the selected date. Add or update an operator in Master Data → Operators before saving.' }}</strong>
           </div>
@@ -10707,6 +11921,11 @@ function selectPesticideForMapping(p) {
           </div>
           <div v-if="isOperatorLicenseExpired" class="alert alert-danger !mb-0 !py-2 text-[13px]">
             {{ t('formAlertLicense', { name: selectedOperator.name, date: selectedOperator.license_expiration_date }) }}
+          </div>
+          <div v-if="isOperatorPfnpoWarning" class="alert alert-warning !mb-0 !py-2 text-[13px]">
+            ⚠️ {{ currentLang === 'it'
+              ? 'Operatore senza patentino: consentito per legge SOLO con prodotti ad uso non professionale (PFnPE / PFnPO) ai sensi del D.Lgs. 150/2012.'
+              : 'Operator without license: permitted ONLY for non-professional (PFnPE / PFnPO) products.' }}
           </div>
           <div v-if="isSprayerCalibrationExpired" class="alert alert-danger !mb-0 !py-2 text-[13px]">
             {{ t('formAlertSprayerCalibration', { date: selectedSprayer.next_calibration_date }) }}

@@ -19,6 +19,7 @@ type Farm struct {
 	PacIban             string    `json:"pac_iban,omitempty"`
 	LegalRepresentative string    `json:"legal_representative,omitempty"`
 	ReaNumber           string    `json:"rea_number,omitempty"`
+	FarmType            string    `json:"farm_type"` // professional, hobbyist
 	CreatedAt           time.Time `json:"created_at"`
 }
 
@@ -36,6 +37,7 @@ type Operator struct {
 	LicenseAttachmentPath      string    `json:"license_attachment_path,omitempty"`
 	MedicalExpirationDate      string    `json:"medical_expiration_date,omitempty"` // YYYY-MM-DD
 	SafetyCourseExpirationDate string    `json:"safety_course_expiration_date,omitempty"` // YYYY-MM-DD
+	NoLicensePfnpo             bool      `json:"no_license_pfnpo"`
 	IsActive                   bool      `json:"is_active"`
 	CreatedAt                  time.Time `json:"created_at"`
 }
@@ -281,4 +283,37 @@ type AgronomicLog struct {
 	UpdateTractorHours bool      `json:"update_tractor_hours,omitempty"`
 	Notes              string    `json:"notes,omitempty"`
 	CreatedAt          time.Time `json:"created_at"`
+}
+
+type MachineryMaintenance struct {
+	ID                 string    `json:"id"`
+	FarmID             string    `json:"farm_id"`
+	TractorID          string    `json:"tractor_id,omitempty"`
+	SprayerID          string    `json:"sprayer_id,omitempty"`
+	MaintenanceDate    string    `json:"maintenance_date"` // YYYY-MM-DD
+	MaintenanceType    string    `json:"maintenance_type"` // service, repair, inspection, calibration, insurance
+	Description        string    `json:"description"`
+	HoursAtMaintenance float64   `json:"hours_at_maintenance,omitempty"`
+	NextServiceHours   float64   `json:"next_service_hours,omitempty"`
+	NextDueDate        string    `json:"next_due_date,omitempty"` // YYYY-MM-DD
+	CostEur            float64   `json:"cost_eur,omitempty"`
+	Provider           string    `json:"provider,omitempty"`
+	Notes              string    `json:"notes,omitempty"`
+	UpdateMachinery    bool      `json:"update_machinery,omitempty"`
+	CreatedAt          time.Time `json:"created_at"`
+}
+
+type FarmTransaction struct {
+	ID              string    `json:"id"`
+	FarmID          string    `json:"farm_id"`
+	PlotID          string    `json:"plot_id,omitempty"`
+	TransactionDate string    `json:"transaction_date"` // YYYY-MM-DD
+	TransactionType string    `json:"transaction_type"` // expense, income
+	Category        string    `json:"category"`
+	Description     string    `json:"description"`
+	AmountEur       float64   `json:"amount_eur"`
+	CropName        string    `json:"crop_name,omitempty"`
+	Counterparty    string    `json:"counterparty,omitempty"`
+	Notes           string    `json:"notes,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
 }

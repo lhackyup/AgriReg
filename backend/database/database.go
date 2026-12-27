@@ -277,6 +277,50 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to create agronomic_logs table: %w", err)
 	}
 
+	// Create machinery_maintenance table if not exists
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS machinery_maintenance (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			farm_id UUID NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+			tractor_id UUID REFERENCES tractors(id) ON DELETE SET NULL,
+			sprayer_id UUID REFERENCES sprayers(id) ON DELETE SET NULL,
+			maintenance_date DATE NOT NULL,
+			maintenance_type VARCHAR(50) NOT NULL,
+			description VARCHAR(255) NOT NULL,
+			hours_at_maintenance NUMERIC(8,1),
+			next_service_hours NUMERIC(8,1),
+			next_due_date DATE,
+			cost_eur NUMERIC(10,2),
+			provider VARCHAR(255),
+			notes TEXT,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+		)
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create machinery_maintenance table: %w", err)
+	}
+
+	// Create farm_transactions table if not exists
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS farm_transactions (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			farm_id UUID NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+			plot_id UUID REFERENCES plots(id) ON DELETE SET NULL,
+			transaction_date DATE NOT NULL,
+			transaction_type VARCHAR(20) NOT NULL CHECK (transaction_type IN ('expense', 'income')),
+			category VARCHAR(50) NOT NULL,
+			description VARCHAR(255) NOT NULL,
+			amount_eur NUMERIC(10,2) NOT NULL,
+			crop_name VARCHAR(150),
+			counterparty VARCHAR(255),
+			notes TEXT,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+		)
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create farm_transactions table: %w", err)
+	}
+
 	// Upgrade farms table with SIAN metadata if not exists
 	_, err = db.Exec(`
 		ALTER TABLE farms ADD COLUMN IF NOT EXISTS sian_status VARCHAR(50);
@@ -284,9 +328,21 @@ func InitDB() (*sql.DB, error) {
 		ALTER TABLE farms ADD COLUMN IF NOT EXISTS pac_iban VARCHAR(34);
 		ALTER TABLE farms ADD COLUMN IF NOT EXISTS legal_representative VARCHAR(255);
 		ALTER TABLE farms ADD COLUMN IF NOT EXISTS rea_number VARCHAR(20);
+		ALTER TABLE farms ADD COLUMN IF NOT EXISTS farm_type VARCHAR(20) NOT NULL DEFAULT 'professional';
+		ALTER TABLE farms ALTER COLUMN vat_number DROP NOT NULL;
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("failed to upgrade farms table with SIAN columns: %w", err)
+	}
+
+	// Upgrade operators table for PFnPO/PFnPE hobbyist support
+	_, err = db.Exec(`
+		ALTER TABLE operators ADD COLUMN IF NOT EXISTS no_license_pfnpo BOOLEAN NOT NULL DEFAULT FALSE;
+		ALTER TABLE operators ALTER COLUMN license_number DROP NOT NULL;
+		ALTER TABLE operators ALTER COLUMN license_expiration_date DROP NOT NULL;
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upgrade operators table: %w", err)
 	}
 
 	// Upgrade plots table with possession/contract/soil columns if not exists
@@ -392,6 +448,8 @@ func ensureIndexes(db *sql.DB) {
 		"CREATE INDEX IF NOT EXISTS idx_waste_disposals_farm_id ON waste_disposals(farm_id)",
 		"CREATE INDEX IF NOT EXISTS idx_harvests_farm_id_date ON harvests(farm_id, harvest_date DESC)",
 		"CREATE INDEX IF NOT EXISTS idx_agronomic_logs_farm_id_date ON agronomic_logs(farm_id, log_date DESC)",
+		"CREATE INDEX IF NOT EXISTS idx_machinery_maintenance_farm_id_date ON machinery_maintenance(farm_id, maintenance_date DESC)",
+		"CREATE INDEX IF NOT EXISTS idx_farm_transactions_farm_id_date ON farm_transactions(farm_id, transaction_date DESC)",
 		"CREATE INDEX IF NOT EXISTS idx_sian_imports_farm_id ON sian_imports(farm_id)",
 		"CREATE INDEX IF NOT EXISTS idx_eppo_codes_eppo_type_sci ON eppo_codes(eppo_type, scientific_name)",
 	}
@@ -535,6 +593,11 @@ func seedInitialData(db *sql.DB) error {
 	// 3. Seed sample showcase farm data if no farm exists
 	if err := seedSampleFarmData(db, adminUserID, demoUserIDs); err != nil {
 		log.Printf("Warning: failed to seed sample farm data: %v", err)
+	}
+
+	// 4. Seed sample hobbyist demo farm data if not exists
+	if err := seedHobbyistDemoFarmData(db, adminUserID, demoUserIDs); err != nil {
+		log.Printf("Warning: failed to seed hobbyist demo farm data: %v", err)
 	}
 
 	return nil
@@ -759,5 +822,170 @@ func seedSampleFarmData(db *sql.DB, adminID string, demoIDs []string) error {
 	`, farmID)
 
 	log.Println("Showcase farm and sample agricultural records seeded successfully")
+	return nil
+}
+
+func seedHobbyistDemoFarmData(db *sql.DB, adminID string, demoIDs []string) error {
+	var hobbyFarmExists bool
+	err := db.QueryRow("SELECT EXISTS(SELECT 1 FROM farms WHERE company_name = 'Hobbista Demo')").Scan(&hobbyFarmExists)
+	if err != nil {
+		return err
+	}
+	if hobbyFarmExists {
+		return nil
+	}
+
+	log.Println("Seeding sample hobbyist showcase farm data (Hobbista Demo)...")
+
+	// 1. Create Hobbyist Farm (no VAT number)
+	var farmID string
+	err = db.QueryRow(`
+		INSERT INTO farms (
+			company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, farm_type
+		) VALUES (
+			'Hobbista Demo', NULL, 'VRDGLI82M54D612K', 'Giulia Verdi',
+			'Via del Poggio 8', 'Greve in Chianti', '50022', 'FI', 'hobbyist'
+		) RETURNING id
+	`).Scan(&farmID)
+	if err != nil {
+		return fmt.Errorf("failed to seed hobbyist demo farm: %w", err)
+	}
+
+	// Associate farm with admin and demo users (read-only access for demo)
+	allUserIDs := append([]string{adminID}, demoIDs...)
+	for _, uID := range allUserIDs {
+		if uID != "" {
+			_, _ = db.Exec("INSERT INTO user_farms (user_id, farm_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", uID, farmID)
+		}
+	}
+
+	// 2. Operator (non-professional PFnPE / PFnPO user without license)
+	var opID string
+	_ = db.QueryRow(`
+		INSERT INTO operators (
+			farm_id, name, license_number, license_expiration_date, fiscal_code, phone_number, email,
+			operator_type, no_license_pfnpo, is_active
+		) VALUES (
+			$1, 'Giulia Verdi', NULL, NULL, 'VRDGLI82M54D612K', '+39 347 9876543', 'giulia.verdi@example.it',
+			'titolare', TRUE, TRUE
+		) RETURNING id
+	`, farmID).Scan(&opID)
+
+	// 3. Small Tractor / Walking Tractor
+	var tractorID string
+	_ = db.QueryRow(`
+		INSERT INTO tractors (
+			farm_id, brand, model, license_plate, serial_number, year, power_hp, traction_type,
+			fuel_type, hourly_consumption, working_hours, insurance_expiration_date,
+			last_revision_date, next_revision_date, status
+		) VALUES (
+			$1, 'BCS', 'Valiant 600', 'FI-90421', 'BCS-44102', 2019, 49.0, '4WD',
+			'Diesel', 3.2, 85.0, CURRENT_DATE + INTERVAL '180 days',
+			'2024-06-10', CURRENT_DATE + INTERVAL '450 days', 'Attivo'
+		) RETURNING id
+	`, farmID).Scan(&tractorID)
+
+	// 4. Hobbyist Plots (small family plots, no GSAA/contracts)
+	var plot1ID, plot2ID string
+	_ = db.QueryRow(`
+		INSERT INTO plots (
+			farm_id, name, municipality, cadastral_sheet, cadastral_parcel,
+			area_hectares, soil_type, irrigation_type, cultivation_regime, is_nitrate_vulnerable
+		) VALUES (
+			$1, 'Uliveto di Casa (45 piante)', 'Greve in Chianti', '12', '104',
+			0.35, 'Medio impasto', 'Non irrigato', 'Biologico', FALSE
+		) RETURNING id
+	`, farmID).Scan(&plot1ID)
+
+	_ = db.QueryRow(`
+		INSERT INTO plots (
+			farm_id, name, municipality, cadastral_sheet, cadastral_parcel,
+			area_hectares, soil_type, irrigation_type, cultivation_regime, is_nitrate_vulnerable
+		) VALUES (
+			$1, 'Orto e Frutteto Familiare', 'Greve in Chianti', '12', '105',
+			0.08, 'Sciolto', 'Goccia', 'Biologico', FALSE
+		) RETURNING id
+	`, farmID).Scan(&plot2ID)
+
+	if plot1ID != "" {
+		_, _ = db.Exec(`
+			INSERT INTO plot_crops (plot_id, crop_name, crop_eppo_code, area_hectares, status)
+			VALUES ($1, 'Olea europaea (Olivo)', 'OLUEI', 0.35, 'active')
+		`, plot1ID)
+	}
+	if plot2ID != "" {
+		_, _ = db.Exec(`
+			INSERT INTO plot_crops (plot_id, crop_name, crop_eppo_code, area_hectares, status)
+			VALUES ($1, 'Solanum lycopersicum (Orto misto)', 'SOLLY', 0.08, 'active')
+		`, plot2ID)
+	}
+
+	// 5. Hobbyist (PFnPE / PFnPO) Reference Pesticides
+	_, _ = db.Exec(`
+		INSERT INTO pesticides (registration_number, commercial_name, active_substances, registration_date, safety_interval_days, hazard_classification, safety_instructions)
+		VALUES
+			(20001, 'Rame Giardino PFnPE', 'Ossicloruro di rame 20% (Uso non professionale)', '2020-03-01', 10, 'Attention', 'Prodotto PFnPE ad uso non professionale. Rispettare i 10 giorni di carenza.'),
+			(20002, 'Zolfo Bagnabile PFnPE', 'Zolfo 80% (Uso non professionale)', '2020-03-15', 3, 'Attention', 'Prodotto PFnPE per orto e frutteto familiare.'),
+			(20003, 'Sapone Molle Potassico Bio', 'Sali potassici di acidi grassi (PFnPE/PFnPO)', '2021-04-10', 0, 'None', 'Prodotto di origine naturale per controllo afidi su orticole.')
+		ON CONFLICT (registration_number) DO NOTHING
+	`)
+
+	// 6. Purchases (Small hobbyist quantities in stock)
+	_, _ = db.Exec(`
+		INSERT INTO purchases (farm_id, purchase_date, registration_number, purchased_quantity, invoice_number, status, expiration_date)
+		VALUES
+			($1, CURRENT_DATE - INTERVAL '45 days', 20001, 1.5, 'SC-HOB-2026-01', 'in_stock', CURRENT_DATE + INTERVAL '700 days'),
+			($1, CURRENT_DATE - INTERVAL '30 days', 20002, 2.0, 'SC-HOB-2026-02', 'in_stock', CURRENT_DATE + INTERVAL '700 days'),
+			($1, CURRENT_DATE - INTERVAL '15 days', 20003, 1.0, 'SC-HOB-2026-03', 'in_stock', CURRENT_DATE + INTERVAL '500 days')
+	`, farmID)
+
+	// 7. Treatments (Backpack sprayer -> sprayer_id NULL, PFnPE products)
+	if plot1ID != "" && opID != "" {
+		_, _ = db.Exec(`
+			INSERT INTO treatments (
+				farm_id, plot_id, operator_id, sprayer_id, tractor_id, treatment_date, start_time,
+				registration_number, total_quantity_used, dosage_per_hectare, target_pest,
+				eppo_crop_code, bbch_stage, is_contractor, notes
+			) VALUES (
+				$1, $2, $3, NULL, NULL, CURRENT_DATE - INTERVAL '18 days', '08:30:00',
+				20001, 0.45, 1.29, 'Occhio di pavone (Spilocaea oleagina)',
+				'OLUEI', '', FALSE, 'Applicazione con pompa a spalla da 15L su piante di olivo.'
+			)
+		`, farmID, plot1ID, opID)
+	}
+	if plot2ID != "" && opID != "" {
+		_, _ = db.Exec(`
+			INSERT INTO treatments (
+				farm_id, plot_id, operator_id, sprayer_id, tractor_id, treatment_date, start_time,
+				registration_number, total_quantity_used, dosage_per_hectare, target_pest,
+				eppo_crop_code, bbch_stage, is_contractor, notes
+			) VALUES (
+				$1, $2, $3, NULL, NULL, CURRENT_DATE - INTERVAL '4 days', '18:15:00',
+				20003, 0.15, 1.88, 'Afidi delle orticole',
+				'SOLLY', '', FALSE, 'Trattamento serale con spruzzatore manuale su pomodori e zucchine.'
+			)
+		`, farmID, plot2ID, opID)
+	}
+
+	// 8. Agronomic Diary (Diario Agronomico)
+	_, _ = db.Exec(`
+		INSERT INTO agronomic_logs (farm_id, plot_id, operator_id, tractor_id, log_date, category, operation_name, product_or_material, quantity, unit, nitrogen_pct, duration_hours, notes)
+		VALUES
+			($1, $2, $4, NULL, CURRENT_DATE - INTERVAL '40 days', 'pruning', 'Potatura invernale', NULL, NULL, NULL, NULL, 6.0, 'Potate tutte le 45 piante di olivo, rimossi succhioni e rami secchi.'),
+			($1, $2, $4, NULL, CURRENT_DATE - INTERVAL '32 days', 'fertilization', 'Concimazione organica', 'Stallatico pellettato', 150.0, 'kg', 4.0, 2.0, 'Distribuito manualmente sotto chioma prima della pioggia.'),
+			($1, $2, $4, $5, CURRENT_DATE - INTERVAL '12 days', 'tillage', 'Trinciatura', NULL, NULL, NULL, NULL, 2.5, 'Sfalcio e trinciatura erba tra le file con BCS Valiant 600.'),
+			($1, $3, $4, NULL, CURRENT_DATE - INTERVAL '6 days', 'irrigation', 'Irrigazione a goccia', NULL, 1.2, 'm3', NULL, 2.0, 'Irrigazione serale dell''orto familiare.'),
+			($1, $2, $4, NULL, CURRENT_DATE - INTERVAL '2 days', 'observation', 'Monitoraggio parassiti', NULL, NULL, NULL, NULL, NULL, 'Controllate trappole per mosca olearia: nessuna cattura rilevante.')
+	`, farmID, plot1ID, plot2ID, opID, tractorID)
+
+	// 9. Harvests & Transformations (Year-over-year demo)
+	_, _ = db.Exec(`
+		INSERT INTO harvests (farm_id, plot_id, harvest_date, crop_name, raw_quantity, raw_unit, transformed_product, transformed_quantity, transformed_unit, transformation_location, lot_number, notes)
+		VALUES
+			($1, $2, '2025-11-04', 'Olive', 4.5, 'quintali', 'Olio EVO', 67.5, 'kg', 'Frantoio Comunale Greve', 'OLIO-2025', 'Raccolta manuale con agevolatore, buona resa.'),
+			($1, $2, '2026-11-02', 'Olive', 6.0, 'quintali', 'Olio EVO', 96.0, 'kg', 'Frantoio Comunale Greve', 'OLIO-2026', 'Annata di carica eccellente, molitura in giornata.')
+	`, farmID, plot1ID)
+
+	log.Println("Hobbyist showcase farm (Hobbista Demo) seeded successfully")
 	return nil
 }

@@ -306,11 +306,11 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 		var err error
 
 		if authUser.Role == "admin" || (authUser.Role == "read_only" && len(authUser.FarmIDs) == 0) {
-			rows, err = db.Query("SELECT id, company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, created_at, sian_status, sian_last_sync, pac_iban, legal_representative, rea_number FROM farms")
+			rows, err = db.Query("SELECT id, company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, created_at, sian_status, sian_last_sync, pac_iban, legal_representative, rea_number, farm_type FROM farms")
 		} else {
 			// Retrieve only farms mapped to this specific user
 			rows, err = db.Query(`
-				SELECT f.id, f.company_name, f.vat_number, f.tax_code, f.owner_name, f.address, f.municipality, f.postal_code, f.province, f.created_at, f.sian_status, f.sian_last_sync, f.pac_iban, f.legal_representative, f.rea_number
+				SELECT f.id, f.company_name, f.vat_number, f.tax_code, f.owner_name, f.address, f.municipality, f.postal_code, f.province, f.created_at, f.sian_status, f.sian_last_sync, f.pac_iban, f.legal_representative, f.rea_number, f.farm_type
 				FROM farms f 
 				JOIN user_farms uf ON f.id = uf.farm_id 
 				WHERE uf.user_id = $1
@@ -326,6 +326,7 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 		farms := []models.Farm{}
 		for rows.Next() {
 			var f models.Farm
+			var vatNumberNull sql.NullString
 			var taxCodeNull sql.NullString
 			var addressNull sql.NullString
 			var sianStatusNull sql.NullString
@@ -333,12 +334,16 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 			var pacIbanNull sql.NullString
 			var legalRepNull sql.NullString
 			var reaNumNull sql.NullString
+			var farmTypeNull sql.NullString
 
-			err := rows.Scan(&f.ID, &f.CompanyName, &f.VatNumber, &taxCodeNull, &f.OwnerName, &addressNull, &f.Municipality, &f.PostalCode, &f.Province, &f.CreatedAt,
-				&sianStatusNull, &sianLastSyncNull, &pacIbanNull, &legalRepNull, &reaNumNull)
+			err := rows.Scan(&f.ID, &f.CompanyName, &vatNumberNull, &taxCodeNull, &f.OwnerName, &addressNull, &f.Municipality, &f.PostalCode, &f.Province, &f.CreatedAt,
+				&sianStatusNull, &sianLastSyncNull, &pacIbanNull, &legalRepNull, &reaNumNull, &farmTypeNull)
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
+			}
+			if vatNumberNull.Valid {
+				f.VatNumber = vatNumberNull.String
 			}
 			if taxCodeNull.Valid {
 				f.TaxCode = taxCodeNull.String
@@ -361,6 +366,10 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 			if reaNumNull.Valid {
 				f.ReaNumber = reaNumNull.String
 			}
+			f.FarmType = farmTypeNull.String
+			if f.FarmType == "" {
+				f.FarmType = "professional"
+			}
 			farms = append(farms, f)
 		}
 		writeJSON(w, http.StatusOK, farms)
@@ -378,9 +387,19 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if f.CompanyName == "" || f.VatNumber == "" || f.OwnerName == "" || f.Municipality == "" {
+		if f.FarmType != "hobbyist" {
+			f.FarmType = "professional"
+		}
+
+		if f.CompanyName == "" || (f.FarmType != "hobbyist" && f.VatNumber == "") || f.OwnerName == "" || f.Municipality == "" {
 			writeError(w, http.StatusBadRequest, "Missing mandatory farm fields")
 			return
+		}
+
+		var vatNumber *string
+		trimmedVat := strings.TrimSpace(f.VatNumber)
+		if trimmedVat != "" {
+			vatNumber = &trimmedVat
 		}
 
 		var taxCode *string
@@ -390,10 +409,10 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 		}
 
 		err := db.QueryRow(`
-			INSERT INTO farms (company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, sian_status, pac_iban, legal_representative, rea_number)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			INSERT INTO farms (company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, sian_status, pac_iban, legal_representative, rea_number, farm_type)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 			RETURNING id, created_at
-		`, f.CompanyName, f.VatNumber, taxCode, f.OwnerName, f.Address, f.Municipality, f.PostalCode, f.Province, f.SianStatus, f.PacIban, f.LegalRepresentative, f.ReaNumber).Scan(&f.ID, &f.CreatedAt)
+		`, f.CompanyName, vatNumber, taxCode, f.OwnerName, f.Address, f.Municipality, f.PostalCode, f.Province, f.SianStatus, f.PacIban, f.LegalRepresentative, f.ReaNumber, f.FarmType).Scan(&f.ID, &f.CreatedAt)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -439,7 +458,7 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 				SELECT id, farm_id, name, license_number, license_expiration_date,
 				       fiscal_code, phone_number, email, operator_type,
 				       license_issuance_date, license_attachment_path,
-				       medical_expiration_date, safety_course_expiration_date, is_active,
+				       medical_expiration_date, safety_course_expiration_date, no_license_pfnpo, is_active,
 				       created_at
 				FROM operators
 				WHERE farm_id = $1
@@ -449,7 +468,7 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 				SELECT id, farm_id, name, license_number, license_expiration_date,
 				       fiscal_code, phone_number, email, operator_type,
 				       license_issuance_date, license_attachment_path,
-				       medical_expiration_date, safety_course_expiration_date, is_active,
+				       medical_expiration_date, safety_course_expiration_date, no_license_pfnpo, is_active,
 				       created_at
 				FROM operators
 			`)
@@ -464,7 +483,8 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 		ops := []models.Operator{}
 		for rows.Next() {
 			var o models.Operator
-			var expTime time.Time
+			var licNum sql.NullString
+			var expTime sql.NullTime
 			var fiscalCode sql.NullString
 			var phoneNumber sql.NullString
 			var email sql.NullString
@@ -475,16 +495,19 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 			var safetyExp sql.NullTime
 
 			err := rows.Scan(
-				&o.ID, &o.FarmID, &o.Name, &o.LicenseNumber, &expTime,
+				&o.ID, &o.FarmID, &o.Name, &licNum, &expTime,
 				&fiscalCode, &phoneNumber, &email, &opType,
-				&issuanceDate, &attachment, &medicalExp, &safetyExp, &o.IsActive,
+				&issuanceDate, &attachment, &medicalExp, &safetyExp, &o.NoLicensePfnpo, &o.IsActive,
 				&o.CreatedAt,
 			)
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
-			o.LicenseExpirationDate = expTime.Format("2006-01-02")
+			o.LicenseNumber = licNum.String
+			if expTime.Valid {
+				o.LicenseExpirationDate = expTime.Time.Format("2006-01-02")
+			}
 			o.FiscalCode = fiscalCode.String
 			o.PhoneNumber = phoneNumber.String
 			o.Email = email.String
@@ -513,7 +536,7 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if o.FarmID == "" || o.Name == "" || o.LicenseNumber == "" || o.LicenseExpirationDate == "" {
+		if o.FarmID == "" || o.Name == "" || (!o.NoLicensePfnpo && (o.LicenseNumber == "" || o.LicenseExpirationDate == "")) {
 			writeError(w, http.StatusBadRequest, "Missing mandatory operator fields")
 			return
 		}
@@ -529,10 +552,14 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		expDate, err := time.Parse("2006-01-02", o.LicenseExpirationDate)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "Invalid license expiration date format (must be YYYY-MM-DD)")
-			return
+		var expDate interface{} = nil
+		if o.LicenseExpirationDate != "" {
+			d, err := time.Parse("2006-01-02", o.LicenseExpirationDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid license expiration date format (must be YYYY-MM-DD)")
+				return
+			}
+			expDate = d
 		}
 
 		// Parse date fields
@@ -573,13 +600,13 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 				farm_id, name, license_number, license_expiration_date,
 				fiscal_code, phone_number, email, operator_type,
 				license_issuance_date, license_attachment_path,
-				medical_expiration_date, safety_course_expiration_date, is_active
+				medical_expiration_date, safety_course_expiration_date, no_license_pfnpo, is_active
 			)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 			RETURNING id, created_at
 		`, o.FarmID, o.Name, o.LicenseNumber, expDate,
 		   o.FiscalCode, o.PhoneNumber, o.Email, o.OperatorType,
-		   issuanceDate, o.LicenseAttachmentPath, medicalExp, safetyExp, o.IsActive).Scan(&o.ID, &o.CreatedAt)
+		   issuanceDate, o.LicenseAttachmentPath, medicalExp, safetyExp, o.NoLicensePfnpo, o.IsActive).Scan(&o.ID, &o.CreatedAt)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -594,7 +621,7 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if o.ID == "" || o.FarmID == "" || o.Name == "" || o.LicenseNumber == "" || o.LicenseExpirationDate == "" {
+		if o.ID == "" || o.FarmID == "" || o.Name == "" || (!o.NoLicensePfnpo && (o.LicenseNumber == "" || o.LicenseExpirationDate == "")) {
 			writeError(w, http.StatusBadRequest, "Missing mandatory operator fields")
 			return
 		}
@@ -610,10 +637,14 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		expDate, err := time.Parse("2006-01-02", o.LicenseExpirationDate)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "Invalid license expiration date format (must be YYYY-MM-DD)")
-			return
+		var expDate interface{} = nil
+		if o.LicenseExpirationDate != "" {
+			d, err := time.Parse("2006-01-02", o.LicenseExpirationDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid license expiration date format (must be YYYY-MM-DD)")
+				return
+			}
+			expDate = d
 		}
 
 		// Parse date fields
@@ -654,12 +685,12 @@ func HandleOperators(w http.ResponseWriter, r *http.Request) {
 			    fiscal_code = $4, phone_number = $5, email = $6, operator_type = $7,
 			    license_issuance_date = $8, license_attachment_path = $9,
 			    medical_expiration_date = $10, safety_course_expiration_date = $11,
-			    is_active = $12
-			WHERE id = $13 AND farm_id = $14
+			    no_license_pfnpo = $12, is_active = $13
+			WHERE id = $14 AND farm_id = $15
 		`, o.Name, o.LicenseNumber, expDate,
 		   o.FiscalCode, o.PhoneNumber, o.Email, o.OperatorType,
 		   issuanceDate, o.LicenseAttachmentPath, medicalExp, safetyExp,
-		   o.IsActive, o.ID, o.FarmID)
+		   o.NoLicensePfnpo, o.IsActive, o.ID, o.FarmID)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -3062,9 +3093,19 @@ func HandleFarmByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if f.CompanyName == "" || f.VatNumber == "" || f.OwnerName == "" || f.Municipality == "" || f.PostalCode == "" || f.Province == "" {
+		if f.FarmType != "hobbyist" {
+			f.FarmType = "professional"
+		}
+
+		if f.CompanyName == "" || (f.FarmType != "hobbyist" && f.VatNumber == "") || f.OwnerName == "" || f.Municipality == "" || f.PostalCode == "" || f.Province == "" {
 			writeError(w, http.StatusBadRequest, "Missing mandatory farm fields")
 			return
+		}
+
+		var vatNumber *string
+		trimmedVat := strings.TrimSpace(f.VatNumber)
+		if trimmedVat != "" {
+			vatNumber = &trimmedVat
 		}
 
 		var taxCode *string
@@ -3095,9 +3136,9 @@ func HandleFarmByID(w http.ResponseWriter, r *http.Request) {
 		_, err = db.Exec(`
 			UPDATE farms 
 			SET company_name = $1, vat_number = $2, tax_code = $3, owner_name = $4, address = $5, municipality = $6, postal_code = $7, province = $8,
-			    sian_status = $9, sian_last_sync = $10, pac_iban = $11, legal_representative = $12, rea_number = $13
-			WHERE id = $14
-		`, f.CompanyName, f.VatNumber, taxCode, f.OwnerName, address, f.Municipality, f.PostalCode, f.Province, f.SianStatus, sianLastSync, f.PacIban, f.LegalRepresentative, f.ReaNumber, farmID)
+			    sian_status = $9, sian_last_sync = $10, pac_iban = $11, legal_representative = $12, rea_number = $13, farm_type = $14
+			WHERE id = $15
+		`, f.CompanyName, vatNumber, taxCode, f.OwnerName, address, f.Municipality, f.PostalCode, f.Province, f.SianStatus, sianLastSync, f.PacIban, f.LegalRepresentative, f.ReaNumber, f.FarmType, farmID)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -3106,6 +3147,7 @@ func HandleFarmByID(w http.ResponseWriter, r *http.Request) {
 
 		// Retrieve updated farm to return
 		var updatedFarm models.Farm
+		var vatNumberNull sql.NullString
 		var taxCodeNull sql.NullString
 		var addressNull sql.NullString
 		var sianStatusNull sql.NullString
@@ -3113,19 +3155,23 @@ func HandleFarmByID(w http.ResponseWriter, r *http.Request) {
 		var pacIbanNull sql.NullString
 		var legalRepNull sql.NullString
 		var reaNumNull sql.NullString
+		var farmTypeNull sql.NullString
 
 		err = db.QueryRow(`
-			SELECT id, company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, created_at, sian_status, sian_last_sync, pac_iban, legal_representative, rea_number 
+			SELECT id, company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, created_at, sian_status, sian_last_sync, pac_iban, legal_representative, rea_number, farm_type 
 			FROM farms 
 			WHERE id = $1
-		`, farmID).Scan(&updatedFarm.ID, &updatedFarm.CompanyName, &updatedFarm.VatNumber, &taxCodeNull, &updatedFarm.OwnerName, &addressNull, &updatedFarm.Municipality, &updatedFarm.PostalCode, &updatedFarm.Province, &updatedFarm.CreatedAt,
-			&sianStatusNull, &sianLastSyncNull, &pacIbanNull, &legalRepNull, &reaNumNull)
+		`, farmID).Scan(&updatedFarm.ID, &updatedFarm.CompanyName, &vatNumberNull, &taxCodeNull, &updatedFarm.OwnerName, &addressNull, &updatedFarm.Municipality, &updatedFarm.PostalCode, &updatedFarm.Province, &updatedFarm.CreatedAt,
+			&sianStatusNull, &sianLastSyncNull, &pacIbanNull, &legalRepNull, &reaNumNull, &farmTypeNull)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 
+		if vatNumberNull.Valid {
+			updatedFarm.VatNumber = vatNumberNull.String
+		}
 		if taxCodeNull.Valid {
 			updatedFarm.TaxCode = taxCodeNull.String
 		}
@@ -3146,6 +3192,10 @@ func HandleFarmByID(w http.ResponseWriter, r *http.Request) {
 		}
 		if reaNumNull.Valid {
 			updatedFarm.ReaNumber = reaNumNull.String
+		}
+		updatedFarm.FarmType = farmTypeNull.String
+		if updatedFarm.FarmType == "" {
+			updatedFarm.FarmType = "professional"
 		}
 
 		writeJSON(w, http.StatusOK, updatedFarm)
@@ -3658,6 +3708,380 @@ func HandleAgronomicLogs(w http.ResponseWriter, r *http.Request) {
 		}
 
 		_, err = db.Exec("DELETE FROM agronomic_logs WHERE id = $1 AND farm_id = $2", id, farmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+func HandleMachineryMaintenance(w http.ResponseWriter, r *http.Request) {
+	db := database.DB
+	switch r.Method {
+	case http.MethodGet:
+		farmID := r.URL.Query().Get("farm_id")
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator", "read_only"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		var rows *sql.Rows
+		baseSelect := `SELECT id, farm_id, tractor_id, sprayer_id, maintenance_date, maintenance_type, description, hours_at_maintenance, next_service_hours, next_due_date, cost_eur, provider, notes, created_at FROM machinery_maintenance`
+		if farmID != "" {
+			rows, err = db.Query(baseSelect+" WHERE farm_id = $1 ORDER BY maintenance_date DESC, created_at DESC", farmID)
+		} else {
+			rows, err = db.Query(baseSelect + " ORDER BY maintenance_date DESC, created_at DESC")
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		defer rows.Close()
+
+		items := []models.MachineryMaintenance{}
+		for rows.Next() {
+			var m models.MachineryMaintenance
+			var mDate time.Time
+			var trID, spID, prov, notes sql.NullString
+			var hAt, nextH, cost sql.NullFloat64
+			var nextDue sql.NullTime
+			err := rows.Scan(
+				&m.ID, &m.FarmID, &trID, &spID, &mDate, &m.MaintenanceType, &m.Description,
+				&hAt, &nextH, &nextDue, &cost, &prov, &notes, &m.CreatedAt,
+			)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			m.MaintenanceDate = mDate.Format("2006-01-02")
+			m.TractorID = trID.String
+			m.SprayerID = spID.String
+			if hAt.Valid {
+				m.HoursAtMaintenance = hAt.Float64
+			}
+			if nextH.Valid {
+				m.NextServiceHours = nextH.Float64
+			}
+			if nextDue.Valid {
+				m.NextDueDate = nextDue.Time.Format("2006-01-02")
+			}
+			if cost.Valid {
+				m.CostEur = cost.Float64
+			}
+			m.Provider = prov.String
+			m.Notes = notes.String
+			items = append(items, m)
+		}
+		writeJSON(w, http.StatusOK, items)
+
+	case http.MethodPost:
+		var m models.MachineryMaintenance
+		if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+		if m.FarmID == "" || m.MaintenanceDate == "" || strings.TrimSpace(m.MaintenanceType) == "" || strings.TrimSpace(m.Description) == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory maintenance fields")
+			return
+		}
+		if strings.TrimSpace(m.TractorID) == "" && strings.TrimSpace(m.SprayerID) == "" {
+			writeError(w, http.StatusBadRequest, "Select a tractor or a sprayer")
+			return
+		}
+
+		_, err := checkFarmAccess(r, m.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		mDate, err := time.Parse("2006-01-02", m.MaintenanceDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid maintenance date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		var nextDuePtr interface{} = nil
+		var nextDueTime time.Time
+		if strings.TrimSpace(m.NextDueDate) != "" {
+			d, err := time.Parse("2006-01-02", m.NextDueDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid next due date format (must be YYYY-MM-DD)")
+				return
+			}
+			nextDueTime = d
+			nextDuePtr = d
+		}
+
+		err = db.QueryRow(`
+			INSERT INTO machinery_maintenance (farm_id, tractor_id, sprayer_id, maintenance_date, maintenance_type, description, hours_at_maintenance, next_service_hours, next_due_date, cost_eur, provider, notes)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			RETURNING id, created_at
+		`, m.FarmID, nullableUUID(m.TractorID), nullableUUID(m.SprayerID), mDate, strings.TrimSpace(m.MaintenanceType), strings.TrimSpace(m.Description), m.HoursAtMaintenance, m.NextServiceHours, nextDuePtr, m.CostEur, m.Provider, m.Notes).Scan(&m.ID, &m.CreatedAt)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+
+		if m.UpdateMachinery {
+			if strings.TrimSpace(m.TractorID) != "" {
+				if m.MaintenanceType == "service" {
+					if m.HoursAtMaintenance > 0 && m.NextServiceHours > 0 {
+						_, _ = db.Exec("UPDATE tractors SET last_service_hours = $1, next_service_hours = $2 WHERE id = $3 AND farm_id = $4", m.HoursAtMaintenance, m.NextServiceHours, m.TractorID, m.FarmID)
+					} else if m.NextServiceHours > 0 {
+						_, _ = db.Exec("UPDATE tractors SET next_service_hours = $1 WHERE id = $2 AND farm_id = $3", m.NextServiceHours, m.TractorID, m.FarmID)
+					}
+				} else if m.MaintenanceType == "inspection" && nextDuePtr != nil {
+					_, _ = db.Exec("UPDATE tractors SET last_revision_date = $1, next_revision_date = $2 WHERE id = $3 AND farm_id = $4", mDate, nextDueTime, m.TractorID, m.FarmID)
+				} else if m.MaintenanceType == "insurance" && nextDuePtr != nil {
+					_, _ = db.Exec("UPDATE tractors SET insurance_expiration_date = $1 WHERE id = $2 AND farm_id = $3", nextDueTime, m.TractorID, m.FarmID)
+				}
+			}
+			if strings.TrimSpace(m.SprayerID) != "" && m.MaintenanceType == "calibration" && nextDuePtr != nil {
+				_, _ = db.Exec("UPDATE sprayers SET last_calibration_date = $1, next_calibration_date = $2 WHERE id = $3 AND farm_id = $4", mDate, nextDueTime, m.SprayerID, m.FarmID)
+			}
+		}
+
+		writeJSON(w, http.StatusCreated, m)
+
+	case http.MethodPut:
+		var m models.MachineryMaintenance
+		if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+		if m.ID == "" || m.FarmID == "" || m.MaintenanceDate == "" || strings.TrimSpace(m.MaintenanceType) == "" || strings.TrimSpace(m.Description) == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory maintenance fields")
+			return
+		}
+
+		_, err := checkFarmAccess(r, m.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		mDate, err := time.Parse("2006-01-02", m.MaintenanceDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid maintenance date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		var nextDuePtr interface{} = nil
+		if strings.TrimSpace(m.NextDueDate) != "" {
+			d, err := time.Parse("2006-01-02", m.NextDueDate)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "Invalid next due date format (must be YYYY-MM-DD)")
+				return
+			}
+			nextDuePtr = d
+		}
+
+		_, err = db.Exec(`
+			UPDATE machinery_maintenance
+			SET tractor_id = $1, sprayer_id = $2, maintenance_date = $3, maintenance_type = $4, description = $5,
+			    hours_at_maintenance = $6, next_service_hours = $7, next_due_date = $8, cost_eur = $9, provider = $10, notes = $11
+			WHERE id = $12 AND farm_id = $13
+		`, nullableUUID(m.TractorID), nullableUUID(m.SprayerID), mDate, strings.TrimSpace(m.MaintenanceType), strings.TrimSpace(m.Description), m.HoursAtMaintenance, m.NextServiceHours, nextDuePtr, m.CostEur, m.Provider, m.Notes, m.ID, m.FarmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, m)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		farmID := r.URL.Query().Get("farm_id")
+		if id == "" || farmID == "" {
+			writeError(w, http.StatusBadRequest, "Missing id or farm_id parameter")
+			return
+		}
+
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		_, err = db.Exec("DELETE FROM machinery_maintenance WHERE id = $1 AND farm_id = $2", id, farmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+func HandleTransactions(w http.ResponseWriter, r *http.Request) {
+	db := database.DB
+	switch r.Method {
+	case http.MethodGet:
+		farmID := r.URL.Query().Get("farm_id")
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator", "read_only"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		var rows *sql.Rows
+		baseSelect := `SELECT id, farm_id, plot_id, transaction_date, transaction_type, category, description, amount_eur, crop_name, counterparty, notes, created_at FROM farm_transactions`
+		if farmID != "" {
+			rows, err = db.Query(baseSelect+" WHERE farm_id = $1 ORDER BY transaction_date DESC, created_at DESC", farmID)
+		} else {
+			rows, err = db.Query(baseSelect + " ORDER BY transaction_date DESC, created_at DESC")
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		defer rows.Close()
+
+		items := []models.FarmTransaction{}
+		for rows.Next() {
+			var t models.FarmTransaction
+			var tDate time.Time
+			var plotID, cropName, counterparty, notes sql.NullString
+			err := rows.Scan(
+				&t.ID, &t.FarmID, &plotID, &tDate, &t.TransactionType, &t.Category,
+				&t.Description, &t.AmountEur, &cropName, &counterparty, &notes, &t.CreatedAt,
+			)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			t.TransactionDate = tDate.Format("2006-01-02")
+			t.PlotID = plotID.String
+			t.CropName = cropName.String
+			t.Counterparty = counterparty.String
+			t.Notes = notes.String
+			items = append(items, t)
+		}
+		writeJSON(w, http.StatusOK, items)
+
+	case http.MethodPost:
+		var t models.FarmTransaction
+		if err := json.NewDecoder(r.Body).Decode(&t); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+		if t.FarmID == "" || t.TransactionDate == "" || (t.TransactionType != "expense" && t.TransactionType != "income") || strings.TrimSpace(t.Category) == "" || strings.TrimSpace(t.Description) == "" || t.AmountEur <= 0 {
+			writeError(w, http.StatusBadRequest, "Missing or invalid transaction fields")
+			return
+		}
+
+		_, err := checkFarmAccess(r, t.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		tDate, err := time.Parse("2006-01-02", t.TransactionDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid transaction date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		err = db.QueryRow(`
+			INSERT INTO farm_transactions (farm_id, plot_id, transaction_date, transaction_type, category, description, amount_eur, crop_name, counterparty, notes)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			RETURNING id, created_at
+		`, t.FarmID, nullableUUID(t.PlotID), tDate, t.TransactionType, strings.TrimSpace(t.Category), strings.TrimSpace(t.Description), t.AmountEur, t.CropName, t.Counterparty, t.Notes).Scan(&t.ID, &t.CreatedAt)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, t)
+
+	case http.MethodPut:
+		var t models.FarmTransaction
+		if err := json.NewDecoder(r.Body).Decode(&t); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+		if t.ID == "" || t.FarmID == "" || t.TransactionDate == "" || (t.TransactionType != "expense" && t.TransactionType != "income") || strings.TrimSpace(t.Category) == "" || strings.TrimSpace(t.Description) == "" || t.AmountEur <= 0 {
+			writeError(w, http.StatusBadRequest, "Missing or invalid transaction fields")
+			return
+		}
+
+		_, err := checkFarmAccess(r, t.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		tDate, err := time.Parse("2006-01-02", t.TransactionDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid transaction date format (must be YYYY-MM-DD)")
+			return
+		}
+
+		_, err = db.Exec(`
+			UPDATE farm_transactions
+			SET plot_id = $1, transaction_date = $2, transaction_type = $3, category = $4,
+			    description = $5, amount_eur = $6, crop_name = $7, counterparty = $8, notes = $9
+			WHERE id = $10 AND farm_id = $11
+		`, nullableUUID(t.PlotID), tDate, t.TransactionType, strings.TrimSpace(t.Category), strings.TrimSpace(t.Description), t.AmountEur, t.CropName, t.Counterparty, t.Notes, t.ID, t.FarmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, t)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		farmID := r.URL.Query().Get("farm_id")
+		if id == "" || farmID == "" {
+			writeError(w, http.StatusBadRequest, "Missing id or farm_id parameter")
+			return
+		}
+
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		_, err = db.Exec("DELETE FROM farm_transactions WHERE id = $1 AND farm_id = $2", id, farmID)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return

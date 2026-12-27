@@ -127,6 +127,18 @@ func main() {
 	mux.HandleFunc("PUT /api/v1/agronomic-logs", protect(handlers.HandleAgronomicLogs))
 	mux.HandleFunc("DELETE /api/v1/agronomic-logs", protect(handlers.HandleAgronomicLogs))
 
+	// Machinery Maintenance Register (Protected & Licensed)
+	mux.HandleFunc("GET /api/v1/machinery-maintenance", protect(handlers.HandleMachineryMaintenance))
+	mux.HandleFunc("POST /api/v1/machinery-maintenance", protect(handlers.HandleMachineryMaintenance))
+	mux.HandleFunc("PUT /api/v1/machinery-maintenance", protect(handlers.HandleMachineryMaintenance))
+	mux.HandleFunc("DELETE /api/v1/machinery-maintenance", protect(handlers.HandleMachineryMaintenance))
+
+	// Simplified Farm Finances / Transactions (Protected & Licensed)
+	mux.HandleFunc("GET /api/v1/transactions", protect(handlers.HandleTransactions))
+	mux.HandleFunc("POST /api/v1/transactions", protect(handlers.HandleTransactions))
+	mux.HandleFunc("PUT /api/v1/transactions", protect(handlers.HandleTransactions))
+	mux.HandleFunc("DELETE /api/v1/transactions", protect(handlers.HandleTransactions))
+
 	// SIAN/Fascicolo Aziendale Integration (Protected & Licensed)
 	mux.HandleFunc("POST /api/v1/sian/import-pdf", protect(handlers.HandleSIANImportPDF))
 	mux.HandleFunc("POST /api/v1/sian/confirm-sync", protect(handlers.HandleSIANConfirmSync))
