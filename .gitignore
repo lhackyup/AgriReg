@@ -11,3 +11,6 @@ dist/
 !.env.example
 !*.env.example
 
+# Local AI agent configuration
+.agents/
+

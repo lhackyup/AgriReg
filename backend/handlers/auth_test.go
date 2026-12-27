@@ -38,24 +38,34 @@ func TestReadOnlyCannotChangePassword(t *testing.T) {
 func TestCheckFarmAccessReadOnly(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/treatments", nil)
 
-	// 1. read_only user without specific farm restrictions has global read access
-	authUser := AuthenticatedUser{
-		UserID:  "test-demo-user-id",
+	// 1. read_only user without farm associations must be denied cross-tenant access
+	unassignedUser := AuthenticatedUser{
+		UserID:  "test-unassigned-readonly",
 		Role:    "read_only",
 		FarmIDs: []string{},
 	}
-	ctx := context.WithValue(req.Context(), UserContextKey, authUser)
-	req = req.WithContext(ctx)
+	reqUnassigned := req.WithContext(context.WithValue(req.Context(), UserContextKey, unassignedUser))
+	if _, err := checkFarmAccess(reqUnassigned, "any-farm-id", []string{"admin", "owner", "operator", "read_only"}); err == nil {
+		t.Fatalf("expected read_only user with empty farmIDs to be denied cross-tenant access")
+	}
 
-	// Reading (GET allowed roles include read_only)
-	_, err := checkFarmAccess(req, "any-farm-id", []string{"admin", "owner", "operator", "read_only"})
-	if err != nil {
-		t.Fatalf("expected read_only user with empty farmIDs to pass read access, got error: %v", err)
+	// 2. read_only user with explicit farm association can read only their farm
+	assignedUser := AuthenticatedUser{
+		UserID:  "test-demo-user-id",
+		Role:    "read_only",
+		FarmIDs: []string{"farm-1"},
+	}
+	reqAssigned := req.WithContext(context.WithValue(req.Context(), UserContextKey, assignedUser))
+
+	if _, err := checkFarmAccess(reqAssigned, "farm-1", []string{"admin", "owner", "operator", "read_only"}); err != nil {
+		t.Fatalf("expected read_only user to pass read access for assigned farm, got error: %v", err)
+	}
+	if _, err := checkFarmAccess(reqAssigned, "other-farm", []string{"admin", "owner", "operator", "read_only"}); err == nil {
+		t.Fatalf("expected read_only user to be denied read access for unassigned farm")
 	}
 
 	// Mutating (POST/PUT/DELETE allowed roles do NOT include read_only)
-	_, err = checkFarmAccess(req, "any-farm-id", []string{"admin", "owner", "operator"})
-	if err == nil {
+	if _, err := checkFarmAccess(reqAssigned, "farm-1", []string{"admin", "owner", "operator"}); err == nil {
 		t.Fatalf("expected read_only user to be denied write access, but passed")
 	}
 }

@@ -542,10 +542,12 @@ func seedInitialData(db *sql.DB) error {
 		}
 
 		if isGenerated {
-			log.Printf("================================================================================")
-			log.Printf("SECURITY NOTICE: Generated initial Admin password: %s", adminPassword)
-			log.Printf("Please log in with 'admin' and this temporary password, then change it immediately.")
-			log.Printf("================================================================================")
+			secretFile := filepath.Join(os.TempDir(), "agrireg_initial_admin_password.txt")
+			if writeErr := os.WriteFile(secretFile, []byte(adminPassword+"\n"), 0600); writeErr == nil {
+				log.Printf("SECURITY NOTICE: Initial Admin account created with a generated temporary password. Retrieve it from %s (mode 0600) and delete the file after first login, or set ADMIN_PASSWORD env var.", secretFile)
+			} else {
+				log.Printf("SECURITY NOTICE: Initial Admin account created with a generated temporary password, but could not write secret file: %v. Set ADMIN_PASSWORD env var to configure it.", writeErr)
+			}
 		}
 	} else if err != nil {
 		return fmt.Errorf("failed to check existing admin user: %w", err)

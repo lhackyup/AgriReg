@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"agrireg/backend/database"
+
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -168,6 +170,14 @@ func AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
+		if database.DB != nil {
+			var isApproved bool
+			if err := database.DB.QueryRow("SELECT is_approved FROM users WHERE id = $1", claims.UserID).Scan(&isApproved); err != nil || !isApproved {
+				writeError(w, http.StatusForbidden, "Your account is pending administrator approval")
+				return
+			}
+		}
+
 		// Inject user info into Context
 		authUser := AuthenticatedUser{
 			UserID:             claims.UserID,
@@ -211,8 +221,8 @@ func CheckRoleAndFarm(user AuthenticatedUser, allowedRoles []string, requestedFa
 		return false
 	}
 
-	// 2. Admins can bypass farm checks (and read_only users with unconstrained access)
-	if user.Role == "admin" || (user.Role == "read_only" && len(user.FarmIDs) == 0) {
+	// 2. Only admins can bypass farm checks
+	if user.Role == "admin" {
 		return true
 	}
 

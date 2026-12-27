@@ -38,8 +38,8 @@ func HandleRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if len(req.Password) < 6 {
-		writeError(w, http.StatusBadRequest, "Password must be at least 6 characters long")
+	if len(req.Password) < 10 {
+		writeError(w, http.StatusBadRequest, "Password must be at least 10 characters long")
 		return
 	}
 
@@ -219,24 +219,14 @@ func HandleRegister(w http.ResponseWriter, r *http.Request) {
 	if emailEnabled {
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"verification_required": true,
+			"pending_approval":      true,
 			"email":                 req.Email,
 		})
 	} else {
-		// Generate JWT
-		token, err := GenerateJWT(userID, req.Role, farmIDs, false)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "Failed to generate JWT")
-			return
-		}
-
-		_ = json.NewEncoder(w).Encode(models.UserAuthResponse{
-			Token: token,
-			User: models.User{
-				ID:          userID,
-				Email:       req.Email,
-				PhoneNumber: req.PhoneNumber,
-				Role:        req.Role,
-			},
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"pending_approval": true,
+			"email":            req.Email,
+			"message":          "Registration successful. Your account is pending administrator approval.",
 		})
 	}
 }
@@ -468,8 +458,8 @@ func HandleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if len(req.Password) < 6 {
-		writeError(w, http.StatusBadRequest, "Password must be at least 6 characters long")
+	if len(req.Password) < 10 {
+		writeError(w, http.StatusBadRequest, "Password must be at least 10 characters long")
 		return
 	}
 

@@ -2943,8 +2943,8 @@ async function register() {
     authError.value = 'Email, Phone Number, Password, and Role are mandatory'
     return
   }
-  if (registerPassword.value.length < 6) {
-    authError.value = 'Password must be at least 6 characters long'
+  if (registerPassword.value.length < 10) {
+    authError.value = 'Password must be at least 10 characters long'
     return
   }
   try {
@@ -2971,6 +2971,11 @@ async function register() {
         authSuccess.value = currentLang.value === 'it'
           ? `Registrazione avvenuta con successo! Abbiamo inviato un'email a ${data.email} con un link per attivare il tuo account. Controlla la tua casella di posta prima di effettuare l'accesso.`
           : `Registration successful! We sent an email to ${data.email} with a link to activate your account. Please check your inbox before logging in.`
+        authError.value = ''
+      } else if (data.pending_approval) {
+        authSuccess.value = currentLang.value === 'it'
+          ? 'Registrazione completata! Il tuo account è in attesa di approvazione da parte di un amministratore.'
+          : 'Registration successful! Your account is pending administrator approval.'
         authError.value = ''
       } else {
         token.value = data.token
@@ -3066,8 +3071,8 @@ async function submitPasswordChange() {
     mcpError.value = currentLang.value === 'it' ? 'La nuova password è obbligatoria' : 'New password is required'
     return
   }
-  if (mcpNewPassword.value.length < 6) {
-    mcpError.value = currentLang.value === 'it' ? 'La password deve contenere almeno 6 caratteri' : 'Password must be at least 6 characters'
+  if (mcpNewPassword.value.length < 10) {
+    mcpError.value = currentLang.value === 'it' ? 'La password deve contenere almeno 10 caratteri' : 'Password must be at least 10 characters'
     return
   }
   if (mcpNewPassword.value !== mcpConfirmPassword.value) {
@@ -12342,7 +12347,7 @@ function selectPesticideForMapping(p) {
             <label style="display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--text);">{{ currentLang === 'it' ? 'Nuova Password *' : 'New Password *' }}</label>
             <input type="password" v-model="mcpNewPassword" placeholder="••••••••" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border); background: rgba(255,255,255,0.05); color: var(--text);" />
             <small style="color: var(--text-light); display: block; margin-top: 4px;">
-              {{ currentLang === 'it' ? 'Minimo 6 caratteri' : 'Minimum 6 characters' }}
+              {{ currentLang === 'it' ? 'Minimo 10 caratteri' : 'Minimum 10 characters' }}
             </small>
           </div>
           <div>

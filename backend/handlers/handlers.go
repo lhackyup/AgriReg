@@ -107,7 +107,7 @@ func checkFarmAccess(r *http.Request, farmID string, requiredRoles []string) (Au
 		return authUser, fmt.Errorf("forbidden: insufficient role privilege (requires %v)", requiredRoles)
 	}
 
-	if authUser.Role == "admin" || (authUser.Role == "read_only" && len(authUser.FarmIDs) == 0) {
+	if authUser.Role == "admin" {
 		return authUser, nil
 	}
 
@@ -305,7 +305,7 @@ func HandleFarms(w http.ResponseWriter, r *http.Request) {
 		var rows *sql.Rows
 		var err error
 
-		if authUser.Role == "admin" || (authUser.Role == "read_only" && len(authUser.FarmIDs) == 0) {
+		if authUser.Role == "admin" {
 			rows, err = db.Query("SELECT id, company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, created_at, sian_status, sian_last_sync, pac_iban, legal_representative, rea_number, farm_type FROM farms")
 		} else {
 			// Retrieve only farms mapped to this specific user

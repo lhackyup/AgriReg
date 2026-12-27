@@ -204,7 +204,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              ":" + port,
-		Handler:           gzipMiddleware(mux),
+		Handler:           securityHeadersMiddleware(gzipMiddleware(mux)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -229,6 +229,28 @@ func (w *gzipResponseWriter) Write(b []byte) (int, error) {
 func (w *gzipResponseWriter) WriteHeader(statusCode int) {
 	w.Header().Del("Content-Length")
 	w.ResponseWriter.WriteHeader(statusCode)
+}
+
+func securityHeadersMiddleware(next http.Handler) http.Handler {
+	csp := strings.Join([]string{
+		"default-src 'self'",
+		"script-src 'self' https://unpkg.com https://cdnjs.cloudflare.com",
+		"style-src 'self' 'unsafe-inline' https://unpkg.com https://cdnjs.cloudflare.com",
+		"img-src 'self' data: blob: https:",
+		"connect-src 'self' https:",
+		"font-src 'self' data:",
+		"object-src 'none'",
+		"base-uri 'self'",
+		"frame-ancestors 'none'",
+	}, "; ")
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", csp)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func gzipMiddleware(next http.Handler) http.Handler {

@@ -81,8 +81,12 @@ func SendVerificationEmail(db *sql.DB, toEmail, token string) error {
 
 	link := fmt.Sprintf("%s/api/v1/auth/verify?token=%s", settings.AppURL, token)
 
-	// ALWAYS log the link to the console for debug/dev purposes
-	log.Printf("[EMAIL SENDER] Verification link for %s: %s", toEmail, link)
+	// Only log the full verification link with secret token outside production
+	if strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV"))) != "production" {
+		log.Printf("[EMAIL SENDER] Verification link for %s: %s", toEmail, link)
+	} else {
+		log.Printf("[EMAIL SENDER] Verification email queued for %s (link redacted in production)", toEmail)
+	}
 
 	if !settings.Enabled {
 		return nil
