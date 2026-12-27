@@ -2225,8 +2225,15 @@ func HandlePurchases(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if p.FarmID == "" || p.PurchaseDate == "" || p.RegistrationNumber <= 0 || p.PurchasedQuantity <= 0 || p.InvoiceNumber == "" {
+		if p.FarmID == "" || p.PurchaseDate == "" || p.RegistrationNumber <= 0 || p.PurchasedQuantity <= 0 {
 			writeError(w, http.StatusBadRequest, "Missing mandatory purchase fields")
+			return
+		}
+
+		var farmType string
+		_ = db.QueryRow("SELECT COALESCE(farm_type, 'professional') FROM farms WHERE id = $1", p.FarmID).Scan(&farmType)
+		if farmType != "hobbyist" && strings.TrimSpace(p.InvoiceNumber) == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory invoice_number field")
 			return
 		}
 
@@ -2301,8 +2308,15 @@ func HandlePurchases(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if p.ID == "" || p.FarmID == "" || p.PurchaseDate == "" || p.RegistrationNumber <= 0 || p.PurchasedQuantity <= 0 || p.InvoiceNumber == "" {
+		if p.ID == "" || p.FarmID == "" || p.PurchaseDate == "" || p.RegistrationNumber <= 0 || p.PurchasedQuantity <= 0 {
 			writeError(w, http.StatusBadRequest, "Missing mandatory purchase fields")
+			return
+		}
+
+		var farmType string
+		_ = db.QueryRow("SELECT COALESCE(farm_type, 'professional') FROM farms WHERE id = $1", p.FarmID).Scan(&farmType)
+		if farmType != "hobbyist" && strings.TrimSpace(p.InvoiceNumber) == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory invoice_number field")
 			return
 		}
 

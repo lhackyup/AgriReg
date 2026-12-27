@@ -7528,13 +7528,23 @@ function selectPesticideForMapping(p) {
         
         <form @submit.prevent="submitFarm">
           <div style="margin-bottom: 12px;">
+            <label style="color: white; display: block; margin-bottom: 6px;">{{ currentLang === 'it' ? 'Profilo Gestione *' : 'Farm Profile Type *' }}</label>
+            <select v-model="farmForm.farm_type" style="width: 100%; padding: 10px; border-radius: 6px; background: rgba(0,0,0,0.35); color: white; border: 1px solid rgba(255,255,255,0.2);">
+              <option value="professional" style="color: #0f172a;">🏢 {{ currentLang === 'it' ? 'Azienda Professionale (P.IVA, SIAN, FIR)' : 'Professional Farm' }}</option>
+              <option value="hobbyist" style="color: #0f172a;">🌿 {{ currentLang === 'it' ? 'Hobbista / Uso Privato (Semplificato)' : 'Hobbyist / Private Use (Simplified)' }}</option>
+            </select>
+          </div>
+          <div style="margin-bottom: 12px;">
             <label style="color: white; display: block; margin-bottom: 6px;">{{ t('fieldCompName') }} *</label>
             <input v-model="farmForm.company_name" type="text" required style="background: rgba(0,0,0,0.2); color: white; border-color: rgba(255,255,255,0.2);" />
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
             <div>
-              <label style="color: white; display: block; margin-bottom: 6px;">{{ t('fieldVat') }} *</label>
-              <input v-model="farmForm.vat_number" type="text" required style="background: rgba(0,0,0,0.2); color: white; border-color: rgba(255,255,255,0.2);" />
+              <label style="color: white; display: block; margin-bottom: 6px;">
+                {{ t('fieldVat') }} <span v-if="farmForm.farm_type !== 'hobbyist'">*</span>
+                <span v-else style="font-size: 11px; opacity: 0.75;">({{ currentLang === 'it' ? 'opzionale' : 'optional' }})</span>
+              </label>
+              <input v-model="farmForm.vat_number" type="text" :required="farmForm.farm_type !== 'hobbyist'" style="background: rgba(0,0,0,0.2); color: white; border-color: rgba(255,255,255,0.2);" />
             </div>
             <div>
               <label style="color: white; display: block; margin-bottom: 6px;">{{ t('fieldTaxCode') }}</label>
@@ -8503,7 +8513,7 @@ function selectPesticideForMapping(p) {
                   </div>
                 </TableCell>
                 <TableCell>{{ p.purchased_quantity }} kg-l</TableCell>
-                <TableCell>{{ p.invoice_number }}</TableCell>
+                <TableCell>{{ p.invoice_number || '—' }}</TableCell>
                 <TableCell>
                   <Badge v-if="p.status === 'in_stock' && (pesticides.find(pest => pest.registration_number === p.registration_number)?.revocation_date && new Date(pesticides.find(pest => pest.registration_number === p.registration_number).revocation_date) < new Date())" variant="destructive">
                     ⚠️ {{ currentLang === 'it' ? 'REVOCATO' : 'REVOKED' }}
@@ -10369,7 +10379,12 @@ function selectPesticideForMapping(p) {
           <div class="glass-panel">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 15px;">
               <div>
-                <h2 style="color: var(--primary-dark); margin: 0;">🏢 {{ t('farmProfileLabel') }}</h2>
+                <h2 style="color: var(--primary-dark); margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                  <span>🏢 {{ t('farmProfileLabel') }}</span>
+                  <span v-if="activeFarm" class="badge" :class="isHobbyist ? 'badge-success' : 'badge-warning'" style="font-size: 11px;">
+                    {{ isHobbyist ? (currentLang === 'it' ? '🌿 Hobbista' : '🌿 Hobbyist') : (currentLang === 'it' ? '🏢 Professionale' : '🏢 Professional') }}
+                  </span>
+                </h2>
                 <p style="color: var(--text-light); font-size: 14px; margin: 4px 0 0 0;">{{ t('adminSubtitle') }}</p>
               </div>
               <Button v-if="activeFarm" variant="outline" size="sm" @click="openEditFarmModal">
@@ -11855,8 +11870,10 @@ function selectPesticideForMapping(p) {
               <input v-model="purchaseForm.purchased_quantity" type="number" step="0.01" required />
             </div>
             <div>
-              <label>{{ t('fieldInvoiceNumber') }}</label>
-              <input v-model="purchaseForm.invoice_number" type="text" required />
+              <label>
+                {{ isHobbyist ? (currentLang === 'it' ? 'Numero Fattura / Scontrino (opzionale)' : 'Invoice / Receipt Number (optional)') : t('fieldInvoiceNumber') }}
+              </label>
+              <input v-model="purchaseForm.invoice_number" type="text" :required="!isHobbyist" />
             </div>
           </div>
           
