@@ -1,5 +1,13 @@
 # AgriReg - Digital Farm Register
 
+🇬🇧 **English** | 🇮🇹 [Versione Italiana](README.it.md)
+
+[![License: Elastic 2.0](https://img.shields.io/badge/License-Elastic%202.0-005571.svg)](LICENSE)
+[![Docker](https://img.shields.io/badge/Docker-GHCR-2496ED?logo=docker&logoColor=white)](https://github.com/lhackyup/AgriReg/pkgs/container/agrireg)
+[![Go](https://img.shields.io/badge/Backend-Go-00ADD8?logo=go&logoColor=white)](backend/)
+[![Vue 3](https://img.shields.io/badge/Frontend-Vue%203%20PWA-4FC08D?logo=vue.js&logoColor=white)](frontend/)
+[![Buy Me a Coffee](https://img.shields.io/badge/Support-Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/lhackyup)
+
 AgriReg is a lightweight, cloud-agnostic, self-hosted web application built for both **professional farms** (compliant with **Regulation EC 1107/2009**, **Execution Regulation EU 2023/564**, SIAN, FIR, and ZVN Nitrates Directive) and **hobbyists / private growers** (olive groves, vineyards, orchards, and family gardens).
 
 The application is written using English database schemas and code structures, with localized user interfaces (Italian & English).
