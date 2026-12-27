@@ -326,6 +326,26 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to create farm_transactions table: %w", err)
 	}
 
+	// Create mcp_tokens table if not exists
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS mcp_tokens (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			farm_id UUID REFERENCES farms(id) ON DELETE CASCADE,
+			name VARCHAR(120) NOT NULL,
+			token_prefix VARCHAR(24) NOT NULL,
+			token_hash VARCHAR(64) UNIQUE NOT NULL,
+			scope VARCHAR(20) NOT NULL DEFAULT 'read_only' CHECK (scope IN ('read_only', 'read_write')),
+			expires_at TIMESTAMP WITH TIME ZONE,
+			last_used_at TIMESTAMP WITH TIME ZONE,
+			revoked_at TIMESTAMP WITH TIME ZONE,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+		)
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create mcp_tokens table: %w", err)
+	}
+
 	// Upgrade farms table with SIAN metadata if not exists
 	_, err = db.Exec(`
 		ALTER TABLE farms ADD COLUMN IF NOT EXISTS sian_status VARCHAR(50);
@@ -455,6 +475,7 @@ func ensureIndexes(db *sql.DB) {
 		"CREATE INDEX IF NOT EXISTS idx_agronomic_logs_farm_id_date ON agronomic_logs(farm_id, log_date DESC)",
 		"CREATE INDEX IF NOT EXISTS idx_machinery_maintenance_farm_id_date ON machinery_maintenance(farm_id, maintenance_date DESC)",
 		"CREATE INDEX IF NOT EXISTS idx_farm_transactions_farm_id_date ON farm_transactions(farm_id, transaction_date DESC)",
+		"CREATE INDEX IF NOT EXISTS idx_mcp_tokens_user_id ON mcp_tokens(user_id)",
 		"CREATE INDEX IF NOT EXISTS idx_sian_imports_farm_id ON sian_imports(farm_id)",
 		"CREATE INDEX IF NOT EXISTS idx_eppo_codes_eppo_type_sci ON eppo_codes(eppo_type, scientific_name)",
 	}

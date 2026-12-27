@@ -59,6 +59,7 @@ const translations = {
     tabAdminFarm: 'Farm Management',
     tabAdminUsers: 'User Management',
     tabAdminNotifications: 'Notifications',
+    tabAdminMcp: 'MCP Tokens',
     tabSian: 'Fascicolo SIAN',
     adminTitle: 'Settings',
     adminSubtitle: 'Manage active farm profile and user permissions',
@@ -485,6 +486,7 @@ const translations = {
     tabAdminFarm: 'Gestione Aziende',
     tabAdminUsers: 'Gestione Utenti',
     tabAdminNotifications: 'Notifiche',
+    tabAdminMcp: 'Token MCP',
     tabSian: 'Fascicolo SIAN',
     adminTitle: 'Impostazioni',
     adminSubtitle: 'Gestisci il profilo dell\'azienda attiva e i permessi degli utenti',
@@ -1618,6 +1620,20 @@ const transactionForm = ref({
   crop_name: '',
   counterparty: '',
   notes: ''
+})
+
+// --- MCP TOKENS ---
+const mcpTokens = ref([])
+const newlyCreatedMcpToken = ref('')
+const mcpTokenForm = ref({
+  name: '',
+  farm_id: '',
+  scope: 'read_write',
+  expires_days: 90
+})
+
+const mcpEndpointUrl = computed(() => {
+  return `${window.location.origin}/mcp`
 })
 
 const expenseCategories = [
@@ -3322,6 +3338,9 @@ async function fetchData() {
     if (currentUser.value && (currentUser.value.role === 'admin' || currentUser.value.role === 'owner')) {
       await fetchUsers()
       await fetchBarcodeMappings()
+      if (currentUser.value.role !== 'admin') {
+        await fetchMcpTokens()
+      }
       if (currentUser.value.role === 'admin') {
         await fetchEmailSettings()
       }
@@ -4873,6 +4892,63 @@ function exportZvnFertilizationsCSV() {
   link.download = `registro_concimazioni_zvn_${new Date().toISOString().slice(0, 10)}.csv`
   link.click()
   URL.revokeObjectURL(url)
+}
+
+async function fetchMcpTokens() {
+  try {
+    const res = await fetch(`${API_URL}/mcp-tokens`)
+    if (res.ok) {
+      mcpTokens.value = (await res.json()) || []
+    }
+  } catch (err) {
+    console.error('Failed to fetch MCP tokens:', err)
+  }
+}
+
+async function createMcpToken() {
+  try {
+    newlyCreatedMcpToken.value = ''
+    const res = await fetch(`${API_URL}/mcp-tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(mcpTokenForm.value)
+    })
+    if (res.ok) {
+      const created = await res.json()
+      newlyCreatedMcpToken.value = created.raw_token || ''
+      mcpTokenForm.value.name = ''
+      await fetchMcpTokens()
+    } else {
+      const errData = await res.json().catch(() => ({}))
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+async function revokeMcpToken(id) {
+  if (!confirm(currentLang.value === 'it' ? 'Sei sicuro di voler revocare questo token MCP?' : 'Are you sure you want to revoke this MCP token?')) return
+  try {
+    const res = await fetch(`${API_URL}/mcp-tokens?id=${id}`, { method: 'DELETE' })
+    if (res.ok) {
+      await fetchMcpTokens()
+    } else {
+      const errData = await res.json().catch(() => ({}))
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+async function copyMcpText(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    alert(currentLang.value === 'it' ? 'Copiato negli appunti!' : 'Copied to clipboard!')
+  } catch {
+    alert(text)
+  }
 }
 
 function onMaintenanceAssetChange() {
@@ -8146,6 +8222,10 @@ function selectPesticideForMapping(p) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
           <span>{{ t('tabAdminNotifications') }}</span>
         </div>
+        <div v-if="currentUser.role !== 'admin'" class="masterdata-subnav-item" :class="{ active: activeTab === 'admin_mcp' }" @click="activeTab = 'admin_mcp'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          <span>{{ t('tabAdminMcp') }}</span>
+        </div>
         <div v-if="currentUser.role === 'admin'" class="masterdata-subnav-item" :class="{ active: activeTab === 'settings' }" @click="activeTab = 'settings'">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
           <span>{{ t('tabSettings') }}</span>
@@ -10602,6 +10682,125 @@ function selectPesticideForMapping(p) {
         </div>
       </div>
 
+
+      <!-- TAB 6d: SETTINGS -> MCP TOKENS -->
+      <div v-if="activeTab === 'admin_mcp' && currentUser && currentUser.role !== 'admin' && currentUser.role === 'owner'" class="animated-fade-in">
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">
+              🤖 {{ currentLang === 'it' ? 'Server MCP & Token di Accesso' : 'MCP Server & Personal Access Tokens' }}
+            </h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">
+              {{ currentLang === 'it' ? 'Collega AgriReg a Gemini CLI, Antigravity o altri client LLM tramite Personal Access Token sicuri (sola lettura o lettura/scrittura)' : 'Connect AgriReg to Gemini CLI, Antigravity or other LLM clients via secure Personal Access Tokens' }}
+            </p>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 24px;">
+          <!-- Newly created token banner -->
+          <div v-if="newlyCreatedMcpToken" class="glass-panel" style="border: 2px solid #16A34A; background: #F0FDF4; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <strong style="color: #14532D; font-size: 15px;">🔑 {{ currentLang === 'it' ? 'Nuovo Token MCP creato (copialo ora, non sarà più visibile!)' : 'New MCP Token created (copy it now, it will not be shown again!)' }}</strong>
+              <button type="button" @click="newlyCreatedMcpToken = ''" style="background: none; border: none; cursor: pointer; font-size: 16px;">✖️</button>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px;">
+              <code style="flex: 1; padding: 10px 12px; background: white; border: 1px solid #BBF7D0; border-radius: 6px; font-size: 13px; word-break: break-all; color: #0F172A;">{{ newlyCreatedMcpToken }}</code>
+              <button type="button" @click="copyMcpText(newlyCreatedMcpToken)" class="btn-primary" style="margin: 0;">📋 {{ currentLang === 'it' ? 'Copia Token' : 'Copy Token' }}</button>
+            </div>
+            <div style="font-size: 12.5px; color: #166534;">
+              <strong>{{ currentLang === 'it' ? 'Configurazione client MCP (Streamable HTTP):' : 'MCP Client config (Streamable HTTP):' }}</strong>
+              <pre style="margin-top: 6px; padding: 10px; background: #0F172A; color: #E2E8F0; border-radius: 6px; font-size: 12px; overflow-x: auto;">{
+  "url": "{{ mcpEndpointUrl }}",
+  "headers": {
+    "Authorization": "Bearer {{ newlyCreatedMcpToken }}"
+  }
+}</pre>
+            </div>
+          </div>
+
+          <!-- Create Token Form -->
+          <div class="glass-panel">
+            <h2 style="color: var(--primary-dark); margin: 0 0 14px 0;">➕ {{ currentLang === 'it' ? 'Genera Nuovo Token MCP' : 'Generate New MCP Token' }}</h2>
+            <form @submit.prevent="createMcpToken" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; align-items: end;">
+              <div>
+                <label>{{ currentLang === 'it' ? 'Nome / Client *' : 'Name / Client *' }}</label>
+                <input v-model="mcpTokenForm.name" type="text" required placeholder="es. Gemini CLI, Antigravity" />
+              </div>
+              <div>
+                <label>{{ currentLang === 'it' ? 'Permessi (Scope)' : 'Scope' }}</label>
+                <select v-model="mcpTokenForm.scope" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                  <option value="read_only">👁️ {{ currentLang === 'it' ? 'Sola Lettura (read_only)' : 'Read Only' }}</option>
+                  <option value="read_write">✏️ {{ currentLang === 'it' ? 'Lettura e Inserimento (read_write)' : 'Read & Write (Add)' }}</option>
+                </select>
+              </div>
+              <div>
+                <label>{{ currentLang === 'it' ? 'Azienda (opzionale)' : 'Farm (optional)' }}</label>
+                <select v-model="mcpTokenForm.farm_id" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                  <option value="">{{ currentLang === 'it' ? 'Tutte le mie aziende' : 'All my farms' }}</option>
+                  <option v-for="f in farms" :key="f.id" :value="f.id">{{ f.company_name }}</option>
+                </select>
+              </div>
+              <div>
+                <label>{{ currentLang === 'it' ? 'Scadenza' : 'Expiration' }}</label>
+                <select v-model.number="mcpTokenForm.expires_days" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                  <option :value="30">30 {{ currentLang === 'it' ? 'giorni' : 'days' }}</option>
+                  <option :value="90">90 {{ currentLang === 'it' ? 'giorni' : 'days' }}</option>
+                  <option :value="365">1 {{ currentLang === 'it' ? 'anno' : 'year' }}</option>
+                  <option :value="0">{{ currentLang === 'it' ? 'Nessuna scadenza' : 'Never' }}</option>
+                </select>
+              </div>
+              <div>
+                <button type="submit" class="btn-primary" style="width: 100%; margin: 0;">🔑 {{ currentLang === 'it' ? 'Genera Token' : 'Generate Token' }}</button>
+              </div>
+            </form>
+            <p style="font-size: 12.5px; color: var(--text-light); margin-top: 12px; margin-bottom: 0;">
+              Endpoint MCP: <code>{{ mcpEndpointUrl }}</code> — {{ currentLang === 'it' ? 'I token read_write permettono di interrogare e aggiungere dati (Diario, Raccolte, Bilancio, Manutenzioni), mai di eliminare record.' : 'read_write tokens allow querying and adding records, never deleting.' }}
+            </p>
+          </div>
+
+          <!-- Active Tokens Table -->
+          <div class="glass-panel">
+            <h2 style="color: var(--primary-dark); margin: 0 0 14px 0;">📋 {{ currentLang === 'it' ? 'Token Attivi' : 'Active Tokens' }}</h2>
+            <div style="overflow-x: auto;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{{ currentLang === 'it' ? 'Nome' : 'Name' }}</th>
+                    <th>{{ currentLang === 'it' ? 'Prefisso' : 'Prefix' }}</th>
+                    <th>Scope</th>
+                    <th>{{ currentLang === 'it' ? 'Azienda' : 'Farm' }}</th>
+                    <th>{{ currentLang === 'it' ? 'Ultimo Utilizzo' : 'Last Used' }}</th>
+                    <th>{{ currentLang === 'it' ? 'Scadenza' : 'Expires' }}</th>
+                    <th>{{ t('colActions') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="tk in mcpTokens" :key="tk.id">
+                    <td><strong>{{ tk.name }}</strong></td>
+                    <td><code>{{ tk.token_prefix }}...</code></td>
+                    <td>
+                      <span class="badge" :class="tk.scope === 'read_write' ? 'badge-warning' : 'badge-success'">
+                        {{ tk.scope }}
+                      </span>
+                    </td>
+                    <td>{{ tk.farm_id ? (farms.find(f => f.id === tk.farm_id)?.company_name || tk.farm_id) : (currentLang === 'it' ? 'Tutte' : 'All') }}</td>
+                    <td>{{ tk.last_used_at || '—' }}</td>
+                    <td>{{ tk.expires_at || (currentLang === 'it' ? 'Mai' : 'Never') }}</td>
+                    <td>
+                      <button @click="revokeMcpToken(tk.id)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="currentLang === 'it' ? 'Revoca Token' : 'Revoke Token'">🗑️</button>
+                    </td>
+                  </tr>
+                  <tr v-if="mcpTokens.length === 0">
+                    <td colspan="7" style="text-align: center; padding: 24px; color: var(--text-light);">
+                      {{ currentLang === 'it' ? 'Nessun token MCP generato.' : 'No MCP tokens generated yet.' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- TAB 5: DATA IMPORT -->
       <div v-if="activeTab === 'settings' && currentUser && currentUser.role === 'admin'" class="animated-fade-in">

@@ -140,6 +140,13 @@ func main() {
 	mux.HandleFunc("PUT /api/v1/transactions", protect(handlers.HandleTransactions))
 	mux.HandleFunc("DELETE /api/v1/transactions", protect(handlers.HandleTransactions))
 
+	// MCP Personal Access Tokens & Streamable HTTP MCP Server
+	mux.HandleFunc("GET /api/v1/mcp-tokens", protect(handlers.HandleMCPTokens))
+	mux.HandleFunc("POST /api/v1/mcp-tokens", protect(handlers.HandleMCPTokens))
+	mux.HandleFunc("DELETE /api/v1/mcp-tokens", protect(handlers.HandleMCPTokens))
+	mux.HandleFunc("POST /mcp", handlers.EnableCORS(handlers.HandleMCP))
+	mux.HandleFunc("OPTIONS /mcp", handlers.EnableCORS(handlers.HandleMCP))
+
 	// SIAN/Fascicolo Aziendale Integration (Protected & Licensed)
 	mux.HandleFunc("POST /api/v1/sian/import-pdf", protect(handlers.HandleSIANImportPDF))
 	mux.HandleFunc("POST /api/v1/sian/confirm-sync", protect(handlers.HandleSIANConfirmSync))

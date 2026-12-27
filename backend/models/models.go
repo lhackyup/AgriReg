@@ -318,3 +318,17 @@ type FarmTransaction struct {
 	Notes           string    `json:"notes,omitempty"`
 	CreatedAt       time.Time `json:"created_at"`
 }
+
+type McpToken struct {
+	ID          string    `json:"id"`
+	UserID      string    `json:"user_id"`
+	FarmID      string    `json:"farm_id,omitempty"`
+	Name        string    `json:"name"`
+	TokenPrefix string    `json:"token_prefix"`
+	Scope       string    `json:"scope"` // read_only, read_write
+	ExpiresAt   string    `json:"expires_at,omitempty"`
+	LastUsedAt  string    `json:"last_used_at,omitempty"`
+	RevokedAt   string    `json:"revoked_at,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	RawToken    string    `json:"raw_token,omitempty"` // Returned only once upon creation
+}
