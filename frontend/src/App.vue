@@ -50,7 +50,9 @@ const translations = {
     tabDeadlines: 'Deadlines',
     tabMaintenance: 'Maintenance',
     tabFinances: 'Finances',
+    tabDatabases: 'Reference Databases',
     tabWasteDisposals: 'Waste Disposal (FIR)',
+    tabFertilizations: 'Fertilization & ZVN',
     tabMasterData: 'Master Data',
     tabSettings: 'Data Import',
     tabAdmin: 'Settings',
@@ -474,7 +476,9 @@ const translations = {
     tabDeadlines: 'Scadenzario',
     tabMaintenance: 'Manutenzioni',
     tabFinances: 'Bilancio',
+    tabDatabases: 'Banche Dati',
     tabWasteDisposals: 'Registro Rifiuti (FIR)',
+    tabFertilizations: 'Concimazioni (ZVN)',
     tabMasterData: 'Anagrafiche',
     tabSettings: 'Importazione Dati',
     tabAdmin: 'Impostazioni',
@@ -1261,6 +1265,7 @@ const agronomicForm = ref({
   quantity: null,
   unit: 'kg',
   nitrogen_pct: null,
+  fertilizer_type: 'organic',
   duration_hours: null,
   update_tractor_hours: true,
   notes: ''
@@ -1344,6 +1349,86 @@ const agronomicModalNitrogenPreview = computed(() => {
   const p = plots.value.find(pl => pl.id === agronomicForm.value.plot_id)
   const perHa = p && p.area_hectares > 0 ? (nKg / p.area_hectares).toFixed(1) : null
   return { totalKg: nKg.toFixed(1), perHa, isZvn: p?.is_nitrate_vulnerable }
+})
+
+// --- ZVN FERTILIZATION REGISTER ---
+const zvnYearFilter = ref('all')
+const zvnOnlyFilter = ref(false)
+
+const zvnFertilizationsList = computed(() => {
+  return agronomicLogs.value.filter(a => {
+    if (a.category !== 'fertilization') return false
+    if (zvnYearFilter.value !== 'all' && !(a.log_date || '').startsWith(zvnYearFilter.value)) return false
+    if (zvnOnlyFilter.value) {
+      const p = plots.value.find(pl => pl.id === a.plot_id)
+      if (!p || !p.is_nitrate_vulnerable) return false
+    }
+    return true
+  })
+})
+
+const zvnPlotBalances = computed(() => {
+  return plots.value
+    .filter(p => !zvnOnlyFilter.value || p.is_nitrate_vulnerable)
+    .map(p => {
+      let orgKg = 0
+      let minKg = 0
+      let count = 0
+      for (const a of agronomicLogs.value) {
+        if (a.category !== 'fertilization' || a.plot_id !== p.id) continue
+        if (zvnYearFilter.value !== 'all' && !(a.log_date || '').startsWith(zvnYearFilter.value)) continue
+        count++
+        const nKg = computeLogNitrogenKg(a) || 0
+        if (a.fertilizer_type === 'mineral') minKg += nKg
+        else orgKg += nKg
+      }
+      const area = Number(p.area_hectares || 0)
+      const orgPerHa = area > 0 ? orgKg / area : 0
+      const minPerHa = area > 0 ? minKg / area : 0
+      const totPerHa = area > 0 ? (orgKg + minKg) / area : 0
+      let zvnStatus = 'ok'
+      if (p.is_nitrate_vulnerable) {
+        if (orgPerHa > 170) zvnStatus = 'danger'
+        else if (orgPerHa >= 140) zvnStatus = 'warning'
+      }
+      return {
+        plot_id: p.id,
+        name: p.name,
+        area_hectares: area,
+        is_nitrate_vulnerable: Boolean(p.is_nitrate_vulnerable),
+        count,
+        orgKg,
+        minKg,
+        totKg: orgKg + minKg,
+        orgPerHa,
+        minPerHa,
+        totPerHa,
+        zvnStatus
+      }
+    })
+    .filter(b => b.is_nitrate_vulnerable || b.count > 0)
+    .sort((a, b) => Number(b.is_nitrate_vulnerable) - Number(a.is_nitrate_vulnerable) || b.orgPerHa - a.orgPerHa)
+})
+
+const zvnSummaryMetrics = computed(() => {
+  const zvnPlots = zvnPlotBalances.value.filter(b => b.is_nitrate_vulnerable)
+  const exceeded = zvnPlots.filter(b => b.zvnStatus === 'danger').length
+  let totOrg = 0
+  let totAll = 0
+  let totZvnArea = 0
+  for (const b of zvnPlotBalances.value) {
+    totAll += b.totKg
+    if (b.is_nitrate_vulnerable) {
+      totOrg += b.orgKg
+      totZvnArea += b.area_hectares
+    }
+  }
+  return {
+    zvnPlotsCount: zvnPlots.length,
+    exceededCount: exceeded,
+    avgZvnOrgPerHa: totZvnArea > 0 ? (totOrg / totZvnArea).toFixed(1) : '0.0',
+    totalNitrogenKg: totAll.toFixed(1)
+  }
 })
 
 // --- MACHINERY MAINTENANCE & UNIFIED DEADLINES ---
@@ -4640,6 +4725,7 @@ function openAddAgronomicModal() {
     quantity: null,
     unit: 'kg',
     nitrogen_pct: null,
+    fertilizer_type: 'organic',
     duration_hours: null,
     update_tractor_hours: true,
     notes: ''
@@ -4660,6 +4746,7 @@ function editAgronomicLog(a) {
     quantity: a.quantity || null,
     unit: a.unit || 'kg',
     nitrogen_pct: a.nitrogen_pct || null,
+    fertilizer_type: a.fertilizer_type || 'organic',
     duration_hours: a.duration_hours || null,
     update_tractor_hours: false,
     notes: a.notes || ''
@@ -4749,6 +4836,41 @@ function exportAgronomicLogsCSV() {
   const link = document.createElement('a')
   link.href = url
   link.download = `diario_agronomico_${new Date().toISOString().slice(0, 10)}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function openAddFertilizationModal() {
+  openAddAgronomicModal()
+  agronomicForm.value.category = 'fertilization'
+  agronomicForm.value.fertilizer_type = 'organic'
+}
+
+function exportZvnFertilizationsCSV() {
+  const headers = ['Data', 'Appezzamento', 'ZVN', 'Superficie (ha)', 'Tipo Concime', 'Prodotto', 'Quantita', 'Unita', 'Titolo % N', 'Azoto Totale (kg N)', 'Note']
+  const rows = zvnFertilizationsList.value.map(a => {
+    const p = plots.value.find(pl => pl.id === a.plot_id)
+    const nKg = computeLogNitrogenKg(a)
+    return [
+      a.log_date,
+      p ? p.name : '',
+      p && p.is_nitrate_vulnerable ? 'SI' : 'NO',
+      p ? p.area_hectares : '',
+      a.fertilizer_type === 'mineral' ? 'Minerale' : 'Organico',
+      a.product_or_material || a.operation_name,
+      a.quantity || '',
+      a.unit || '',
+      a.nitrogen_pct || '',
+      nKg !== null ? nKg.toFixed(2) : '',
+      (a.notes || '').replace(/\r?\n/g, ' ')
+    ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(',')
+  })
+  const csvContent = [headers.join(','), ...rows].join('\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `registro_concimazioni_zvn_${new Date().toISOString().slice(0, 10)}.csv`
   link.click()
   URL.revokeObjectURL(url)
 }
@@ -5019,6 +5141,50 @@ function exportTransactionsCSV() {
   link.download = `bilancio_${new Date().toISOString().slice(0, 10)}.csv`
   link.click()
   URL.revokeObjectURL(url)
+}
+
+async function deleteCatalogPesticide(regNum) {
+  if (!confirm(currentLang.value === 'it'
+    ? `Sei sicuro di voler eliminare il fitofarmaco Reg. ${regNum} dal catalogo di riferimento?`
+    : `Are you sure you want to delete pesticide Reg. ${regNum} from the reference catalog?`)) {
+    return
+  }
+  try {
+    const res = await fetch(`${API_URL}/pesticides?registration_number=${regNum}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      pesticides.value = pesticides.value.filter(p => p.registration_number !== regNum)
+      if (totalPesticidesCount.value > 0) totalPesticidesCount.value--
+    } else {
+      const errData = await res.json().catch(() => ({}))
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+async function deleteEppoCode(code) {
+  if (!confirm(currentLang.value === 'it'
+    ? `Sei sicuro di voler eliminare il codice EPPO ${code} dalla banca dati?`
+    : `Are you sure you want to delete EPPO code ${code}?`)) {
+    return
+  }
+  try {
+    const res = await fetch(`${API_URL}/eppo?code=${encodeURIComponent(code)}`, {
+      method: 'DELETE'
+    })
+    if (res.ok) {
+      masterdataEppoResults.value = masterdataEppoResults.value.filter(e => e.code !== code)
+      if (totalEPPOCount.value > 0) totalEPPOCount.value--
+    } else {
+      const errData = await res.json().catch(() => ({}))
+      alert(errData.error || t('errGenericApi'))
+    }
+  } catch (err) {
+    alert(err.message)
+  }
 }
 
 function openAddTractorModal() {
@@ -7345,6 +7511,20 @@ function selectPesticideForMapping(p) {
         </div>
       </div>
     </section>
+
+    <footer style="max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 0; border-top: 1px solid rgba(255,255,255,0.1); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
+      <span style="font-size: 13px; color: rgba(236, 253, 245, 0.7);">
+        🌿 AgriReg — {{ currentLang === 'it' ? 'Registro Agricolo Digitale' : 'Digital Farm Register' }}
+      </span>
+      <a
+        href="https://buymeacoffee.com/lhackyup"
+        target="_blank"
+        rel="noopener noreferrer"
+        style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 99px; background: #FFDD00; color: #0F172A; font-weight: 700; font-size: 13px; text-decoration: none; box-shadow: 0 2px 8px rgba(0,0,0,0.2);"
+      >
+        ☕ {{ currentLang === 'it' ? 'Offrimi un caffè' : 'Buy me a coffee' }}
+      </a>
+    </footer>
   </div>
 
   <!-- 2. Authentication Screen (Login / Register) -->
@@ -7897,7 +8077,7 @@ function selectPesticideForMapping(p) {
         </div>
 
         <div class="sidebar-section-label">{{ currentLang === 'it' ? 'Gestione' : 'Management' }}</div>
-        <div v-if="!isHobbyist" class="nav-item" :class="{ active: activeTab === 'waste_disposals' || activeTab === 'masterdata_sian' }" @click="if (activeTab !== 'waste_disposals' && activeTab !== 'masterdata_sian') { activeTab = 'waste_disposals'; } isSidebarOpen = false">
+        <div v-if="!isHobbyist" class="nav-item" :class="{ active: activeTab === 'waste_disposals' || activeTab === 'masterdata_sian' || activeTab === 'compliance_fertilizations' }" @click="if (activeTab !== 'waste_disposals' && activeTab !== 'masterdata_sian' && activeTab !== 'compliance_fertilizations') { activeTab = 'waste_disposals'; } isSidebarOpen = false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6h14"></path><path d="M4 10v11"></path><path d="M20 10v11"></path><path d="M8 14v3"></path><path d="M12 14v3"></path><path d="M16 14v3"></path></svg>
           <span>{{ t('tabCompliance') }}</span>
         </div>
@@ -7905,17 +8085,33 @@ function selectPesticideForMapping(p) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
           <span>{{ t('tabFinances') }}</span>
         </div>
-        <div class="nav-item" :class="{ active: activeTab.startsWith('masterdata_') && activeTab !== 'masterdata_sian' }" @click="if (!activeTab.startsWith('masterdata_') || activeTab === 'masterdata_sian') { activeTab = 'masterdata_plots'; } isSidebarOpen = false">
+        <div class="nav-item" :class="{ active: activeTab.startsWith('masterdata_') && activeTab !== 'masterdata_sian' && activeTab !== 'masterdata_catalog' && activeTab !== 'masterdata_eppo' }" @click="if (!activeTab.startsWith('masterdata_') || activeTab === 'masterdata_sian' || activeTab === 'masterdata_catalog' || activeTab === 'masterdata_eppo') { activeTab = 'masterdata_plots'; } isSidebarOpen = false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
           <span>{{ t('tabMasterData') }}</span>
         </div>
 
         <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="sidebar-section-label">{{ currentLang === 'it' ? 'Sistema' : 'System' }}</div>
+        <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="nav-item" :class="{ active: activeTab === 'masterdata_catalog' || activeTab === 'masterdata_eppo' }" @click="if (activeTab !== 'masterdata_catalog' && activeTab !== 'masterdata_eppo') { activeTab = 'masterdata_catalog'; } isSidebarOpen = false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+          <span>{{ t('tabDatabases') }}</span>
+        </div>
         <div v-if="currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="nav-item" :class="{ active: activeTab === 'admin' || activeTab === 'settings' || activeTab.startsWith('admin_') }" @click="if (activeTab !== 'admin' && activeTab !== 'settings' && !activeTab.startsWith('admin_')) { activeTab = 'admin_farm'; } isSidebarOpen = false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
           <span>{{ t('tabAdmin') }}</span>
         </div>
       </nav>
+
+      <div style="margin-top: auto; padding: 14px 12px 10px; border-top: 1px solid rgba(255,255,255,0.1);">
+        <a
+          href="https://buymeacoffee.com/lhackyup"
+          target="_blank"
+          rel="noopener noreferrer"
+          style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 9px 12px; border-radius: 10px; background: linear-gradient(135deg, #FFDD00, #F59E0B); color: #0F172A; font-weight: 700; font-size: 12.5px; text-decoration: none; box-shadow: 0 2px 6px rgba(0,0,0,0.18); transition: transform 0.15s ease;"
+        >
+          <span>☕</span>
+          <span>{{ currentLang === 'it' ? 'Offrimi un caffè' : 'Buy me a coffee' }}</span>
+        </a>
+      </div>
     </div>
 
     <!-- Main Content Area -->
@@ -7973,10 +8169,14 @@ function selectPesticideForMapping(p) {
       </div>
 
       <!-- Horizontal Compliance Submenu (inside main-content) -->
-      <div v-if="activeTab === 'waste_disposals' || activeTab === 'masterdata_sian'" class="masterdata-subnav">
+      <div v-if="activeTab === 'waste_disposals' || activeTab === 'masterdata_sian' || activeTab === 'compliance_fertilizations'" class="masterdata-subnav">
         <div class="masterdata-subnav-item" :class="{ active: activeTab === 'waste_disposals' }" @click="activeTab = 'waste_disposals'">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
           <span>{{ t('tabWasteDisposals') }}</span>
+        </div>
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'compliance_fertilizations' }" @click="activeTab = 'compliance_fertilizations'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          <span>{{ t('tabFertilizations') }}</span>
         </div>
         <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_sian' }" @click="activeTab = 'masterdata_sian'">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6h14"></path><path d="M4 10v11"></path><path d="M20 10v11"></path><path d="M8 14v3"></path><path d="M12 14v3"></path><path d="M16 14v3"></path></svg>
@@ -7984,8 +8184,20 @@ function selectPesticideForMapping(p) {
         </div>
       </div>
 
+      <!-- Horizontal Reference Databases Submenu (inside main-content) -->
+      <div v-if="(activeTab === 'masterdata_catalog' || activeTab === 'masterdata_eppo') && currentUser && (currentUser.role === 'admin' || currentUser.role === 'owner')" class="masterdata-subnav">
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_catalog' }" @click="activeTab = 'masterdata_catalog'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+          <span>{{ t('catalogTitle') }}</span>
+        </div>
+        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_eppo' }" @click="activeTab = 'masterdata_eppo'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 0 1 10 10c0 5.523-4.477 10-10 10S2 17.523 2 12c0-2.4 1.35-4.7 3.5-6"></path><path d="M12 6a6 6 0 0 1 6 6c0 3.3-2.7 6-6 6s-6-2.7-6-6"></path><circle cx="12" cy="12" r="2"></circle></svg>
+          <span>{{ t('eppoCatalogTitle') }}</span>
+        </div>
+      </div>
+
       <!-- Horizontal Master Data Submenu (inside main-content) -->
-      <div v-if="activeTab.startsWith('masterdata_') && activeTab !== 'masterdata_sian'" class="masterdata-subnav">
+      <div v-if="activeTab.startsWith('masterdata_') && activeTab !== 'masterdata_sian' && activeTab !== 'masterdata_catalog' && activeTab !== 'masterdata_eppo'" class="masterdata-subnav">
         <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_plots' }" @click="activeTab = 'masterdata_plots'">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg>
           <span>{{ t('plotsLabel') }}</span>
@@ -8005,14 +8217,6 @@ function selectPesticideForMapping(p) {
         <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_maintenance' }" @click="activeTab = 'masterdata_maintenance'">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
           <span>{{ t('tabMaintenance') }}</span>
-        </div>
-        <div class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_catalog' }" @click="activeTab = 'masterdata_catalog'">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
-          <span>{{ t('catalogTitle') }}</span>
-        </div>
-        <div v-if="!isHobbyist" class="masterdata-subnav-item" :class="{ active: activeTab === 'masterdata_eppo' }" @click="activeTab = 'masterdata_eppo'">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 0 1 10 10c0 5.523-4.477 10-10 10S2 17.523 2 12c0-2.4 1.35-4.7 3.5-6"></path><path d="M12 6a6 6 0 0 1 6 6c0 3.3-2.7 6-6 6s-6-2.7-6-6"></path><circle cx="12" cy="12" r="2"></circle></svg>
-          <span>{{ t('eppoCatalogTitle') }}</span>
         </div>
       </div>
 
@@ -9866,6 +10070,7 @@ function selectPesticideForMapping(p) {
                   <TableHead>{{ t('colActiveSubstances') }}</TableHead>
                   <TableHead>{{ t('colSafetyInterval') }}</TableHead>
                   <TableHead>{{ t('colHazard') }}</TableHead>
+                  <TableHead v-if="currentUser && currentUser.role === 'admin'">{{ t('colActions') }}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -9884,6 +10089,9 @@ function selectPesticideForMapping(p) {
                       {{ p.hazard_classification }}
                     </Badge>
                     <span v-else>-</span>
+                  </TableCell>
+                  <TableCell v-if="currentUser && currentUser.role === 'admin'">
+                    <button @click="deleteCatalogPesticide(p.registration_number)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="t('btnDelete')">🗑️</button>
                   </TableCell>
                 </TableRow>
               </TableBody>
@@ -9922,6 +10130,7 @@ function selectPesticideForMapping(p) {
                   <TableHead>{{ t('colItalianName') }}</TableHead>
                   <TableHead>{{ t('colEnglishName') }}</TableHead>
                   <TableHead>{{ t('colEppoType') }}</TableHead>
+                  <TableHead v-if="currentUser && currentUser.role === 'admin'">{{ t('colActions') }}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -9931,6 +10140,9 @@ function selectPesticideForMapping(p) {
                   <TableCell>{{ ec.italian_name || '-' }}</TableCell>
                   <TableCell>{{ ec.english_name || '-' }}</TableCell>
                   <TableCell>{{ formatEppoType(ec.eppo_type) }}</TableCell>
+                  <TableCell v-if="currentUser && currentUser.role === 'admin'">
+                    <button @click="deleteEppoCode(ec.code)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px;" :title="t('btnDelete')">🗑️</button>
+                  </TableCell>
                 </TableRow>
               </TableBody>
             </Table>
@@ -9939,6 +10151,165 @@ function selectPesticideForMapping(p) {
         </Card>
       </div>
 
+
+      <!-- TAB: COMPLIANCE -> FERTILIZATIONS & ZVN NITROGEN BALANCE -->
+      <div v-if="activeTab === 'compliance_fertilizations'" class="animated-fade-in">
+        <div class="dashboard-hero">
+          <div>
+            <h1 style="margin-bottom: 6px; color: #FFFFFF; font-size: clamp(22px, 3vw, 30px); font-weight: 800;">
+              🌱 {{ currentLang === 'it' ? 'Registro Concimazioni & Bilancio Azoto (ZVN)' : 'Fertilization Register & Nitrogen Balance' }}
+            </h1>
+            <p style="color: rgba(236, 253, 245, 0.85); font-size: 14.5px;">
+              {{ currentLang === 'it' ? 'Monitoraggio apporti azotati per appezzamento rispetto al limite Direttiva Nitrati (170 kg N/ha/anno da effluenti/organico in ZVN)' : 'Track nitrogen inputs per plot against the 170 kg N/ha/year organic limit in Nitrate Vulnerable Zones' }}
+            </p>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <button v-if="zvnFertilizationsList.length > 0" @click="exportZvnFertilizationsCSV" class="btn-secondary" style="background: rgba(255,255,255,0.14); color: white; border-color: rgba(255,255,255,0.3); margin: 0;">
+              📥 {{ currentLang === 'it' ? 'Esporta CSV' : 'Export CSV' }}
+            </button>
+            <button v-if="currentUser && currentUser.role !== 'read_only'" @click="openAddFertilizationModal" class="btn-primary" style="margin: 0;">
+              + {{ currentLang === 'it' ? 'Registra Concimazione' : 'Log Fertilization' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px;">
+          <div class="glass-panel" style="padding: 16px;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Appezzamenti ZVN' : 'ZVN Plots' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: var(--primary-dark); margin-top: 4px;">{{ zvnSummaryMetrics.zvnPlotsCount }}</div>
+          </div>
+          <div class="glass-panel" style="padding: 16px;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Media Org. in ZVN' : 'Avg Org. in ZVN' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: #15803d; margin-top: 4px;">{{ zvnSummaryMetrics.avgZvnOrgPerHa }} <span style="font-size: 13px; font-weight: 600;">kg N/ha</span></div>
+          </div>
+          <div class="glass-panel" style="padding: 16px;">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'Azoto Totale' : 'Total Nitrogen' }}</div>
+            <div style="font-size: 26px; font-weight: 800; color: var(--primary); margin-top: 4px;">{{ zvnSummaryMetrics.totalNitrogenKg }} <span style="font-size: 13px; font-weight: 600;">kg N</span></div>
+          </div>
+          <div class="glass-panel" style="padding: 16px;" :style="{ borderLeft: zvnSummaryMetrics.exceededCount > 0 ? '4px solid #DC2626' : '4px solid #16A34A' }">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase;">{{ currentLang === 'it' ? 'ZVN Oltre 170 kg/ha' : 'ZVN Over Limit' }}</div>
+            <div style="font-size: 26px; font-weight: 800; margin-top: 4px;" :style="{ color: zvnSummaryMetrics.exceededCount > 0 ? '#DC2626' : '#16A34A' }">{{ zvnSummaryMetrics.exceededCount }}</div>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="glass-panel" style="margin-bottom: 24px; padding: 16px; display: flex; gap: 16px; flex-wrap: wrap; align-items: center;">
+          <select v-model="zvnYearFilter" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; font-size: 14px;">
+            <option value="all">{{ currentLang === 'it' ? 'Tutti gli anni' : 'All Years' }}</option>
+            <option v-for="y in agronomicYears" :key="y" :value="y">{{ y }}</option>
+          </select>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <input type="checkbox" id="zvnOnlyCb" v-model="zvnOnlyFilter" style="width: auto; margin: 0; cursor: pointer;" />
+            <label for="zvnOnlyCb" style="margin: 0; cursor: pointer; font-weight: 600; font-size: 14px;">
+              {{ currentLang === 'it' ? 'Mostra solo appezzamenti in Zona Vulnerabile ai Nitrati (ZVN)' : 'Show only Nitrate Vulnerable Zones (ZVN)' }}
+            </label>
+          </div>
+        </div>
+
+        <!-- Bilancio Azoto per Appezzamento -->
+        <div class="glass-panel" style="margin-bottom: 24px;">
+          <h3 style="margin: 0 0 14px 0; color: var(--primary-dark); font-size: 16px;">📊 {{ currentLang === 'it' ? 'Bilancio Azoto per Appezzamento' : 'Nitrogen Balance by Plot' }}</h3>
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ currentLang === 'it' ? 'Appezzamento' : 'Plot' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Superficie' : 'Area' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Azoto Organico' : 'Organic N' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Azoto Minerale' : 'Mineral N' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Totale Azoto' : 'Total N' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Stato ZVN (170 kg/ha)' : 'ZVN Status' }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="b in zvnPlotBalances" :key="b.plot_id">
+                  <td>
+                    <strong>{{ b.name }}</strong>
+                    <span v-if="b.is_nitrate_vulnerable" class="badge badge-warning" style="margin-left: 6px; font-size: 10px;">ZVN</span>
+                  </td>
+                  <td>{{ b.area_hectares }} ha</td>
+                  <td>
+                    <strong>{{ b.orgKg.toFixed(1) }} kg</strong>
+                    <div style="font-size: 12px; color: var(--text-light);">{{ b.orgPerHa.toFixed(1) }} kg/ha</div>
+                  </td>
+                  <td>
+                    <strong>{{ b.minKg.toFixed(1) }} kg</strong>
+                    <div style="font-size: 12px; color: var(--text-light);">{{ b.minPerHa.toFixed(1) }} kg/ha</div>
+                  </td>
+                  <td>
+                    <strong>{{ b.totKg.toFixed(1) }} kg</strong>
+                    <div style="font-size: 12px; color: var(--text-light);">{{ b.totPerHa.toFixed(1) }} kg/ha</div>
+                  </td>
+                  <td>
+                    <template v-if="b.is_nitrate_vulnerable">
+                      <span v-if="b.zvnStatus === 'danger'" class="badge badge-danger">🔴 {{ currentLang === 'it' ? 'Superato (>170)' : 'Over Limit' }}</span>
+                      <span v-else-if="b.zvnStatus === 'warning'" class="badge badge-warning">🟡 {{ currentLang === 'it' ? 'Vicino al limite' : 'Near Limit' }}</span>
+                      <span v-else class="badge badge-success">🟢 {{ currentLang === 'it' ? 'Conforme' : 'Compliant' }}</span>
+                    </template>
+                    <span v-else style="color: var(--text-light); font-size: 12px;">{{ currentLang === 'it' ? 'Non ZVN' : 'Non-ZVN' }}</span>
+                  </td>
+                </tr>
+                <tr v-if="zvnPlotBalances.length === 0">
+                  <td colspan="6" style="text-align: center; padding: 24px; color: var(--text-light);">
+                    {{ currentLang === 'it' ? 'Nessun appezzamento ZVN o concimazione registrata.' : 'No ZVN plots or fertilizations recorded.' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Registro Cronologico Concimazioni -->
+        <div class="glass-panel">
+          <h3 style="margin: 0 0 14px 0; color: var(--primary-dark); font-size: 16px;">📋 {{ currentLang === 'it' ? 'Registro Cronologico Concimazioni' : 'Chronological Fertilization Log' }}</h3>
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ currentLang === 'it' ? 'Data' : 'Date' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Appezzamento' : 'Plot' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Tipo' : 'Type' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Concime / Operazione' : 'Product / Operation' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Quantità & % N' : 'Qty & % N' }}</th>
+                  <th>{{ currentLang === 'it' ? 'Azoto Apportato' : 'Nitrogen Applied' }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="a in zvnFertilizationsList" :key="a.id">
+                  <td style="white-space: nowrap;"><strong>{{ a.log_date }}</strong></td>
+                  <td>
+                    <span v-if="a.plot_id">
+                      {{ plots.find(p => p.id === a.plot_id)?.name || '' }}
+                      <span v-if="plots.find(p => p.id === a.plot_id)?.is_nitrate_vulnerable" class="badge badge-warning" style="margin-left: 4px; font-size: 10px;">ZVN</span>
+                    </span>
+                    <span v-else style="color: var(--text-light);">—</span>
+                  </td>
+                  <td>
+                    <span class="badge" :class="a.fertilizer_type === 'mineral' ? 'badge-warning' : 'badge-success'">
+                      {{ a.fertilizer_type === 'mineral' ? (currentLang === 'it' ? 'Minerale' : 'Mineral') : (currentLang === 'it' ? 'Organico' : 'Organic') }}
+                    </span>
+                  </td>
+                  <td>
+                    <strong>{{ a.product_or_material || a.operation_name }}</strong>
+                    <div v-if="a.product_or_material" style="font-size: 12px; color: var(--text-light);">{{ a.operation_name }}</div>
+                  </td>
+                  <td>{{ a.quantity || 0 }} {{ a.unit || 'kg' }} <span v-if="a.nitrogen_pct">({{ a.nitrogen_pct }}% N)</span></td>
+                  <td>
+                    <strong v-if="computeLogNitrogenKg(a) !== null" style="color: #15803d;">{{ computeLogNitrogenKg(a).toFixed(1) }} kg N</strong>
+                    <span v-else style="color: var(--text-light);">—</span>
+                  </td>
+                </tr>
+                <tr v-if="zvnFertilizationsList.length === 0">
+                  <td colspan="6" style="text-align: center; padding: 24px; color: var(--text-light);">
+                    {{ currentLang === 'it' ? 'Nessuna concimazione registrata nel Diario Agronomico.' : 'No fertilizations recorded yet.' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
 
       <!-- TAB: FASCICOLO SIAN -->
       <div v-if="activeTab === 'masterdata_sian'" class="animated-fade-in">
@@ -11284,7 +11655,14 @@ function selectPesticideForMapping(p) {
             </div>
 
             <div v-if="agronomicForm.category === 'fertilization'" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-              <div style="width: 160px;">
+              <div style="width: 180px;">
+                <label>{{ currentLang === 'it' ? 'Tipo Concime' : 'Fertilizer Type' }}</label>
+                <select v-model="agronomicForm.fertilizer_type" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: white;">
+                  <option value="organic">🌱 {{ currentLang === 'it' ? 'Organico / Effluente' : 'Organic / Manure' }}</option>
+                  <option value="mineral">🧪 {{ currentLang === 'it' ? 'Minerale / Chimico' : 'Mineral / Chemical' }}</option>
+                </select>
+              </div>
+              <div style="width: 150px;">
                 <label>{{ currentLang === 'it' ? 'Titolo Azoto (% N)' : 'Nitrogen (% N)' }}</label>
                 <input v-model.number="agronomicForm.nitrogen_pct" type="number" step="0.1" min="0" max="100" placeholder="es. 20" />
               </div>

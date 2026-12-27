@@ -95,6 +95,7 @@ func main() {
 
 	// Pesticides and Barcodes Lookup (Protected & Licensed)
 	mux.HandleFunc("GET /api/v1/pesticides", protect(handlers.HandlePesticides))
+	mux.HandleFunc("DELETE /api/v1/pesticides", protect(handlers.HandlePesticides))
 	mux.HandleFunc("GET /api/v1/pesticides/count", protect(handlers.HandlePesticidesCount))
 	mux.HandleFunc("GET /api/v1/pesticides/metadata", protect(handlers.HandlePesticidesMetadata))
 	mux.HandleFunc("GET /api/v1/barcode/scan", protect(handlers.HandleBarcodeScan))
@@ -152,6 +153,7 @@ func main() {
 	mux.HandleFunc("DELETE /api/v1/treatments/{id}", protect(handlers.HandleTreatmentByID))
 	mux.HandleFunc("GET /api/v1/treatments/export", protect(handlers.HandleRegisterExport))
 	mux.HandleFunc("GET /api/v1/eppo", protect(handlers.HandleEPPOCodes))
+	mux.HandleFunc("DELETE /api/v1/eppo", protect(handlers.HandleEPPOCodes))
 	mux.HandleFunc("GET /api/v1/eppo/count", protect(handlers.HandleEPPOCount))
 	mux.HandleFunc("POST /api/v1/eppo/import", protect(handlers.HandleEPPOImport))
 	mux.HandleFunc("GET /api/v1/eppo/metadata", protect(handlers.HandleEPPOMetadata))

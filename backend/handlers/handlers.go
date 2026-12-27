@@ -1747,6 +1747,47 @@ func HandlePlotCrops(w http.ResponseWriter, r *http.Request) {
 // Pesticides Search/Catalog Handler (with dynamic sorting and pagination)
 func HandlePesticides(w http.ResponseWriter, r *http.Request) {
 	db := database.DB
+	if r.Method == http.MethodDelete {
+		authUser, ok := GetUserFromContext(r)
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "Unauthorized")
+			return
+		}
+		if authUser.Role != "admin" {
+			writeError(w, http.StatusForbidden, "Forbidden: only admins can delete catalog entries")
+			return
+		}
+
+		regStr := r.URL.Query().Get("registration_number")
+		regNum, err := strconv.Atoi(regStr)
+		if err != nil || regNum <= 0 {
+			writeError(w, http.StatusBadRequest, "Invalid registration_number parameter")
+			return
+		}
+
+		var treatCount, purchaseCount int
+		_ = db.QueryRow("SELECT COUNT(*) FROM treatments WHERE registration_number = $1", regNum).Scan(&treatCount)
+		_ = db.QueryRow("SELECT COUNT(*) FROM purchases WHERE registration_number = $1", regNum).Scan(&purchaseCount)
+		if treatCount > 0 || purchaseCount > 0 {
+			writeError(w, http.StatusConflict, "Cannot delete pesticide: it is referenced by existing treatments or inventory purchases")
+			return
+		}
+
+		_, _ = db.Exec("DELETE FROM barcode_mappings WHERE registration_number = $1", regNum)
+		res, err := db.Exec("DELETE FROM pesticides WHERE registration_number = $1", regNum)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		rowsAff, _ := res.RowsAffected()
+		if rowsAff == 0 {
+			writeError(w, http.StatusNotFound, "Pesticide not found")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
 	if r.Method != http.MethodGet {
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
@@ -3575,7 +3616,7 @@ func HandleAgronomicLogs(w http.ResponseWriter, r *http.Request) {
 		}
 
 		var rows *sql.Rows
-		baseSelect := `SELECT id, farm_id, plot_id, operator_id, tractor_id, log_date, category, operation_name, product_or_material, quantity, unit, nitrogen_pct, duration_hours, notes, created_at FROM agronomic_logs`
+		baseSelect := `SELECT id, farm_id, plot_id, operator_id, tractor_id, log_date, category, operation_name, product_or_material, quantity, unit, nitrogen_pct, fertilizer_type, duration_hours, notes, created_at FROM agronomic_logs`
 		if farmID != "" {
 			rows, err = db.Query(baseSelect+" WHERE farm_id = $1 ORDER BY log_date DESC, created_at DESC", farmID)
 		} else {
@@ -3591,11 +3632,11 @@ func HandleAgronomicLogs(w http.ResponseWriter, r *http.Request) {
 		for rows.Next() {
 			var a models.AgronomicLog
 			var lDate time.Time
-			var plotID, opID, trID, prod, unit, notes sql.NullString
+			var plotID, opID, trID, prod, unit, fertType, notes sql.NullString
 			var qty, nPct, dur sql.NullFloat64
 			err := rows.Scan(
 				&a.ID, &a.FarmID, &plotID, &opID, &trID, &lDate, &a.Category, &a.OperationName,
-				&prod, &qty, &unit, &nPct, &dur, &notes, &a.CreatedAt,
+				&prod, &qty, &unit, &nPct, &fertType, &dur, &notes, &a.CreatedAt,
 			)
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
@@ -3613,6 +3654,7 @@ func HandleAgronomicLogs(w http.ResponseWriter, r *http.Request) {
 			if nPct.Valid {
 				a.NitrogenPct = nPct.Float64
 			}
+			a.FertilizerType = fertType.String
 			if dur.Valid {
 				a.DurationHours = dur.Float64
 			}
@@ -3648,11 +3690,15 @@ func HandleAgronomicLogs(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		if strings.TrimSpace(a.FertilizerType) == "" {
+			a.FertilizerType = "organic"
+		}
+
 		err = db.QueryRow(`
-			INSERT INTO agronomic_logs (farm_id, plot_id, operator_id, tractor_id, log_date, category, operation_name, product_or_material, quantity, unit, nitrogen_pct, duration_hours, notes)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			INSERT INTO agronomic_logs (farm_id, plot_id, operator_id, tractor_id, log_date, category, operation_name, product_or_material, quantity, unit, nitrogen_pct, fertilizer_type, duration_hours, notes)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 			RETURNING id, created_at
-		`, a.FarmID, nullableUUID(a.PlotID), nullableUUID(a.OperatorID), nullableUUID(a.TractorID), lDate, strings.TrimSpace(a.Category), strings.TrimSpace(a.OperationName), a.ProductOrMaterial, a.Quantity, a.Unit, a.NitrogenPct, a.DurationHours, a.Notes).Scan(&a.ID, &a.CreatedAt)
+		`, a.FarmID, nullableUUID(a.PlotID), nullableUUID(a.OperatorID), nullableUUID(a.TractorID), lDate, strings.TrimSpace(a.Category), strings.TrimSpace(a.OperationName), a.ProductOrMaterial, a.Quantity, a.Unit, a.NitrogenPct, a.FertilizerType, a.DurationHours, a.Notes).Scan(&a.ID, &a.CreatedAt)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -3691,12 +3737,16 @@ func HandleAgronomicLogs(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		if strings.TrimSpace(a.FertilizerType) == "" {
+			a.FertilizerType = "organic"
+		}
+
 		_, err = db.Exec(`
 			UPDATE agronomic_logs
 			SET plot_id = $1, operator_id = $2, tractor_id = $3, log_date = $4, category = $5, operation_name = $6,
-			    product_or_material = $7, quantity = $8, unit = $9, nitrogen_pct = $10, duration_hours = $11, notes = $12
-			WHERE id = $13 AND farm_id = $14
-		`, nullableUUID(a.PlotID), nullableUUID(a.OperatorID), nullableUUID(a.TractorID), lDate, strings.TrimSpace(a.Category), strings.TrimSpace(a.OperationName), a.ProductOrMaterial, a.Quantity, a.Unit, a.NitrogenPct, a.DurationHours, a.Notes, a.ID, a.FarmID)
+			    product_or_material = $7, quantity = $8, unit = $9, nitrogen_pct = $10, fertilizer_type = $11, duration_hours = $12, notes = $13
+			WHERE id = $14 AND farm_id = $15
+		`, nullableUUID(a.PlotID), nullableUUID(a.OperatorID), nullableUUID(a.TractorID), lDate, strings.TrimSpace(a.Category), strings.TrimSpace(a.OperationName), a.ProductOrMaterial, a.Quantity, a.Unit, a.NitrogenPct, a.FertilizerType, a.DurationHours, a.Notes, a.ID, a.FarmID)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return

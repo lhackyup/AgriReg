@@ -277,6 +277,11 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to create agronomic_logs table: %w", err)
 	}
 
+	_, err = db.Exec(`ALTER TABLE agronomic_logs ADD COLUMN IF NOT EXISTS fertilizer_type VARCHAR(20) DEFAULT 'organic'`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upgrade agronomic_logs table: %w", err)
+	}
+
 	// Create machinery_maintenance table if not exists
 	_, err = db.Exec(`
 		CREATE TABLE IF NOT EXISTS machinery_maintenance (

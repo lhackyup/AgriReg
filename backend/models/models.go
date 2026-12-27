@@ -279,6 +279,7 @@ type AgronomicLog struct {
 	Quantity           float64   `json:"quantity,omitempty"`
 	Unit               string    `json:"unit,omitempty"`
 	NitrogenPct        float64   `json:"nitrogen_pct,omitempty"`
+	FertilizerType     string    `json:"fertilizer_type,omitempty"` // organic, mineral
 	DurationHours      float64   `json:"duration_hours,omitempty"`
 	UpdateTractorHours bool      `json:"update_tractor_hours,omitempty"`
 	Notes              string    `json:"notes,omitempty"`

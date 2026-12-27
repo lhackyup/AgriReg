@@ -14,9 +14,48 @@ import (
 	"agrireg/backend/models"
 )
 
-// HandleEPPOCodes provides lookup and autocomplete for EPPO crop codes
+// HandleEPPOCodes provides lookup, autocomplete and admin deletion for EPPO codes
 func HandleEPPOCodes(w http.ResponseWriter, r *http.Request) {
 	db := database.DB
+	if r.Method == http.MethodDelete {
+		authUser, ok := GetUserFromContext(r)
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "Unauthorized")
+			return
+		}
+		if authUser.Role != "admin" {
+			writeError(w, http.StatusForbidden, "Forbidden: only admins can delete EPPO codes")
+			return
+		}
+
+		code := strings.TrimSpace(r.URL.Query().Get("code"))
+		if code == "" {
+			writeError(w, http.StatusBadRequest, "Missing code parameter")
+			return
+		}
+
+		var treatCount, cropCount int
+		_ = db.QueryRow("SELECT COUNT(*) FROM treatments WHERE eppo_crop_code = $1", code).Scan(&treatCount)
+		_ = db.QueryRow("SELECT COUNT(*) FROM plot_crops WHERE crop_eppo_code = $1", code).Scan(&cropCount)
+		if treatCount > 0 || cropCount > 0 {
+			writeError(w, http.StatusConflict, "Cannot delete EPPO code: it is referenced by existing treatments or plot crops")
+			return
+		}
+
+		res, err := db.Exec("DELETE FROM eppo_codes WHERE code = $1", code)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		rowsAff, _ := res.RowsAffected()
+		if rowsAff == 0 {
+			writeError(w, http.StatusNotFound, "EPPO code not found")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
 	if r.Method != http.MethodGet {
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
