@@ -17,6 +17,16 @@ In fase di creazione o modifica del profilo aziendale puoi scegliere tra:
 * **Azienda Professionale (`professional`):** suite normativa completa con P.IVA, importazione Fascicolo Aziendale SIAN (PDF) ed esportazione XML GSAA, Registro Rifiuti Speciali (FIR), taratura atomizzatori, scadenze visite mediche/corsi sicurezza e numero fattura obbligatorio sugli acquisti.
 * **Hobbista / Uso Privato (`hobbyist`):** interfaccia semplificata che nasconde le voci puramente aziendali (*Adempimenti SIAN/FIR*, *Atomizzatori*, *Codici EPPO*), rende opzionali P.IVA e numero fattura/scontrino, e supporta operatori senza patentino per soli prodotti **PFnPE / PFnPO** (con avviso normativo chiaro che i prodotti professionali richiedono comunque il patentino ai sensi del D.Lgs. 150/2012).
 
+## Screenshot
+
+| Cruscotto (Dashboard) | Raccolte e Rese (Hobbista) |
+| :---: | :---: |
+| ![Cruscotto](docs/screenshots/dashboard.png) | ![Raccolte e Rese](docs/screenshots/harvests.png) |
+
+| Diario Agronomico | Scadenzario Unificato |
+| :---: | :---: |
+| ![Diario Agronomico](docs/screenshots/agronomic-diary.png) | ![Scadenzario Unificato](docs/screenshots/deadlines.png) |
+
 ## Funzionalità Principali
 
 * **Quaderno di Campagna:**

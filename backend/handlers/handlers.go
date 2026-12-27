@@ -2536,7 +2536,7 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 			var contrPath sql.NullString
 			var notes sql.NullString
 			var safetyIntervalDays int
-			var licenseExpDate time.Time
+			var licenseExpDate sql.NullTime
 			var possessionNull sql.NullString
 			var contractStartNull sql.NullTime
 			var contractEndNull sql.NullTime
@@ -2563,7 +2563,7 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 
 			// Apply compliance flags on retrieval
 			// 1. License expired check
-			if treatDate.After(licenseExpDate) {
+			if licenseExpDate.Valid && treatDate.After(licenseExpDate.Time) {
 				t.AlertLicenseExpired = true
 			}
 
@@ -2643,17 +2643,18 @@ func HandleTreatments(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// 2. Check if operator's application license (patentino) was valid on treatment date
-		var licenseExpirationDate time.Time
+		var licenseExpirationDate sql.NullTime
 		var operatorName string
-		err = db.QueryRow("SELECT name, license_expiration_date FROM operators WHERE id = $1", t.OperatorID).Scan(&operatorName, &licenseExpirationDate)
+		var noLicensePfnpo bool
+		err = db.QueryRow("SELECT name, license_expiration_date, COALESCE(no_license_pfnpo, FALSE) FROM operators WHERE id = $1", t.OperatorID).Scan(&operatorName, &licenseExpirationDate, &noLicensePfnpo)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "Operator not found")
 			return
 		}
 
-		if treatDate.After(licenseExpirationDate) {
+		if !noLicensePfnpo && licenseExpirationDate.Valid && treatDate.After(licenseExpirationDate.Time) {
 			writeError(w, http.StatusForbidden, fmt.Sprintf("CRITICAL COMPLIANCE VIOLATION: Operator %s's license (patentino) expired on %s. Cannot log treatment on %s.", 
-				operatorName, licenseExpirationDate.Format("2006-01-02"), t.TreatmentDate))
+				operatorName, licenseExpirationDate.Time.Format("2006-01-02"), t.TreatmentDate))
 			return
 		}
 
@@ -3022,17 +3023,18 @@ func HandleTreatmentByID(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// 2. Check if operator's license was valid on treatment date
-		var licenseExpirationDate time.Time
+		var licenseExpirationDate sql.NullTime
 		var operatorName string
-		err = db.QueryRow("SELECT name, license_expiration_date FROM operators WHERE id = $1", t.OperatorID).Scan(&operatorName, &licenseExpirationDate)
+		var noLicensePfnpo bool
+		err = db.QueryRow("SELECT name, license_expiration_date, COALESCE(no_license_pfnpo, FALSE) FROM operators WHERE id = $1", t.OperatorID).Scan(&operatorName, &licenseExpirationDate, &noLicensePfnpo)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "Operator not found")
 			return
 		}
 
-		if treatDate.After(licenseExpirationDate) {
+		if !noLicensePfnpo && licenseExpirationDate.Valid && treatDate.After(licenseExpirationDate.Time) {
 			writeError(w, http.StatusForbidden, fmt.Sprintf("CRITICAL COMPLIANCE VIOLATION: Operator %s's license (patentino) expired on %s. Cannot log treatment on %s.", 
-				operatorName, licenseExpirationDate.Format("2006-01-02"), t.TreatmentDate))
+				operatorName, licenseExpirationDate.Time.Format("2006-01-02"), t.TreatmentDate))
 			return
 		}
 

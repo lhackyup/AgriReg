@@ -19,6 +19,16 @@ When creating or editing a farm profile, you can choose between:
 * **Professional Farm (`professional`):** Full regulatory suite including VAT/SIAN dossier import & GSAA XML export, FIR special waste register, sprayer calibration tracking, employee medical/safety course alerts, and mandatory invoice numbers on purchases.
 * **Hobbyist / Private Use (`hobbyist`):** Simplified interface that hides corporate compliance menus (*SIAN*, *FIR*, *Sprayers*, *EPPO*), makes VAT and invoice numbers optional, and supports non-professional **PFnPE / PFnPO** operators (with clear D.Lgs. 150/2012 reminders that professional plant protection products still require a valid license).
 
+## Screenshots
+
+| Dashboard | Harvests & Yields (Hobbyist) |
+| :---: | :---: |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Harvests & Yields](docs/screenshots/harvests.png) |
+
+| Agronomic Diary | Unified Deadlines |
+| :---: | :---: |
+| ![Agronomic Diary](docs/screenshots/agronomic-diary.png) | ![Unified Deadlines](docs/screenshots/deadlines.png) |
+
 ## Key Features
 
 * **Field Logbook (*Quaderno di Campagna*):**
