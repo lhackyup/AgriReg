@@ -57,6 +57,15 @@ On first startup, AgriReg seeds two read-only demo farms accessible with the `de
 * **Azienda Agricola Demo - Le Colline** (Professional Farm)
 * **Hobbista Demo** (Hobbyist Farm)
 
+## Deploy to Render
+
+You can deploy AgriReg on Render using one of two Blueprints:
+
+* **External PostgreSQL (Neon / Supabase — recommended for permanent free DB):**
+  [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/lhackyup/AgriReg)
+* **1-Click with Render-managed PostgreSQL (`render-with-db` branch — free Render DB expires after 30 days):**
+  [![Deploy to Render with DB](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/lhackyup/AgriReg/tree/render-with-db)
+
 ## Support
 
 If AgriReg is useful for your farm or hobby, you can support the project here:

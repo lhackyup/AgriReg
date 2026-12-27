@@ -1,0 +1,76 @@
+name: Sync render-with-db branch
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-render-with-db:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Prepare render-with-db branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B render-with-db
+
+          cat << 'EOF' > render.yaml
+          databases:
+            - name: agrireg-db
+              plan: free
+              databaseName: agrireg
+              user: agrireg
+
+          services:
+            - type: web
+              name: agrireg-app
+              runtime: image
+              image:
+                url: ghcr.io/lhackyup/agrireg:latest
+              plan: free
+              envVars:
+                - key: PORT
+                  value: 8080
+                - key: APP_ENV
+                  value: production
+                - key: JWT_SECRET
+                  generateValue: true
+                - key: LICENSE_KEY
+                  sync: false
+                - key: STORAGE_PROVIDER
+                  value: s3
+                - key: STORAGE_S3_BUCKET
+                  sync: false
+                - key: STORAGE_S3_ACCESS_KEY_ID
+                  sync: false
+                - key: STORAGE_S3_SECRET_ACCESS_KEY
+                  sync: false
+                - key: STORAGE_S3_REGION
+                  sync: false
+                - key: STORAGE_S3_ENDPOINT
+                  sync: false
+                - key: STORAGE_S3_PUBLIC_URL
+                  sync: false
+                - key: STORAGE_S3_FORCE_PATH_STYLE
+                  sync: false
+                - key: DATABASE_URL
+                  fromDatabase:
+                    name: agrireg-db
+                    property: connectionString
+          EOF
+
+          git add render.yaml
+          git commit -m "chore(render): configure Render-managed PostgreSQL in render.yaml"
+          git push -f origin render-with-db
