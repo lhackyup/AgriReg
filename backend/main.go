@@ -128,6 +128,12 @@ func main() {
 	mux.HandleFunc("PUT /api/v1/agronomic-logs", protect(handlers.HandleAgronomicLogs))
 	mux.HandleFunc("DELETE /api/v1/agronomic-logs", protect(handlers.HandleAgronomicLogs))
 
+	// Field Tasks / Operational Checklist (Protected & Licensed)
+	mux.HandleFunc("GET /api/v1/field-tasks", protect(handlers.HandleFieldTasks))
+	mux.HandleFunc("POST /api/v1/field-tasks", protect(handlers.HandleFieldTasks))
+	mux.HandleFunc("PUT /api/v1/field-tasks", protect(handlers.HandleFieldTasks))
+	mux.HandleFunc("DELETE /api/v1/field-tasks", protect(handlers.HandleFieldTasks))
+
 	// Machinery Maintenance Register (Protected & Licensed)
 	mux.HandleFunc("GET /api/v1/machinery-maintenance", protect(handlers.HandleMachineryMaintenance))
 	mux.HandleFunc("POST /api/v1/machinery-maintenance", protect(handlers.HandleMachineryMaintenance))

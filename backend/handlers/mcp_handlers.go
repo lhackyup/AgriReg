@@ -439,6 +439,18 @@ func buildMCPTools(canWrite bool) []mcpToolDef {
 				"required": []string{"query"},
 			},
 		},
+		{
+			Name:        "list_field_tasks",
+			Description: "List operational field tasks / checklist items for the farm, optionally filtered by status or priority.",
+			InputSchema: map[string]interface{}{
+				"type": "object",
+				"properties": map[string]interface{}{
+					"farm_id":  farmIDProp,
+					"status":   map[string]interface{}{"type": "string", "enum": []string{"todo", "in_progress", "completed"}},
+					"priority": map[string]interface{}{"type": "string", "enum": []string{"high", "medium", "low"}},
+				},
+			},
+		},
 	}
 
 	if canWrite {
@@ -530,6 +542,28 @@ func buildMCPTools(canWrite bool) []mcpToolDef {
 						"notes":                map[string]interface{}{"type": "string"},
 					},
 					"required": []string{"maintenance_type", "description"},
+				},
+			},
+			mcpToolDef{
+				Name:        "add_field_task",
+				Description: "Add a new operational field task to the Field Tasks checklist.",
+				InputSchema: map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"farm_id":         farmIDProp,
+						"task_number":     map[string]interface{}{"type": "integer", "description": "Optional sequential task number."},
+						"title":           map[string]interface{}{"type": "string", "description": "Task title."},
+						"category":        map[string]interface{}{"type": "string", "description": "Task category (e.g. Potatura, Manutenzione meccanica)."},
+						"plot_id":         map[string]interface{}{"type": "string", "description": "Optional linked plot UUID."},
+						"scope":           map[string]interface{}{"type": "string", "description": "Area or crop scope (e.g. Vigneto, Pollaio / Annessi)."},
+						"priority":        map[string]interface{}{"type": "string", "enum": []string{"high", "medium", "low"}},
+						"status":          map[string]interface{}{"type": "string", "enum": []string{"todo", "in_progress", "completed"}},
+						"due_label":       map[string]interface{}{"type": "string", "description": "Seasonal or indicative due text (e.g. Entro fine gennaio)."},
+						"due_date":        map[string]interface{}{"type": "string", "description": "Optional exact due date YYYY-MM-DD."},
+						"tools_materials": map[string]interface{}{"type": "string", "description": "Tools and materials needed."},
+						"notes":           map[string]interface{}{"type": "string", "description": "Operational description and notes."},
+					},
+					"required": []string{"title", "category"},
 				},
 			},
 		)
@@ -987,6 +1021,50 @@ func executeMCPTool(authCtx *mcpAuthContext, name string, args map[string]interf
 		return mcpToolText(out)
 
 	// --- WRITE TOOLS ---
+	case "list_field_tasks":
+		farmID, err := authCtx.resolveFarmID(strArg(args, "farm_id"))
+		if err != nil {
+			return mcpToolError(err.Error())
+		}
+		query := `SELECT id, task_number, title, category, COALESCE(scope, ''), priority, status, COALESCE(due_label, ''), COALESCE(due_date::text, ''), COALESCE(tools_materials, ''), COALESCE(notes, ''), COALESCE(agronomic_log_id::text, '') FROM field_tasks WHERE farm_id = $1`
+		qArgs := []interface{}{farmID}
+		if st := strArg(args, "status"); st != "" {
+			qArgs = append(qArgs, st)
+			query += fmt.Sprintf(" AND status = $%d", len(qArgs))
+		}
+		if pr := strArg(args, "priority"); pr != "" {
+			qArgs = append(qArgs, pr)
+			query += fmt.Sprintf(" AND priority = $%d", len(qArgs))
+		}
+		query += " ORDER BY task_number ASC, created_at DESC"
+		rows, err := db.Query(query, qArgs...)
+		if err != nil {
+			return mcpToolError(err.Error())
+		}
+		defer rows.Close()
+		out := []map[string]interface{}{}
+		for rows.Next() {
+			var id, title, cat, scope, prio, status, dueLabel, dueDate, tools, notes, logID string
+			var num int
+			if rows.Scan(&id, &num, &title, &cat, &scope, &prio, &status, &dueLabel, &dueDate, &tools, &notes, &logID) == nil {
+				out = append(out, map[string]interface{}{
+					"id":               id,
+					"task_number":      num,
+					"title":            title,
+					"category":         cat,
+					"scope":            scope,
+					"priority":         prio,
+					"status":           status,
+					"due_label":        dueLabel,
+					"due_date":         dueDate,
+					"tools_materials":  tools,
+					"notes":            notes,
+					"agronomic_log_id": logID,
+				})
+			}
+		}
+		return mcpToolText(out)
+
 	case "add_agronomic_log":
 		farmID, err := authCtx.resolveFarmID(strArg(args, "farm_id"))
 		if err != nil {
@@ -1143,6 +1221,56 @@ func executeMCPTool(authCtx *mcpAuthContext, name string, args map[string]interf
 			return mcpToolError(err.Error())
 		}
 		return mcpToolText(map[string]interface{}{"status": "created", "id": newID, "description": desc})
+
+	case "add_field_task":
+		farmID, err := authCtx.resolveFarmID(strArg(args, "farm_id"))
+		if err != nil {
+			return mcpToolError(err.Error())
+		}
+		if !authCtx.canWriteFarm(farmID) {
+			return mcpToolError("Forbidden: token does not have read_write permission for this farm")
+		}
+		ft := models.FieldTask{
+			FarmID:         farmID,
+			PlotID:         strArg(args, "plot_id"),
+			TaskNumber:     int(floatArg(args, "task_number")),
+			Title:          strArg(args, "title"),
+			Category:       strArg(args, "category"),
+			Scope:          strArg(args, "scope"),
+			Priority:       strArg(args, "priority"),
+			Status:         strArg(args, "status"),
+			DueLabel:       strArg(args, "due_label"),
+			DueDate:        strArg(args, "due_date"),
+			ToolsMaterials: strArg(args, "tools_materials"),
+			Notes:          strArg(args, "notes"),
+		}
+		normalizeFieldTaskFields(&ft)
+		if ft.Title == "" || ft.Category == "" {
+			return mcpToolError("title and category are required")
+		}
+		dueDateVal, err := parseOptionalDate(ft.DueDate)
+		if err != nil {
+			return mcpToolError("Invalid due_date (must be YYYY-MM-DD)")
+		}
+		if ft.Status == "completed" {
+			ft.CompletedAt = time.Now().Format("2006-01-02")
+		}
+		completedAtVal, _ := parseOptionalDate(ft.CompletedAt)
+		if ft.TaskNumber <= 0 {
+			var nextNum int
+			_ = db.QueryRow("SELECT COALESCE(MAX(task_number), 0) + 1 FROM field_tasks WHERE farm_id = $1", farmID).Scan(&nextNum)
+			ft.TaskNumber = nextNum
+		}
+		var newID string
+		err = db.QueryRow(`
+			INSERT INTO field_tasks (farm_id, plot_id, task_number, title, category, scope, priority, status, due_label, due_date, tools_materials, notes, completed_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			RETURNING id
+		`, farmID, nullableUUID(ft.PlotID), ft.TaskNumber, ft.Title, ft.Category, ft.Scope, ft.Priority, ft.Status, ft.DueLabel, dueDateVal, ft.ToolsMaterials, ft.Notes, completedAtVal).Scan(&newID)
+		if err != nil {
+			return mcpToolError(err.Error())
+		}
+		return mcpToolText(map[string]interface{}{"status": "created", "id": newID, "task_number": ft.TaskNumber, "title": ft.Title})
 
 	default:
 		return mcpToolError("Unknown tool: " + name)

@@ -10,6 +10,7 @@ export function useAgronomic({
   fetchData,
   apiError,
   apiSuccess,
+  onAgronomicLogCreated,
 }) {
   // --- AGRONOMIC DIARY ---
   const agronomicLogs = ref([])
@@ -272,8 +273,20 @@ export function useAgronomic({
         })
       }
       if (res.ok) {
+        const isNew = !editingAgronomicId.value
+        let createdLog = null
+        if (isNew) {
+          try {
+            createdLog = await res.json()
+          } catch (_) {
+            createdLog = null
+          }
+        }
         showAgronomicModal.value = false
         editingAgronomicId.value = ''
+        if (isNew && onAgronomicLogCreated && createdLog) {
+          await onAgronomicLogCreated(createdLog)
+        }
         await fetchData()
       } else {
         const errData = await res.json()

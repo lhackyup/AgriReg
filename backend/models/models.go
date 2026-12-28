@@ -332,3 +332,22 @@ type McpToken struct {
 	CreatedAt   time.Time `json:"created_at"`
 	RawToken    string    `json:"raw_token,omitempty"` // Returned only once upon creation
 }
+
+type FieldTask struct {
+	ID             string    `json:"id"`
+	FarmID         string    `json:"farm_id"`
+	PlotID         string    `json:"plot_id,omitempty"`
+	AgronomicLogID string    `json:"agronomic_log_id,omitempty"`
+	TaskNumber     int       `json:"task_number,omitempty"`
+	Title          string    `json:"title"`
+	Category       string    `json:"category"`
+	Scope          string    `json:"scope,omitempty"`
+	Priority       string    `json:"priority"` // high, medium, low
+	Status         string    `json:"status"`   // todo, in_progress, completed
+	DueLabel       string    `json:"due_label,omitempty"`
+	DueDate        string    `json:"due_date,omitempty"` // YYYY-MM-DD
+	ToolsMaterials string    `json:"tools_materials,omitempty"`
+	Notes          string    `json:"notes,omitempty"`
+	CompletedAt    string    `json:"completed_at,omitempty"` // YYYY-MM-DD
+	CreatedAt      time.Time `json:"created_at"`
+}

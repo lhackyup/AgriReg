@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 const {
   currentLang,
   editingWasteDisposalId,
+  isHobbyist,
   showWasteDisposalModal,
   submitWasteDisposal,
   t,
@@ -18,16 +19,20 @@ const {
       <DialogContent class="max-w-[500px]">
         <DialogHeader>
           <DialogTitle>
-            {{ editingWasteDisposalId ? (currentLang === 'it' ? 'Modifica Smaltimento Rifiuti' : 'Edit Waste Disposal') : (currentLang === 'it' ? 'Registra Smaltimento Rifiuti' : 'Log Waste Disposal') }}
+            {{ editingWasteDisposalId
+              ? (currentLang === 'it' ? 'Modifica Smaltimento Rifiuti' : 'Edit Waste Disposal')
+              : (isHobbyist
+                ? (currentLang === 'it' ? '♻️ Conferimento all\'Isola Ecologica' : '♻️ Recycling Center Drop-off')
+                : (currentLang === 'it' ? 'Registra Smaltimento Rifiuti' : 'Log Waste Disposal')) }}
           </DialogTitle>
         </DialogHeader>
         <form @submit.prevent="submitWasteDisposal">
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div style="display: grid; gap: 12px; margin-bottom: 12px;" :style="{ gridTemplateColumns: isHobbyist ? '1fr' : '1fr 1fr' }">
             <div>
-              <label>{{ currentLang === 'it' ? 'Data Smaltimento *' : 'Disposal Date *' }}</label>
+              <label>{{ currentLang === 'it' ? (isHobbyist ? 'Data Conferimento *' : 'Data Smaltimento *') : 'Disposal Date *' }}</label>
               <input v-model="wasteDisposalForm.disposal_date" type="date" required />
             </div>
-            <div>
+            <div v-if="!isHobbyist">
               <label>{{ currentLang === 'it' ? 'Codice CER *' : 'EWC Code *' }}</label>
               <input 
                 v-model="wasteDisposalForm.cer_code" 
@@ -54,12 +59,13 @@ const {
 
           <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 12px;">
             <div>
-              <label>{{ currentLang === 'it' ? 'Quantità *' : 'Quantity *' }}</label>
-              <input v-model="wasteDisposalForm.quantity" type="number" step="0.01" min="0.01" required />
+              <label>{{ currentLang === 'it' ? 'Quantità' : 'Quantity' }} <span v-if="!isHobbyist">*</span></label>
+              <input v-model="wasteDisposalForm.quantity" type="number" step="0.01" min="0.01" :required="!isHobbyist" />
             </div>
             <div>
-              <label>{{ currentLang === 'it' ? 'Unità *' : 'Unit *' }}</label>
-              <select v-model="wasteDisposalForm.unit_of_measure" required>
+              <label>{{ currentLang === 'it' ? 'Unità' : 'Unit' }}</label>
+              <select v-model="wasteDisposalForm.unit_of_measure" :required="!isHobbyist">
+                <option value="pezzi">{{ currentLang === 'it' ? 'pezzi / flaconi' : 'pcs' }}</option>
                 <option value="kg">kg</option>
                 <option value="litri">litri</option>
                 <option value="ton">ton</option>
@@ -67,19 +73,19 @@ const {
             </div>
           </div>
 
-          <div style="margin-bottom: 12px;">
+          <div v-if="!isHobbyist" style="margin-bottom: 12px;">
             <label>{{ currentLang === 'it' ? 'Numero Formulario FIR *' : 'FIR Form Number *' }}</label>
-            <input v-model="wasteDisposalForm.fir_number" type="text" placeholder="es: FIR-2026-0987" required />
+            <input v-model="wasteDisposalForm.fir_number" type="text" placeholder="es: FIR-2026-0987" :required="!isHobbyist" />
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-            <div>
+          <div style="display: grid; gap: 12px; margin-bottom: 12px;" :style="{ gridTemplateColumns: isHobbyist ? '1fr' : '1fr 1fr' }">
+            <div v-if="!isHobbyist">
               <label>{{ currentLang === 'it' ? 'Trasportatore Autorizzato *' : 'Authorized Carrier *' }}</label>
-              <input v-model="wasteDisposalForm.carrier_name" type="text" placeholder="es: EcoServizi Srl" required />
+              <input v-model="wasteDisposalForm.carrier_name" type="text" placeholder="es: EcoServizi Srl" :required="!isHobbyist" />
             </div>
             <div>
-              <label>{{ currentLang === 'it' ? 'Destinatario/Impianto *' : 'Disposal Site *' }}</label>
-              <input v-model="wasteDisposalForm.disposal_site" type="text" placeholder="es: Impianto EcoRecuperi" required />
+              <label>{{ currentLang === 'it' ? (isHobbyist ? 'Luogo Conferimento (es. Isola Ecologica)' : 'Destinatario/Impianto *') : 'Disposal Site' }}</label>
+              <input v-model="wasteDisposalForm.disposal_site" type="text" :placeholder="isHobbyist ? 'es: Isola Ecologica Comunale' : 'es: Impianto EcoRecuperi'" :required="!isHobbyist" />
             </div>
           </div>
 

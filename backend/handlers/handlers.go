@@ -4159,4 +4159,244 @@ func HandleTransactions(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func parseOptionalDate(val string) (sql.NullTime, error) {
+	trimmed := strings.TrimSpace(val)
+	if trimmed == "" {
+		return sql.NullTime{Valid: false}, nil
+	}
+	parsed, err := time.Parse("2006-01-02", trimmed)
+	if err != nil {
+		return sql.NullTime{}, err
+	}
+	return sql.NullTime{Time: parsed, Valid: true}, nil
+}
+
+func normalizeFieldTaskFields(ft *models.FieldTask) {
+	ft.Title = strings.TrimSpace(ft.Title)
+	ft.Category = strings.TrimSpace(ft.Category)
+	ft.Scope = strings.TrimSpace(ft.Scope)
+	ft.DueLabel = strings.TrimSpace(ft.DueLabel)
+	ft.ToolsMaterials = strings.TrimSpace(ft.ToolsMaterials)
+	ft.Notes = strings.TrimSpace(ft.Notes)
+
+	switch strings.ToLower(strings.TrimSpace(ft.Priority)) {
+	case "high", "alta":
+		ft.Priority = "high"
+	case "low", "bassa":
+		ft.Priority = "low"
+	default:
+		ft.Priority = "medium"
+	}
+
+	switch strings.ToLower(strings.TrimSpace(ft.Status)) {
+	case "in_progress", "in corso":
+		ft.Status = "in_progress"
+	case "completed", "completato":
+		ft.Status = "completed"
+	default:
+		ft.Status = "todo"
+	}
+}
+
+// HandleFieldTasks handles CRUD for field_tasks
+func HandleFieldTasks(w http.ResponseWriter, r *http.Request) {
+	db := database.DB
+
+	switch r.Method {
+	case http.MethodGet:
+		farmID := r.URL.Query().Get("farm_id")
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator", "read_only"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		baseSelect := `SELECT id, farm_id, plot_id, agronomic_log_id, task_number, title, category, scope, priority, status, due_label, due_date, tools_materials, notes, completed_at, created_at FROM field_tasks`
+		orderClause := ` ORDER BY CASE status WHEN 'in_progress' THEN 1 WHEN 'todo' THEN 2 ELSE 3 END, CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, task_number ASC, created_at DESC`
+
+		var rows *sql.Rows
+		if farmID != "" {
+			rows, err = db.Query(baseSelect+" WHERE farm_id = $1"+orderClause, farmID)
+		} else {
+			rows, err = db.Query(baseSelect + orderClause)
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		defer rows.Close()
+
+		tasks := []models.FieldTask{}
+		for rows.Next() {
+			var ft models.FieldTask
+			var plotID, logID, scope, dueLabel, tools, notes sql.NullString
+			var taskNum sql.NullInt64
+			var dueDate, completedAt sql.NullTime
+
+			err := rows.Scan(
+				&ft.ID, &ft.FarmID, &plotID, &logID, &taskNum, &ft.Title, &ft.Category,
+				&scope, &ft.Priority, &ft.Status, &dueLabel, &dueDate, &tools, &notes,
+				&completedAt, &ft.CreatedAt,
+			)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			ft.PlotID = plotID.String
+			ft.AgronomicLogID = logID.String
+			if taskNum.Valid {
+				ft.TaskNumber = int(taskNum.Int64)
+			}
+			ft.Scope = scope.String
+			ft.DueLabel = dueLabel.String
+			if dueDate.Valid {
+				ft.DueDate = dueDate.Time.Format("2006-01-02")
+			}
+			ft.ToolsMaterials = tools.String
+			ft.Notes = notes.String
+			if completedAt.Valid {
+				ft.CompletedAt = completedAt.Time.Format("2006-01-02")
+			}
+			tasks = append(tasks, ft)
+		}
+		writeJSON(w, http.StatusOK, tasks)
+
+	case http.MethodPost:
+		var ft models.FieldTask
+		if err := json.NewDecoder(r.Body).Decode(&ft); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+		normalizeFieldTaskFields(&ft)
+		if ft.FarmID == "" || ft.Title == "" || ft.Category == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory field task fields")
+			return
+		}
+
+		_, err := checkFarmAccess(r, ft.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		dueDateVal, err := parseOptionalDate(ft.DueDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid due_date format (must be YYYY-MM-DD)")
+			return
+		}
+		if ft.Status == "completed" && strings.TrimSpace(ft.CompletedAt) == "" {
+			ft.CompletedAt = time.Now().Format("2006-01-02")
+		}
+		completedAtVal, err := parseOptionalDate(ft.CompletedAt)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid completed_at format (must be YYYY-MM-DD)")
+			return
+		}
+
+		if ft.TaskNumber <= 0 {
+			var nextNum int
+			_ = db.QueryRow("SELECT COALESCE(MAX(task_number), 0) + 1 FROM field_tasks WHERE farm_id = $1", ft.FarmID).Scan(&nextNum)
+			ft.TaskNumber = nextNum
+		}
+
+		err = db.QueryRow(`
+			INSERT INTO field_tasks (farm_id, plot_id, agronomic_log_id, task_number, title, category, scope, priority, status, due_label, due_date, tools_materials, notes, completed_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			RETURNING id, created_at
+		`, ft.FarmID, nullableUUID(ft.PlotID), nullableUUID(ft.AgronomicLogID), ft.TaskNumber, ft.Title, ft.Category, ft.Scope, ft.Priority, ft.Status, ft.DueLabel, dueDateVal, ft.ToolsMaterials, ft.Notes, completedAtVal).Scan(&ft.ID, &ft.CreatedAt)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, ft)
+
+	case http.MethodPut:
+		var ft models.FieldTask
+		if err := json.NewDecoder(r.Body).Decode(&ft); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+		normalizeFieldTaskFields(&ft)
+		if ft.ID == "" || ft.FarmID == "" || ft.Title == "" || ft.Category == "" {
+			writeError(w, http.StatusBadRequest, "Missing mandatory field task fields")
+			return
+		}
+
+		_, err := checkFarmAccess(r, ft.FarmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		dueDateVal, err := parseOptionalDate(ft.DueDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid due_date format (must be YYYY-MM-DD)")
+			return
+		}
+		if ft.Status == "completed" && strings.TrimSpace(ft.CompletedAt) == "" {
+			ft.CompletedAt = time.Now().Format("2006-01-02")
+		} else if ft.Status != "completed" {
+			ft.CompletedAt = ""
+		}
+		completedAtVal, err := parseOptionalDate(ft.CompletedAt)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid completed_at format (must be YYYY-MM-DD)")
+			return
+		}
+
+		_, err = db.Exec(`
+			UPDATE field_tasks
+			SET plot_id = $1, agronomic_log_id = $2, task_number = $3, title = $4, category = $5,
+			    scope = $6, priority = $7, status = $8, due_label = $9, due_date = $10,
+			    tools_materials = $11, notes = $12, completed_at = $13
+			WHERE id = $14 AND farm_id = $15
+		`, nullableUUID(ft.PlotID), nullableUUID(ft.AgronomicLogID), ft.TaskNumber, ft.Title, ft.Category, ft.Scope, ft.Priority, ft.Status, ft.DueLabel, dueDateVal, ft.ToolsMaterials, ft.Notes, completedAtVal, ft.ID, ft.FarmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, ft)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		farmID := r.URL.Query().Get("farm_id")
+		if id == "" || farmID == "" {
+			writeError(w, http.StatusBadRequest, "Missing id or farm_id parameter")
+			return
+		}
+
+		_, err := checkFarmAccess(r, farmID, []string{"admin", "owner", "operator"})
+		if err != nil {
+			if strings.Contains(err.Error(), "unauthorized") {
+				writeError(w, http.StatusUnauthorized, err.Error())
+			} else {
+				writeError(w, http.StatusForbidden, err.Error())
+			}
+			return
+		}
+
+		_, err = db.Exec("DELETE FROM field_tasks WHERE id = $1 AND farm_id = $2", id, farmID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
 

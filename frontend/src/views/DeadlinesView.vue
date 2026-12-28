@@ -52,6 +52,7 @@ const {
             <option value="machinery">🚜 {{ currentLang === 'it' ? 'Mezzi & Tagliandi' : 'Machinery' }}</option>
             <option value="operator">👤 {{ currentLang === 'it' ? 'Operatori & Patentini' : 'Operators' }}</option>
             <option v-if="!isHobbyist" value="plot">📍 {{ currentLang === 'it' ? 'Contratti Terreni' : 'Plot Leases' }}</option>
+            <option value="field_task">📋 {{ currentLang === 'it' ? 'Lavori nel campo' : 'Field Tasks' }}</option>
           </select>
           <select v-model="deadlineStatusFilter" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: white; font-size: 14px;">
             <option value="all">{{ currentLang === 'it' ? 'Tutti gli stati' : 'All Statuses' }}</option>

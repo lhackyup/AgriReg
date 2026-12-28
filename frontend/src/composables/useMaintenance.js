@@ -14,6 +14,7 @@ export function useMaintenance({
   apiError,
   apiSuccess,
   plots,
+  fieldTasks,
 }) {
   // --- MACHINERY MAINTENANCE & UNIFIED DEADLINES ---
   const machineryMaintenance = ref([])
@@ -165,6 +166,16 @@ export function useMaintenance({
       for (const p of plots.value) {
         if (p.contract_end_date) {
           addDateDeadline(`pl-ctr-${p.id}`, 'plot', `📍 ${p.name}`, currentLang.value === 'it' ? 'Scadenza Contratto Affitto' : 'Lease End Date', p.contract_end_date, () => editPlot(p))
+        }
+      }
+    }
+
+    if (fieldTasks && fieldTasks.value) {
+      for (const ft of fieldTasks.value) {
+        if (ft.due_date && ft.status !== 'completed') {
+          addDateDeadline(`ft-due-${ft.id}`, 'field_task', `📋 ${ft.title}`, ft.due_label || (currentLang.value === 'it' ? 'Lavoro nel campo' : 'Field Task'), ft.due_date, () => {
+            if (activeTab) activeTab.value = 'field_tasks'
+          })
         }
       }
     }

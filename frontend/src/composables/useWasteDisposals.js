@@ -10,6 +10,7 @@ export function useWasteDisposals({
   currentLang,
   pesticides,
   associatedPurchaseId,
+  isHobbyist,
 }) {
   const wasteDisposals = ref([])
   const wasteDisposalSearch = ref('')
@@ -45,15 +46,16 @@ export function useWasteDisposals({
   function addWasteDisposal() {
     associatedPurchaseId.value = null
     editingWasteDisposalId.value = ''
+    const hobby = Boolean(isHobbyist && isHobbyist.value)
     wasteDisposalForm.value = {
       disposal_date: new Date().toISOString().split('T')[0],
-      cer_code: '',
-      waste_description: '',
-      quantity: null,
-      unit_of_measure: 'kg',
+      cer_code: hobby ? '15 01 10*' : '',
+      waste_description: hobby ? (currentLang.value === 'it' ? 'Confezioni vuote fitofarmaci' : 'Empty pesticide containers') : '',
+      quantity: hobby ? 1 : null,
+      unit_of_measure: hobby ? 'pezzi' : 'kg',
       fir_number: '',
       carrier_name: '',
-      disposal_site: '',
+      disposal_site: hobby ? (currentLang.value === 'it' ? 'Isola Ecologica Comunale' : 'Local Recycling Center') : '',
       notes: ''
     }
     showWasteDisposalModal.value = true
@@ -62,16 +64,17 @@ export function useWasteDisposals({
   function registerDisposalForPurchase(p) {
     associatedPurchaseId.value = p.id
     const pestName = pesticides.value.find(pest => pest.registration_number === p.registration_number)?.commercial_name || `Pesticide ${p.registration_number}`
-    
+    const hobby = Boolean(isHobbyist && isHobbyist.value)
+
     wasteDisposalForm.value = {
       disposal_date: new Date().toISOString().split('T')[0],
       cer_code: '15 01 10*',
       waste_description: pestName,
-      quantity: null,
-      unit_of_measure: 'kg',
+      quantity: hobby ? 1 : null,
+      unit_of_measure: hobby ? 'pezzi' : 'kg',
       fir_number: '',
       carrier_name: '',
-      disposal_site: '',
+      disposal_site: hobby ? (currentLang.value === 'it' ? 'Isola Ecologica Comunale' : 'Local Recycling Center') : '',
       notes: ''
     }
     editingWasteDisposalId.value = ''

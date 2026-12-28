@@ -282,6 +282,31 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to upgrade agronomic_logs table: %w", err)
 	}
 
+	// Create field_tasks table if not exists
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS field_tasks (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			farm_id UUID NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+			plot_id UUID REFERENCES plots(id) ON DELETE SET NULL,
+			agronomic_log_id UUID REFERENCES agronomic_logs(id) ON DELETE SET NULL,
+			task_number INTEGER DEFAULT 0,
+			title VARCHAR(255) NOT NULL,
+			category VARCHAR(100) NOT NULL,
+			scope VARCHAR(255),
+			priority VARCHAR(20) NOT NULL DEFAULT 'medium',
+			status VARCHAR(20) NOT NULL DEFAULT 'todo',
+			due_label VARCHAR(100),
+			due_date DATE,
+			tools_materials TEXT,
+			notes TEXT,
+			completed_at DATE,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+		)
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create field_tasks table: %w", err)
+	}
+
 	// Create machinery_maintenance table if not exists
 	_, err = db.Exec(`
 		CREATE TABLE IF NOT EXISTS machinery_maintenance (
@@ -473,6 +498,7 @@ func ensureIndexes(db *sql.DB) {
 		"CREATE INDEX IF NOT EXISTS idx_waste_disposals_farm_id ON waste_disposals(farm_id)",
 		"CREATE INDEX IF NOT EXISTS idx_harvests_farm_id_date ON harvests(farm_id, harvest_date DESC)",
 		"CREATE INDEX IF NOT EXISTS idx_agronomic_logs_farm_id_date ON agronomic_logs(farm_id, log_date DESC)",
+		"CREATE INDEX IF NOT EXISTS idx_field_tasks_farm_id ON field_tasks(farm_id, created_at DESC)",
 		"CREATE INDEX IF NOT EXISTS idx_machinery_maintenance_farm_id_date ON machinery_maintenance(farm_id, maintenance_date DESC)",
 		"CREATE INDEX IF NOT EXISTS idx_farm_transactions_farm_id_date ON farm_transactions(farm_id, transaction_date DESC)",
 		"CREATE INDEX IF NOT EXISTS idx_mcp_tokens_user_id ON mcp_tokens(user_id)",

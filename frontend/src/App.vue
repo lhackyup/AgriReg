@@ -4,6 +4,7 @@ import { ref, onMounted, computed, watch, nextTick, provide, defineAsyncComponen
 const LandingAuthView = defineAsyncComponent(() => import('@/views/LandingAuthView.vue'))
 const DashboardView = defineAsyncComponent(() => import('@/views/DashboardView.vue'))
 const FieldLogbookView = defineAsyncComponent(() => import('@/views/FieldLogbookView.vue'))
+const FieldTasksView = defineAsyncComponent(() => import('@/views/FieldTasksView.vue'))
 const HarvestsView = defineAsyncComponent(() => import('@/views/HarvestsView.vue'))
 const DeadlinesView = defineAsyncComponent(() => import('@/views/DeadlinesView.vue'))
 const FinancesView = defineAsyncComponent(() => import('@/views/FinancesView.vue'))
@@ -15,6 +16,7 @@ const AdminGlobalModals = defineAsyncComponent(() => import('@/components/modals
 const MasterDataModals = defineAsyncComponent(() => import('@/components/modals/MasterDataModals.vue'))
 const FieldLogbookModals = defineAsyncComponent(() => import('@/components/modals/FieldLogbookModals.vue'))
 const AgronomicModal = defineAsyncComponent(() => import('@/components/modals/AgronomicModal.vue'))
+const FieldTaskModal = defineAsyncComponent(() => import('@/components/modals/FieldTaskModal.vue'))
 const HarvestModal = defineAsyncComponent(() => import('@/components/modals/HarvestModal.vue'))
 const WasteModal = defineAsyncComponent(() => import('@/components/modals/WasteModal.vue'))
 const TransactionModal = defineAsyncComponent(() => import('@/components/modals/TransactionModal.vue'))
@@ -28,6 +30,7 @@ import { useSian } from '@/composables/useSian'
 import { useFinances } from '@/composables/useFinances'
 import { useHarvests } from '@/composables/useHarvests'
 import { useAgronomic } from '@/composables/useAgronomic'
+import { useFieldTasks } from '@/composables/useFieldTasks'
 import { useMaintenance } from '@/composables/useMaintenance'
 import { useWasteDisposals } from '@/composables/useWasteDisposals'
 import { useMcpAndUsers } from '@/composables/useMcpAndUsers'
@@ -473,51 +476,68 @@ const complianceAlerts = computed(() => {
   });
 
   // 5. Waste Disposal compliance check
-  const wdList = wasteDisposals.value || [];
-  if (wdList.length === 0) {
-    list.push({
-      id: 'waste-disposal-none',
-      severity: 'warning',
-      category: 'waste',
-      itemName: currentLang.value === 'it' ? 'Smaltimento Rifiuti' : 'Waste Disposal',
-      message: currentLang.value === 'it' ? 'Nessuno smaltimento rifiuti registrato' : 'No waste disposal recorded',
-      date: today.toISOString().split('T')[0],
-      action: () => { activeTab.value = 'waste_disposals'; }
-    });
+  if (isHobbyist.value) {
+    const emptyList = emptyPesticides.value || [];
+    if (emptyList.length > 0) {
+      list.push({
+        id: 'waste-disposal-hobbyist-empty',
+        severity: 'warning',
+        category: 'waste',
+        itemName: currentLang.value === 'it' ? 'Confezioni Vuote' : 'Empty Containers',
+        message: currentLang.value === 'it'
+          ? `${emptyList.length} confezioni finite da conferire all'isola ecologica`
+          : `${emptyList.length} empty containers to drop off at recycling center`,
+        date: today.toISOString().split('T')[0],
+        action: () => registerDisposalForPurchase(emptyList[0])
+      });
+    }
   } else {
-    let latestDate = null;
-    wdList.forEach(wd => {
-      if (wd.disposal_date) {
-        const d = new Date(wd.disposal_date);
-        if (!latestDate || d > latestDate) {
-          latestDate = d;
+    const wdList = wasteDisposals.value || [];
+    if (wdList.length === 0) {
+      list.push({
+        id: 'waste-disposal-none',
+        severity: 'warning',
+        category: 'waste',
+        itemName: currentLang.value === 'it' ? 'Smaltimento Rifiuti' : 'Waste Disposal',
+        message: currentLang.value === 'it' ? 'Nessuno smaltimento rifiuti registrato' : 'No waste disposal recorded',
+        date: today.toISOString().split('T')[0],
+        action: () => { activeTab.value = 'waste_disposals'; }
+      });
+    } else {
+      let latestDate = null;
+      wdList.forEach(wd => {
+        if (wd.disposal_date) {
+          const d = new Date(wd.disposal_date);
+          if (!latestDate || d > latestDate) {
+            latestDate = d;
+          }
         }
-      }
-    });
-    if (latestDate) {
-      latestDate.setHours(0,0,0,0);
-      const diffTime = today - latestDate;
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      if (diffDays > 365) {
-        list.push({
-          id: 'waste-disposal-overdue',
-          severity: 'danger',
-          category: 'waste',
-          itemName: currentLang.value === 'it' ? 'Smaltimento Rifiuti' : 'Waste Disposal',
-          message: currentLang.value === 'it' ? `Ultimo smaltimento effettuato da oltre un anno (${diffDays} gg fa)` : `Last disposal over a year ago (${diffDays} days ago)`,
-          date: latestDate.toISOString().split('T')[0],
-          action: () => { activeTab.value = 'waste_disposals'; }
-        });
-      } else if (diffDays > 300) {
-        list.push({
-          id: 'waste-disposal-warning',
-          severity: 'warning',
-          category: 'waste',
-          itemName: currentLang.value === 'it' ? 'Smaltimento Rifiuti' : 'Waste Disposal',
-          message: currentLang.value === 'it' ? `Scadenza smaltimento annuale vicina (${365 - diffDays} gg rimanenti)` : `Annual disposal due soon (${365 - diffDays} days remaining)`,
-          date: latestDate.toISOString().split('T')[0],
-          action: () => { activeTab.value = 'waste_disposals'; }
-        });
+      });
+      if (latestDate) {
+        latestDate.setHours(0,0,0,0);
+        const diffTime = today - latestDate;
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        if (diffDays > 365) {
+          list.push({
+            id: 'waste-disposal-overdue',
+            severity: 'danger',
+            category: 'waste',
+            itemName: currentLang.value === 'it' ? 'Smaltimento Rifiuti' : 'Waste Disposal',
+            message: currentLang.value === 'it' ? `Ultimo smaltimento effettuato da oltre un anno (${diffDays} gg fa)` : `Last disposal over a year ago (${diffDays} days ago)`,
+            date: latestDate.toISOString().split('T')[0],
+            action: () => { activeTab.value = 'waste_disposals'; }
+          });
+        } else if (diffDays > 300) {
+          list.push({
+            id: 'waste-disposal-warning',
+            severity: 'warning',
+            category: 'waste',
+            itemName: currentLang.value === 'it' ? 'Smaltimento Rifiuti' : 'Waste Disposal',
+            message: currentLang.value === 'it' ? `Scadenza smaltimento annuale vicina (${365 - diffDays} gg rimanenti)` : `Annual disposal due soon (${365 - diffDays} days remaining)`,
+            date: latestDate.toISOString().split('T')[0],
+            action: () => { activeTab.value = 'waste_disposals'; }
+          });
+        }
       }
     }
   }
@@ -1633,7 +1653,7 @@ async function fetchData() {
 
     if (selectedFarmId.value) {
       const farmParam = `?farm_id=${selectedFarmId.value}`
-      const [resOps, resSprayers, resTractors, resPlots, resPurchases, resTreatments, resWastes, resHarvests, resAgronomic, resMaint, resTx] = await Promise.all([
+      const [resOps, resSprayers, resTractors, resPlots, resPurchases, resTreatments, resWastes, resHarvests, resAgronomic, resMaint, resTx, resFieldTasks] = await Promise.all([
         fetch(`${API_URL}/operators${farmParam}`),
         fetch(`${API_URL}/sprayers${farmParam}`),
         fetch(`${API_URL}/tractors${farmParam}`),
@@ -1644,7 +1664,8 @@ async function fetchData() {
         fetch(`${API_URL}/harvests${farmParam}`),
         fetch(`${API_URL}/agronomic-logs${farmParam}`),
         fetch(`${API_URL}/machinery-maintenance${farmParam}`),
-        fetch(`${API_URL}/transactions${farmParam}`)
+        fetch(`${API_URL}/transactions${farmParam}`),
+        fetch(`${API_URL}/field-tasks${farmParam}`)
       ])
 
       if (resOps.ok) operators.value = (await resOps.json()) || []
@@ -1659,6 +1680,7 @@ async function fetchData() {
       if (resAgronomic.ok) agronomicLogs.value = (await resAgronomic.json()) || []
       if (resMaint.ok) machineryMaintenance.value = (await resMaint.json()) || []
       if (resTx.ok) farmTransactions.value = (await resTx.json()) || []
+      if (resFieldTasks.ok) fieldTasks.value = (await resFieldTasks.json()) || []
       await fetchSianHistory()
     }
 
@@ -2680,6 +2702,7 @@ const {
   currentLang,
   pesticides,
   associatedPurchaseId,
+  isHobbyist,
 })
 
 watch(showWasteDisposalModal, (newVal) => {
@@ -2766,6 +2789,41 @@ const {
   fetchData,
   apiError,
   apiSuccess,
+  onAgronomicLogCreated: (createdLog) => linkAgronomicLogToPendingTask(createdLog),
+})
+
+const {
+  fieldTasks,
+  fieldTaskSearch,
+  fieldTaskStatusFilter,
+  fieldTaskPriorityFilter,
+  fieldTaskCategoryFilter,
+  fieldTaskCategoriesInUse,
+  fieldTaskCategorySuggestions,
+  filteredFieldTasks,
+  fieldTaskMetrics,
+  showFieldTaskModal,
+  editingFieldTaskId,
+  fieldTaskForm,
+  pendingDiaryTask,
+  openAddFieldTaskModal,
+  editFieldTask,
+  onFieldTaskPlotChange,
+  submitFieldTask,
+  updateFieldTaskStatus,
+  deleteFieldTask,
+  sendTaskToAgronomicDiary,
+  linkAgronomicLogToPendingTask,
+} = useFieldTasks({
+  API_URL,
+  currentLang,
+  selectedFarmId,
+  plots,
+  agronomicForm,
+  editingAgronomicId,
+  showAgronomicModal,
+  fetchData,
+  t,
 })
 
 const {
@@ -2808,6 +2866,7 @@ const {
   apiError,
   apiSuccess,
   plots,
+  fieldTasks,
 })
 
 const {
@@ -4130,6 +4189,7 @@ provide('agrireg', {
   deadlineCategoryFilter,
   deadlineStatusFilter,
   deleteAgronomicLog,
+  deleteFieldTask,
   deleteBarcodeMapping,
   deleteCatalogPesticide,
   deleteCrop,
@@ -4151,6 +4211,7 @@ provide('agrireg', {
   downloadTreatmentsPDF,
   drawingContext,
   editAgronomicLog,
+  editFieldTask,
   editCrop,
   editFarmForm,
   editHarvest,
@@ -4165,6 +4226,7 @@ provide('agrireg', {
   editUser,
   editWasteDisposal,
   editingAgronomicId,
+  editingFieldTaskId,
   editingCropId,
   editingHarvestId,
   editingMaintenanceId,
@@ -4216,6 +4278,16 @@ provide('agrireg', {
   fetchSianHistory,
   fetchUsers,
   filteredAgronomicLogs,
+  fieldTaskCategoriesInUse,
+  fieldTaskCategoryFilter,
+  fieldTaskCategorySuggestions,
+  fieldTaskForm,
+  fieldTaskMetrics,
+  fieldTaskPriorityFilter,
+  fieldTaskSearch,
+  fieldTaskStatusFilter,
+  fieldTasks,
+  filteredFieldTasks,
   filteredBbchStages,
   filteredCatalog,
   filteredFinancialEntries,
@@ -4352,6 +4424,8 @@ provide('agrireg', {
   onPurchaseStatusChange,
   onTransactionTypeChange,
   openAddAgronomicModal,
+  openAddFieldTaskModal,
+  onFieldTaskPlotChange,
   openAddCropModal,
   openAddFertilizationModal,
   openAddHarvestModal,
@@ -4434,6 +4508,7 @@ provide('agrireg', {
   selfRegSuccess,
   selfRegistrationEnabled,
   showAgronomicModal,
+  showFieldTaskModal,
   showBarcodeModal,
   showBbchDropdown,
   showCropModal,
@@ -4476,6 +4551,9 @@ provide('agrireg', {
   standardBbchStages,
   startBarcodeScanner,
   submitAgronomicLog,
+  submitFieldTask,
+  sendTaskToAgronomicDiary,
+  updateFieldTaskStatus,
   submitBarcodeMapping,
   submitCrop,
   submitEditFarm,
@@ -4908,6 +4986,15 @@ provide('agrireg', {
             {{ urgentDeadlinesCount }}
           </span>
         </button>
+        <button type="button" class="nav-item" :class="{ active: activeTab === 'field_tasks' }" @click="activeTab = 'field_tasks'; isSidebarOpen = false" style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+            <span>{{ t('tabFieldTasks') }}</span>
+          </div>
+          <span v-if="(fieldTaskMetrics.todo + fieldTaskMetrics.inProgress) > 0" style="background-color: #0284C7; color: white; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: bold; margin-left: auto;">
+            {{ fieldTaskMetrics.todo + fieldTaskMetrics.inProgress }}
+          </span>
+        </button>
 
         <div class="sidebar-section-label">{{ currentLang === 'it' ? 'Gestione' : 'Management' }}</div>
         <button type="button" v-if="!isHobbyist" class="nav-item" :class="{ active: activeTab === 'waste_disposals' || activeTab === 'masterdata_sian' || activeTab === 'compliance_fertilizations' }" @click="if (activeTab !== 'waste_disposals' && activeTab !== 'masterdata_sian' && activeTab !== 'compliance_fertilizations') { activeTab = 'waste_disposals'; } isSidebarOpen = false">
@@ -5068,6 +5155,9 @@ provide('agrireg', {
       <!-- TAB: UNIFIED DEADLINES -->
       <DeadlinesView v-if="activeTab === 'deadlines'" />
 
+      <!-- TAB: FIELD TASKS -->
+      <FieldTasksView v-if="activeTab === 'field_tasks'" />
+
       <!-- TAB: MASTER DATA -> MACHINERY MAINTENANCE -->
 
 
@@ -5083,6 +5173,7 @@ provide('agrireg', {
     <MasterDataModals v-if="showOperatorModal || showSprayerModal || showTractorModal || showPlotModal || showCropModal || showDrawModal || showMapModal" />
     <FieldLogbookModals v-if="showPurchaseModal || showTreatmentModal || showBarcodeModal" />
     <AgronomicModal v-if="showAgronomicModal" />
+    <FieldTaskModal v-if="showFieldTaskModal" />
     <HarvestModal v-if="showHarvestModal" />
     <WasteModal v-if="showWasteDisposalModal" />
     <TransactionModal v-if="showTransactionModal" />
