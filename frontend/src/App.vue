@@ -4581,7 +4581,7 @@ provide('agrireg', {
         </div>
 
         <!-- Global Quick-Search Trigger (Command Palette) -->
-        <div class="flex-1 flex justify-end sm:justify-center mx-2">
+        <div class="flex-1 flex justify-end sm:justify-center mx-0 sm:mx-2 min-w-0">
           <button
             type="button"
             @click="openGlobalSearch"
@@ -4716,7 +4716,7 @@ provide('agrireg', {
             <DropdownMenuTrigger as-child>
               <button class="top-user-chip cursor-pointer hover:bg-white/15 transition-colors">
                 <User class="w-3.5 h-3.5 text-[#DCFCE7] shrink-0" />
-                <span class="top-user-email">{{ currentUser.email }}</span>
+                <span class="top-user-email hidden sm:inline">{{ currentUser.email }}</span>
                 <ChevronDown class="w-3.5 h-3.5 text-white/70 shrink-0" />
               </button>
             </DropdownMenuTrigger>
@@ -4802,16 +4802,24 @@ provide('agrireg', {
         </div>
       </header>
 
-    <!-- Sidebar Navigation (Hybrid Desktop Sidebar / Mobile Native Swipe Drawer) -->
+    <!-- Mobile Drawer Backdrop -->
+    <div
+      v-if="isMobileViewport && isSidebarOpen"
+      class="fixed inset-0 z-[190] bg-black/45 backdrop-blur-[1px]"
+      @click="isSidebarOpen = false"
+    />
+
+    <!-- Sidebar Navigation (Hybrid Desktop Sidebar / Mobile Slide-In Drawer) -->
     <div
       id="mobile-nav-drawer"
       ref="drawerRef"
       class="sidebar-drawer"
-      :popover="isMobileViewport ? 'manual' : undefined"
+      :class="{ 'is-open': isSidebarOpen }"
       :role="isMobileViewport ? 'dialog' : undefined"
+      :aria-modal="isMobileViewport && isSidebarOpen ? 'true' : undefined"
       :aria-label="currentLang === 'it' ? 'Menu di navigazione' : 'Navigation drawer'"
     >
-      <div ref="drawerScrollerRef" class="sidebar-drawer-scroller" @click="onDrawerBackdropClick">
+      <div ref="drawerScrollerRef" class="sidebar-drawer-scroller">
         <div ref="drawerSheetRef" class="sidebar">
       <!-- Workspace / Farm Switcher -->
       <div class="mb-3 pb-3 border-b border-border">
