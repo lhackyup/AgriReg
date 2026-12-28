@@ -1309,6 +1309,7 @@ async function login() {
     })
     if (res.ok) {
       const data = await res.json()
+      isInitialLoading.value = true
       token.value = data.token
       currentUser.value = data.user
       localStorage.setItem('token', data.token)
@@ -1328,6 +1329,8 @@ async function login() {
       await checkLicenseStatus()
       if (licenseValid.value) {
         await fetchData()
+      } else {
+        isInitialLoading.value = false
       }
     } else {
       const err = await res.json()
@@ -1397,6 +1400,7 @@ async function register() {
           : 'Registration successful! Your account is pending administrator approval.'
         authError.value = ''
       } else {
+        isInitialLoading.value = true
         token.value = data.token
         currentUser.value = data.user
         localStorage.setItem('token', data.token)
@@ -1407,6 +1411,8 @@ async function register() {
         await checkLicenseStatus()
         if (licenseValid.value) {
           await fetchData()
+        } else {
+          isInitialLoading.value = false
         }
       }
     } else {
@@ -1512,6 +1518,7 @@ async function submitPasswordChange() {
 
     if (res.ok) {
       const data = await res.json()
+      isInitialLoading.value = true
       token.value = data.token
       currentUser.value = data.user
       localStorage.setItem('token', data.token)
@@ -1526,6 +1533,8 @@ async function submitPasswordChange() {
       await checkLicenseStatus()
       if (licenseValid.value) {
         await fetchData()
+      } else {
+        isInitialLoading.value = false
       }
     } else {
       const err = await res.json()
