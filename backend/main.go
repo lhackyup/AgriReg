@@ -194,6 +194,10 @@ func main() {
 
 		info, err := os.Stat(targetPath) // #nosec G703 - targetPath is cleaned and validated against directory escape with filepath.Rel
 		if err != nil || info.IsDir() {
+			if strings.HasPrefix(cleanPath, "/assets/") {
+				http.NotFound(w, r)
+				return
+			}
 			// File does not exist, fallback to index.html for SPA router
 			w.Header().Set("Cache-Control", "no-cache")
 			http.ServeFile(w, r, filepath.Join(publicDir, "index.html"))
@@ -201,6 +205,8 @@ func main() {
 		}
 		if strings.HasPrefix(cleanPath, "/assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else if cleanPath == "/index.html" {
+			w.Header().Set("Cache-Control", "no-cache")
 		}
 		fileServer.ServeHTTP(w, r)
 	})
