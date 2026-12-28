@@ -935,6 +935,10 @@ tr:hover td {
     gap: 6px;
   }
 
+  .top-navbar-left {
+    gap: 8px;
+  }
+
   .top-navbar-right {
     gap: 6px;
   }

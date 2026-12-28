@@ -4565,7 +4565,7 @@ provide('agrireg', {
             </svg>
           </button>
           <div class="top-navbar-brand">
-            <svg viewBox="0 0 40 40" width="32" height="32" style="color: var(--secondary); fill: none; flex-shrink: 0;">
+            <svg class="hidden sm:block" viewBox="0 0 40 40" width="32" height="32" style="color: var(--secondary); fill: none; flex-shrink: 0;">
               <circle cx="20" cy="15" r="8" fill="#DCFCE7" opacity="0.25" />
               <path d="M 28,12 C 28,12 34,10 32,4 C 32,4 26,6 28,12 Z" fill="#86EFAC" />
               <path d="M 8,24 L 20,24 L 20,16 L 32,16 L 32,24 L 34,24" stroke="white" stroke-width="2" stroke-linecap="round" />
@@ -4581,12 +4581,12 @@ provide('agrireg', {
         </div>
 
         <!-- Global Quick-Search Trigger (Command Palette) -->
-        <div class="flex-1 flex justify-end sm:justify-center mx-0 sm:mx-2 min-w-0">
+        <div class="flex-1 flex justify-end sm:justify-center mx-1 sm:mx-2 min-w-0">
           <button
             type="button"
             @click="openGlobalSearch"
             :aria-label="currentLang === 'it' ? 'Cerca nell\'applicazione (Ctrl+K)' : 'Search application (Ctrl+K)'"
-            class="inline-flex items-center justify-between gap-2 h-8 sm:h-9 px-2.5 sm:px-3 sm:w-[260px] rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-white/80 text-xs cursor-pointer transition-colors"
+            class="inline-flex items-center justify-center sm:justify-between gap-2 w-8 h-8 sm:h-9 px-0 sm:px-3 sm:w-[260px] rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-white/80 text-xs cursor-pointer transition-colors shrink-0"
           >
             <span class="inline-flex items-center gap-2 truncate">
               <Search class="w-4 h-4 shrink-0" />
