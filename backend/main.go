@@ -244,10 +244,10 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 	csp := strings.Join([]string{
 		"default-src 'self'",
 		"script-src 'self' https://unpkg.com https://cdnjs.cloudflare.com",
-		"style-src 'self' 'unsafe-inline' https://unpkg.com https://cdnjs.cloudflare.com",
+		"style-src 'self' 'unsafe-inline' https://unpkg.com https://cdnjs.cloudflare.com https://fonts.googleapis.com",
 		"img-src 'self' data: blob: https:",
 		"connect-src 'self' https:",
-		"font-src 'self' data:",
+		"font-src 'self' data: https://fonts.gstatic.com",
 		"object-src 'none'",
 		"base-uri 'self'",
 		"frame-ancestors 'none'",
