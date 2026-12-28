@@ -174,22 +174,22 @@ const {
             {{ t('exportSectionDesc') }}
           </p>
           
-          <div class="flex flex-wrap items-end gap-5 bg-[#F6F9F7] p-4 rounded-[10px] border border-border">
-            <div class="flex-1 min-w-[200px]">
+          <div class="flex flex-wrap items-end gap-4 sm:gap-5 bg-[#F6F9F7] p-4 rounded-[10px] border border-border overflow-hidden">
+            <div class="w-full sm:flex-1 sm:min-w-[200px] min-w-0">
               <label class="block font-semibold text-[13px] text-primary-dark mb-1.5">
                 📅 {{ t('labelStartDate') }}
               </label>
-              <Input type="date" v-model="exportStartDate" />
+              <Input type="date" v-model="exportStartDate" class="w-full max-w-full min-w-0" />
             </div>
             
-            <div class="flex-1 min-w-[200px]">
+            <div class="w-full sm:flex-1 sm:min-w-[200px] min-w-0">
               <label class="block font-semibold text-[13px] text-primary-dark mb-1.5">
                 📅 {{ t('labelEndDate') }}
               </label>
-              <Input type="date" v-model="exportEndDate" />
+              <Input type="date" v-model="exportEndDate" class="w-full max-w-full min-w-0" />
             </div>
             
-            <div class="flex gap-3 ml-auto">
+            <div class="flex flex-wrap gap-3 w-full sm:w-auto sm:ml-auto">
               <Button variant="outline" @click="exportRegister" title="Export filtered register as JSON">
                 <Download class="w-4 h-4" />
                 <span>{{ t('btnExportJson') }}</span>
