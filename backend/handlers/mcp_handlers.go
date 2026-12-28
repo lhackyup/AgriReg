@@ -580,6 +580,7 @@ func HandleMCP(w http.ResponseWriter, r *http.Request) {
 
 	authCtx, err := authenticateMCPToken(r)
 	if err != nil {
+		w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+getExternalBaseURL(r)+`/.well-known/oauth-protected-resource"`)
 		writeError(w, http.StatusUnauthorized, err.Error())
 		return
 	}

@@ -151,7 +151,17 @@ func main() {
 	mux.HandleFunc("POST /api/v1/mcp-tokens", protect(handlers.HandleMCPTokens))
 	mux.HandleFunc("DELETE /api/v1/mcp-tokens", protect(handlers.HandleMCPTokens))
 	mux.HandleFunc("POST /mcp", handlers.EnableCORS(handlers.HandleMCP))
+	mux.HandleFunc("GET /mcp", handlers.EnableCORS(handlers.HandleMCP))
 	mux.HandleFunc("OPTIONS /mcp", handlers.EnableCORS(handlers.HandleMCP))
+
+	// OAuth 2.0 Provider & Discovery for remote MCP connectors (e.g. Gemini Web)
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource", handlers.EnableCORS(handlers.HandleMCPOAuthProtectedResource))
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource/mcp", handlers.EnableCORS(handlers.HandleMCPOAuthProtectedResource))
+	mux.HandleFunc("GET /.well-known/oauth-authorization-server", handlers.EnableCORS(handlers.HandleMCPOAuthMetadata))
+	mux.HandleFunc("GET /oauth/authorize", handlers.HandleMCPOAuthAuthorize)
+	mux.HandleFunc("POST /oauth/authorize", handlers.HandleMCPOAuthAuthorize)
+	mux.HandleFunc("POST /oauth/token", handlers.EnableCORS(handlers.HandleMCPOAuthToken))
+	mux.HandleFunc("OPTIONS /oauth/token", handlers.EnableCORS(handlers.HandleMCPOAuthToken))
 
 	// SIAN/Fascicolo Aziendale Integration (Protected & Licensed)
 	mux.HandleFunc("POST /api/v1/sian/import-pdf", protect(handlers.HandleSIANImportPDF))

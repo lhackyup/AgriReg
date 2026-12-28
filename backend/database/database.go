@@ -371,6 +371,28 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to create mcp_tokens table: %w", err)
 	}
 
+	_, err = db.Exec(`ALTER TABLE mcp_tokens ADD COLUMN IF NOT EXISTS refresh_token_hash VARCHAR(64)`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upgrade mcp_tokens table: %w", err)
+	}
+
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS mcp_oauth_codes (
+			code_hash VARCHAR(64) PRIMARY KEY,
+			client_id VARCHAR(255) NOT NULL,
+			user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			redirect_uri TEXT NOT NULL,
+			scope VARCHAR(50) NOT NULL,
+			code_challenge VARCHAR(255),
+			code_challenge_method VARCHAR(20),
+			expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+		)
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create mcp_oauth_codes table: %w", err)
+	}
+
 	// Upgrade farms table with SIAN metadata if not exists
 	_, err = db.Exec(`
 		ALTER TABLE farms ADD COLUMN IF NOT EXISTS sian_status VARCHAR(50);
