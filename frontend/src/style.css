@@ -1151,6 +1151,23 @@ tr:hover td {
 }
 
 @media (min-width: 769px) {
+  html {
+    font-size: 14.4px;
+  }
+
+  .sidebar {
+    width: 222px;
+    left: 16px;
+    top: 76px;
+    max-height: calc(100vh - 92px);
+  }
+
+  .main-content {
+    margin-left: 238px;
+    width: calc(100% - 238px);
+    padding: 18px 26px;
+  }
+
   .sidebar-drawer,
   .sidebar-drawer-scroller {
     display: contents;
