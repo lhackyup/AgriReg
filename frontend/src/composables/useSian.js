@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { generateSianPDF } from '@/lib/pdfExport'
+import { notifyExportSuccess } from '@/lib/exportSupport'
 
 export function useSian({
   API_URL,
@@ -252,6 +253,7 @@ export function useSian({
         tractors: tractors.value,
         lang: currentLang.value
       })
+      notifyExportSuccess(currentLang.value === 'it' ? 'Fascicolo SIAN PDF esportato!' : 'SIAN PDF exported!', currentLang.value)
     } catch (err) {
       console.error("PDF generation failed:", err)
       alert(currentLang.value === 'it' ? "Generazione PDF fallita: " + err.message : "PDF Generation failed: " + err.message)
@@ -301,6 +303,7 @@ export function useSian({
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
+      notifyExportSuccess(currentLang.value === 'it' ? 'File XML GSAA esportato!' : 'GSAA XML exported!', currentLang.value)
     } catch (err) {
       console.error("CSV generation failed:", err)
       alert("Errore esportazione CSV: " + err.message)
@@ -338,6 +341,7 @@ export function useSian({
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
+      notifyExportSuccess(currentLang.value === 'it' ? 'File XML GSAA esportato!' : 'GSAA XML exported!', currentLang.value)
     } catch (err) {
       console.error("GSAA XML export failed:", err)
       alert(currentLang.value === 'it' ? "Errore esportazione XML GSAA: " + err.message : "GSAA XML Export failed: " + err.message)

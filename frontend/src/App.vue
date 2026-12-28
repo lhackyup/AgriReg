@@ -19,6 +19,7 @@ const HarvestModal = defineAsyncComponent(() => import('@/components/modals/Harv
 const WasteModal = defineAsyncComponent(() => import('@/components/modals/WasteModal.vue'))
 const TransactionModal = defineAsyncComponent(() => import('@/components/modals/TransactionModal.vue'))
 const MaintenanceModal = defineAsyncComponent(() => import('@/components/modals/MaintenanceModal.vue'))
+const SearchPaletteModal = defineAsyncComponent(() => import('@/components/modals/SearchPaletteModal.vue'))
 import { useI18n } from '@/composables/useI18n'
 import { useTheme } from '@/composables/useTheme'
 import { useAuth } from '@/composables/useAuth'
@@ -46,7 +47,9 @@ import {
   DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal,
   DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator
 } from 'reka-ui'
-import { Toaster, toast } from 'vue-sonner'
+import { Toaster } from 'vue-sonner'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { showExportSupportModal, exportSupportMessage, notifyExportSuccess } from '@/lib/exportSupport'
 
 // Import html5-qrcode scanner (safely imported on mount for PWA compatibility)
 let Html5QrcodeScanner = null
@@ -721,6 +724,11 @@ const globalSearchResults = computed(() => {
   }
   return results
 })
+
+function openGlobalSearch() {
+  showGlobalSearchResults.value = true
+  nextTick(() => globalSearchInput.value?.focus())
+}
 
 function selectGlobalSearchResult(res) {
   if (res.type === 'plot') {
@@ -1859,8 +1867,7 @@ onMounted(async () => {
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault()
-      globalSearchInput.value?.focus()
-      showGlobalSearchResults.value = true
+      openGlobalSearch()
     }
   })
 
@@ -3734,6 +3741,7 @@ async function exportRegister() {
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
+    notifyExportSuccess(currentLang.value === 'it' ? 'Registro esportato in JSON!' : 'Register exported as JSON!', currentLang.value)
   } catch (err) {
     console.error('Failed to export JSON:', err)
     apiError.value = 'Failed to export JSON: ' + err.message
@@ -3762,6 +3770,7 @@ async function downloadTreatmentsPDF() {
 
     const payload = await res.json()
     await generateTreatmentRegisterPDF({ payload, lang: currentLang.value })
+    notifyExportSuccess(currentLang.value === 'it' ? 'Registro trattamenti PDF pronto!' : 'Treatment register PDF ready!', currentLang.value)
   } catch (err) {
     console.error('Failed to export PDF:', err)
     apiError.value = 'Failed to generate PDF: ' + err.message
@@ -4571,42 +4580,37 @@ provide('agrireg', {
           </div>
         </div>
 
-        <!-- Global Quick-Search (Center) -->
-        <div class="relative flex-1 max-w-[440px] mx-2 hidden md:block">
-          <div class="relative flex items-center">
-            <Search class="w-4 h-4 text-white/60 absolute left-3 pointer-events-none" />
-            <input
-              ref="globalSearchInput"
-              v-model="globalSearch"
-              @focus="isGlobalSearchFocused = true; showGlobalSearchResults = true"
-              @blur="isGlobalSearchFocused = false; setTimeout(() => showGlobalSearchResults = false, 180)"
-              type="text"
-              :placeholder="isGlobalSearchFocused ? '' : (currentLang === 'it' ? 'Cerca appezzamenti, operatori o fitofarmaci...' : 'Search plots, operators or pesticides...')"
-              class="w-full h-9 pl-9 pr-14 rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-white/70 text-xs focus:bg-white/15 focus:border-[#16A34A] outline-none transition-colors"
-            />
-            <kbd class="absolute right-2.5 px-1.5 py-0.5 text-[10px] font-mono rounded bg-white/10 text-white/70 border border-white/15 pointer-events-none">Ctrl K</kbd>
-          </div>
-          <div
-            v-if="showGlobalSearchResults && globalSearchResults.length > 0"
-            class="absolute left-0 right-0 top-full mt-1.5 z-[300] rounded-[12px] border border-border bg-white p-1.5 shadow-xl text-foreground"
+        <!-- Global Quick-Search Trigger (Command Palette) -->
+        <div class="flex-1 flex justify-end sm:justify-center mx-2">
+          <button
+            type="button"
+            @click="openGlobalSearch"
+            :aria-label="currentLang === 'it' ? 'Cerca nell\'applicazione (Ctrl+K)' : 'Search application (Ctrl+K)'"
+            class="inline-flex items-center justify-between gap-2 h-8 sm:h-9 px-2.5 sm:px-3 sm:w-[260px] rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-white/80 text-xs cursor-pointer transition-colors"
           >
-            <div
-              v-for="res in globalSearchResults"
-              :key="res.type + '-' + res.id"
-              @mousedown.prevent="selectGlobalSearchResult(res)"
-              class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg hover:bg-[#ECFDF5] cursor-pointer text-xs"
-            >
-              <div class="min-w-0">
-                <div class="font-semibold text-primary-dark truncate">{{ res.title }}</div>
-                <div class="text-[11px] text-muted-foreground truncate">{{ res.subtitle }}</div>
-              </div>
-              <Badge variant="outline" class="shrink-0 text-[10px] uppercase">{{ res.type }}</Badge>
-            </div>
-          </div>
+            <span class="inline-flex items-center gap-2 truncate">
+              <Search class="w-4 h-4 shrink-0" />
+              <span class="hidden sm:inline truncate">{{ currentLang === 'it' ? 'Cerca...' : 'Search...' }}</span>
+            </span>
+            <kbd class="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-white/10 text-white/70 border border-white/15 shrink-0">Ctrl K</kbd>
+          </button>
         </div>
 
-        <!-- Right Controls: Quick Add, Alerts Bell, Status & User Dropdown Menu -->
+        <!-- Right Controls: Support Pill, Quick Add, Alerts Bell, Status & User Dropdown Menu -->
         <div class="top-navbar-right">
+          <!-- Buy Me a Coffee CTA -->
+          <a
+            href="https://buymeacoffee.com/lhackyup"
+            target="_blank"
+            rel="noopener noreferrer"
+            :title="currentLang === 'it' ? 'Sostieni AgriReg — Offrimi un caffè' : 'Support AgriReg — Buy me a coffee'"
+            :aria-label="currentLang === 'it' ? 'Offrimi un caffè' : 'Buy me a coffee'"
+            class="inline-flex items-center gap-1.5 h-8 px-2.5 lg:px-3 rounded-lg bg-amber-400/90 hover:bg-amber-300 text-slate-900 text-xs font-bold shadow-sm transition-colors no-underline shrink-0"
+          >
+            <span aria-hidden="true">☕</span>
+            <span class="hidden lg:inline whitespace-nowrap">{{ currentLang === 'it' ? 'Offrimi un caffè' : 'Buy me a coffee' }}</span>
+          </a>
+
           <!-- Quick Add Menu -->
           <DropdownMenuRoot v-if="currentUser && currentUser.role !== 'read_only'">
             <DropdownMenuTrigger as-child>
@@ -4692,11 +4696,21 @@ provide('agrireg', {
             </DropdownMenuPortal>
           </DropdownMenuRoot>
 
-          <div class="top-status-pill inline-flex items-center gap-1.5" :class="isOnline ? 'badge-success' : 'badge-danger'">
-            <Wifi v-if="isOnline" class="w-3.5 h-3.5" />
-            <WifiOff v-else class="w-3.5 h-3.5" />
-            <span>{{ isOnline ? t('connected') : t('workingOffline') }}</span>
+          <div
+            v-if="!isOnline"
+            class="top-status-pill inline-flex items-center gap-1.5 badge-danger"
+          >
+            <WifiOff class="w-3.5 h-3.5" />
+            <span>{{ t('workingOffline') }}</span>
           </div>
+          <span
+            v-else
+            :title="t('connected')"
+            :aria-label="t('connected')"
+            class="hidden sm:inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/10 border border-white/15"
+          >
+            <span class="w-2 h-2 rounded-full bg-[#4ADE80]"></span>
+          </span>
 
           <DropdownMenuRoot v-if="currentUser">
             <DropdownMenuTrigger as-child>
@@ -4902,18 +4916,6 @@ provide('agrireg', {
           <span>{{ t('tabAdmin') }}</span>
         </button>
       </nav>
-
-      <div style="margin-top: auto; padding: 14px 12px 10px; border-top: 1px solid rgba(255,255,255,0.1);">
-        <a
-          href="https://buymeacoffee.com/lhackyup"
-          target="_blank"
-          rel="noopener noreferrer"
-          style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 9px 12px; border-radius: 10px; background: linear-gradient(135deg, #FFDD00, #F59E0B); color: #0F172A; font-weight: 700; font-size: 12.5px; text-decoration: none; box-shadow: 0 2px 6px rgba(0,0,0,0.18); transition: transform 0.15s ease;"
-        >
-          <span>☕</span>
-          <span>{{ currentLang === 'it' ? 'Offrimi un caffè' : 'Buy me a coffee' }}</span>
-        </a>
-      </div>
         </div>
       </div>
     </div>
@@ -5068,6 +5070,45 @@ provide('agrireg', {
     <WasteModal v-if="showWasteDisposalModal" />
     <TransactionModal v-if="showTransactionModal" />
     <MaintenanceModal v-if="showMaintenanceModal" />
+    <SearchPaletteModal v-if="showGlobalSearchResults" />
+
+    <!-- Export Gratitude / Support Modal (shown once per session on export) -->
+    <Dialog v-model:open="showExportSupportModal">
+      <DialogContent class="max-w-[420px] w-[92vw] text-center p-6">
+        <DialogHeader class="items-center text-center">
+          <div class="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <CheckCircle2 class="h-6 w-6" />
+          </div>
+          <DialogTitle class="text-lg font-bold text-foreground">
+            {{ exportSupportMessage || (currentLang === 'it' ? 'Documento esportato!' : 'Document exported!') }}
+          </DialogTitle>
+          <DialogDescription class="text-sm text-muted-foreground mt-1">
+            {{ currentLang === 'it'
+              ? 'AgriReg è gratuito e open source. Se ti fa risparmiare tempo, puoi sostenere lo sviluppo offrendomi un caffè!'
+              : 'AgriReg is free and open source. If it saves you time, you can support development by buying me a coffee!' }}
+          </DialogDescription>
+        </DialogHeader>
+        <div class="mt-5 flex flex-col sm:flex-row gap-2.5 justify-center">
+          <a
+            href="https://buymeacoffee.com/lhackyup"
+            target="_blank"
+            rel="noopener noreferrer"
+            @click="showExportSupportModal = false"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-sm shadow-sm transition-colors no-underline"
+          >
+            <span>☕</span>
+            <span>{{ currentLang === 'it' ? 'Offrimi un caffè' : 'Buy me a coffee' }}</span>
+          </a>
+          <button
+            type="button"
+            @click="showExportSupportModal = false"
+            class="inline-flex items-center justify-center px-4 py-2.5 rounded-lg border border-border bg-card hover:bg-accent text-foreground font-medium text-sm cursor-pointer transition-colors"
+          >
+            {{ currentLang === 'it' ? 'Chiudi' : 'Close' }}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   </template>
 </div>
 </template>

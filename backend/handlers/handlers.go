@@ -2758,7 +2758,7 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 	// 1. Fetch Farm details
 	var farm models.Farm
 	err = db.QueryRow(`
-		SELECT id, company_name, vat_number, tax_code, owner_name, address, municipality, postal_code, province, created_at 
+		SELECT id, company_name, COALESCE(vat_number, ''), COALESCE(tax_code, ''), COALESCE(owner_name, ''), COALESCE(address, ''), COALESCE(municipality, ''), COALESCE(postal_code, ''), COALESCE(province, ''), created_at 
 		FROM farms WHERE id = $1
 	`, farmID).Scan(&farm.ID, &farm.CompanyName, &farm.VatNumber, &farm.TaxCode, &farm.OwnerName, &farm.Address, &farm.Municipality, &farm.PostalCode, &farm.Province, &farm.CreatedAt)
 	if err == sql.ErrNoRows {
@@ -2807,13 +2807,13 @@ func HandleRegisterExport(w http.ResponseWriter, r *http.Request) {
 				(SELECT ' (' || split_part(crop_name, ' (', 1) || ')' FROM plot_crops WHERE plot_id = t.plot_id AND crop_eppo_code = t.eppo_crop_code LIMIT 1),
 				''
 			) AS plot_name,
-			p_lot.cadastral_sheet, p_lot.cadastral_parcel, p_lot.gsaa_code,
+			COALESCE(p_lot.cadastral_sheet, ''), COALESCE(p_lot.cadastral_parcel, ''), p_lot.gsaa_code,
 			COALESCE(
 				(SELECT area_hectares FROM plot_crops WHERE plot_id = t.plot_id AND crop_eppo_code = t.eppo_crop_code AND status = 'active' LIMIT 1),
 				(SELECT area_hectares FROM plot_crops WHERE plot_id = t.plot_id AND crop_eppo_code = t.eppo_crop_code LIMIT 1),
 				p_lot.area_hectares
 			) AS area_hectares,
-			o.name, o.license_number,
+			o.name, COALESCE(o.license_number, ''),
 			s.brand, s.model,
 			tr.brand, tr.model,
 			pest.commercial_name, pest.registration_number, pest.active_substances, pest.safety_interval_days,
