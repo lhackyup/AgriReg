@@ -566,6 +566,31 @@ func buildMCPTools(canWrite bool) []mcpToolDef {
 					"required": []string{"title", "category"},
 				},
 			},
+			mcpToolDef{
+				Name:        "update_field_task",
+				Description: "Update or complete an existing field task (partial updates supported; pass id and only the fields to change, e.g. status='completed' or agronomic_log_id).",
+				InputSchema: map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"farm_id":          farmIDProp,
+						"id":               map[string]interface{}{"type": "string", "description": "UUID of the field task to update."},
+						"task_number":      map[string]interface{}{"type": "integer"},
+						"title":            map[string]interface{}{"type": "string"},
+						"category":         map[string]interface{}{"type": "string"},
+						"plot_id":          map[string]interface{}{"type": "string"},
+						"agronomic_log_id": map[string]interface{}{"type": "string", "description": "Optional UUID of the linked Agronomic Diary entry."},
+						"scope":            map[string]interface{}{"type": "string"},
+						"priority":         map[string]interface{}{"type": "string", "enum": []string{"high", "medium", "low"}},
+						"status":           map[string]interface{}{"type": "string", "enum": []string{"todo", "in_progress", "completed"}},
+						"due_label":        map[string]interface{}{"type": "string"},
+						"due_date":         map[string]interface{}{"type": "string", "description": "YYYY-MM-DD or empty string to clear."},
+						"completed_at":     map[string]interface{}{"type": "string", "description": "YYYY-MM-DD (defaults to today when status becomes completed)."},
+						"tools_materials":  map[string]interface{}{"type": "string"},
+						"notes":            map[string]interface{}{"type": "string"},
+					},
+					"required": []string{"id"},
+				},
+			},
 		)
 	}
 	return tools
@@ -1272,6 +1297,136 @@ func executeMCPTool(authCtx *mcpAuthContext, name string, args map[string]interf
 			return mcpToolError(err.Error())
 		}
 		return mcpToolText(map[string]interface{}{"status": "created", "id": newID, "task_number": ft.TaskNumber, "title": ft.Title})
+
+	case "update_field_task":
+		farmID, err := authCtx.resolveFarmID(strArg(args, "farm_id"))
+		if err != nil {
+			return mcpToolError(err.Error())
+		}
+		if !authCtx.canWriteFarm(farmID) {
+			return mcpToolError("Forbidden: token does not have read_write permission for this farm")
+		}
+		taskID := strArg(args, "id")
+		if taskID == "" {
+			return mcpToolError("id is required")
+		}
+
+		var ft models.FieldTask
+		var plotID, logID, scope, dueLabel, tools, notes sql.NullString
+		var taskNum sql.NullInt64
+		var dueDate, completedAt sql.NullTime
+		err = db.QueryRow(`
+			SELECT id, farm_id, plot_id, agronomic_log_id, task_number, title, category, scope, priority, status, due_label, due_date, tools_materials, notes, completed_at
+			FROM field_tasks WHERE id = $1 AND farm_id = $2
+		`, taskID, farmID).Scan(
+			&ft.ID, &ft.FarmID, &plotID, &logID, &taskNum, &ft.Title, &ft.Category,
+			&scope, &ft.Priority, &ft.Status, &dueLabel, &dueDate, &tools, &notes, &completedAt,
+		)
+		if err != nil {
+			if err == sql.ErrNoRows {
+				return mcpToolError("Field task not found for this farm")
+			}
+			return mcpToolError(err.Error())
+		}
+		ft.PlotID = plotID.String
+		ft.AgronomicLogID = logID.String
+		if taskNum.Valid {
+			ft.TaskNumber = int(taskNum.Int64)
+		}
+		ft.Scope = scope.String
+		ft.DueLabel = dueLabel.String
+		if dueDate.Valid {
+			ft.DueDate = dueDate.Time.Format("2006-01-02")
+		}
+		ft.ToolsMaterials = tools.String
+		ft.Notes = notes.String
+		if completedAt.Valid {
+			ft.CompletedAt = completedAt.Time.Format("2006-01-02")
+		}
+
+		hasArg := func(k string) bool {
+			if args == nil {
+				return false
+			}
+			_, ok := args[k]
+			return ok
+		}
+		if hasArg("plot_id") {
+			ft.PlotID = strArg(args, "plot_id")
+		}
+		if hasArg("agronomic_log_id") {
+			ft.AgronomicLogID = strArg(args, "agronomic_log_id")
+		}
+		if hasArg("task_number") {
+			ft.TaskNumber = int(floatArg(args, "task_number"))
+		}
+		if hasArg("title") {
+			ft.Title = strArg(args, "title")
+		}
+		if hasArg("category") {
+			ft.Category = strArg(args, "category")
+		}
+		if hasArg("scope") {
+			ft.Scope = strArg(args, "scope")
+		}
+		if hasArg("priority") {
+			ft.Priority = strArg(args, "priority")
+		}
+		if hasArg("status") {
+			ft.Status = strArg(args, "status")
+		}
+		if hasArg("due_label") {
+			ft.DueLabel = strArg(args, "due_label")
+		}
+		if hasArg("due_date") {
+			ft.DueDate = strArg(args, "due_date")
+		}
+		if hasArg("tools_materials") {
+			ft.ToolsMaterials = strArg(args, "tools_materials")
+		}
+		if hasArg("notes") {
+			ft.Notes = strArg(args, "notes")
+		}
+		if hasArg("completed_at") {
+			ft.CompletedAt = strArg(args, "completed_at")
+		}
+
+		normalizeFieldTaskFields(&ft)
+		if ft.Title == "" || ft.Category == "" {
+			return mcpToolError("title and category cannot be empty")
+		}
+		dueDateVal, err := parseOptionalDate(ft.DueDate)
+		if err != nil {
+			return mcpToolError("Invalid due_date (must be YYYY-MM-DD)")
+		}
+		if ft.Status == "completed" && strings.TrimSpace(ft.CompletedAt) == "" {
+			ft.CompletedAt = time.Now().Format("2006-01-02")
+		} else if ft.Status != "completed" {
+			ft.CompletedAt = ""
+		}
+		completedAtVal, err := parseOptionalDate(ft.CompletedAt)
+		if err != nil {
+			return mcpToolError("Invalid completed_at (must be YYYY-MM-DD)")
+		}
+
+		_, err = db.Exec(`
+			UPDATE field_tasks
+			SET plot_id = $1, agronomic_log_id = $2, task_number = $3, title = $4, category = $5,
+			    scope = $6, priority = $7, status = $8, due_label = $9, due_date = $10,
+			    tools_materials = $11, notes = $12, completed_at = $13
+			WHERE id = $14 AND farm_id = $15
+		`, nullableUUID(ft.PlotID), nullableUUID(ft.AgronomicLogID), ft.TaskNumber, ft.Title, ft.Category, ft.Scope, ft.Priority, ft.Status, ft.DueLabel, dueDateVal, ft.ToolsMaterials, ft.Notes, completedAtVal, ft.ID, ft.FarmID)
+		if err != nil {
+			return mcpToolError(err.Error())
+		}
+		return mcpToolText(map[string]interface{}{
+			"status":           "updated",
+			"id":               ft.ID,
+			"title":            ft.Title,
+			"task_status":      ft.Status,
+			"completed_at":     ft.CompletedAt,
+			"agronomic_log_id": ft.AgronomicLogID,
+		})
 
 	default:
 		return mcpToolError("Unknown tool: " + name)
